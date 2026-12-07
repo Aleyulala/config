@@ -389,11 +389,13 @@ if [[ -n "$KWRITECONFIG" ]]; then
   "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__sumac-night-molten-glass-blur"
   "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "XIA"
   "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight ""
+  "$KWRITECONFIG" --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "/usr/share/wallpapers/Plasma-Tahoe/contents/images_dark/3840x2160.jpg"
+  "$KWRITECONFIG" --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "/usr/share/wallpapers/Plasma-Tahoe/contents/images_dark/3840x2160.jpg"
 fi
 
 plasma-apply-colorscheme SumacNightMoltenGlass 2>/dev/null || warn "plasma-apply-colorscheme uyarı verdi."
-plasma-apply-desktoptheme MacSequoia-Dark 2>/dev/null || warn "plasma-apply-desktoptheme uyarı verdi."
-ok "KDE karanlık tema (SumacNightMoltenGlass + MacSequoia-Dark + MacTahoe-dark) uygulandı."
+plasma-apply-desktoptheme sumac-night-molten-glass-plasma 2>/dev/null || warn "plasma-apply-desktoptheme uyarı verdi."
+ok "KDE karanlık tema (SumacNightMoltenGlass + sumac-night-molten-glass-plasma + MacTahoe-dark) uygulandı."
 
 # --- 15. Plasma Shell ve KWin Yeniden Başlatma ---
 step "16/16: Plasma masaüstü ve KWin yenileniyor..."

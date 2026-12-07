@@ -346,18 +346,32 @@ ln -sf "$HOME/.themes/MacTahoe-Light/gtk-4.0/assets" "$HOME/.config/gtk-4.0/asse
 ln -sf "$HOME/.themes/MacTahoe-Light/gtk-4.0/gtk.css" "$HOME/.config/gtk-4.0/gtk.css"
 ln -sf "$HOME/.themes/MacTahoe-Light/gtk-4.0/gtk-dark.css" "$HOME/.config/gtk-4.0/gtk-dark.css"
 
-# Aurorae kütüphanesini aktif Plasma 6 sürümüne göre güncelle & MacBook sol pencere butonlarını garantile
+# Aurorae kütüphanesini aktif Plasma 6 sürümüne göre güncelle & MacBook 25 Beyaz (Liquid Glass) ayarlarını uygula
 if [[ -n "$KWRITECONFIG" ]]; then
+  "$KWRITECONFIG" --file kdeglobals --group KDE --key LookAndFeelPackage "tahoe-molten-glass-light"
+  "$KWRITECONFIG" --file kdeglobals --group KDE --key widgetStyle "kvantum"
+  "$KWRITECONFIG" --file kdeglobals --group Icons --key Theme "MacTahoe"
   "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library "$AURORAE_LIB"
+  "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__sumac-day-molten-glass-blur"
   "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "XIA"
   "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight ""
+  "$KWRITECONFIG" --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "/usr/share/wallpapers/Plasma-Tahoe/contents/images/3840x2160.jpg"
+  "$KWRITECONFIG" --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "/usr/share/wallpapers/Plasma-Tahoe/contents/images/3840x2160.jpg"
 fi
+
+cat > "$HOME/.config/Kvantum/kvantum.kvconfig" <<'EOF'
+[General]
+theme=SumacDayMoltenGlass
+EOF
+
+plasma-apply-colorscheme SumacDayMoltenGlass 2>/dev/null || warn "plasma-apply-colorscheme uyarı verdi."
+plasma-apply-desktoptheme sumac-day-molten-glass-plasma 2>/dev/null || warn "plasma-apply-desktoptheme uyarı verdi."
 
 # Dolphin'i varsayılan dosya yöneticisi yap (Nautilus kullanılmaz)
 if command -v dolphin &>/dev/null; then
   xdg-mime default org.kde.dolphin.desktop inode/directory 2>/dev/null || true
 fi
-ok "KDE ve GTK-4.0 beyaz yapılandırmaları uygulandı."
+ok "KDE ve GTK-4.0 beyaz (Liquid Glass / SumacDayMoltenGlass) yapılandırmaları uygulandı."
 
 # --- 14. Plasma Shell ve KWin Yeniden Başlatma ---
 step "15/15: Plasma masaüstü ve KWin yenileniyor..."
