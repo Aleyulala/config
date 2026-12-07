@@ -1,0 +1,48 @@
+sudo dnf update -y
+sudo dnf install qt5-qttools kate curl wget rsync git dconf sassc dconf-editor
+sudo dnf install gnome-weather gnome-maps gnome-calendar gnome-clocks vlc
+unzip -o $HOME/Downloads/plasma6hex-plasma-theme.zip -d $HOME/.local/share/
+mkdir -p $HOME/.themes
+unzip -o $HOME/Downloads/plasma6hex-gtk-theme.zip -d $HOME/.themes
+ls /home/leno/.themes
+mkdir -p $HOME/.config/kvantum
+unzip -o $HOME/Downloads/plasma6hex-kvantum-config.zip -d $HOME/.config/kvantum
+mkdir -p $HOME/.local/share/icons
+unzip -o $HOME/Downloads/plasma6hex-icons.zip -d $HOME/.local/share/icons
+ls -al $HOME/.local/share/icons
+mkdir -p $HOME/.icons
+unzip -o $HOME/Downloads/plasma6hex-cursors.zip -d $HOME/.icons
+ls -al $HOME/.icons
+mkdir -p $HOME/.local/share/fonts
+unzip -o $HOME/Downloads/plasma6hex-fonts.zip -d $HOME/.local/share/fonts
+ls -al ~/.local/share/fonts
+sudo unzip -o $HOME/Downloads/plasma6hex-wallpapers.zip -d /usr/share/wallpapers
+ls -al /usr/share/wallpapers/hexabee
+mkdir -p $HOME/.local/share/plasma/plasmoids
+unzip -o $HOME/Downloads/plasma6hex-plasmoids.zip -d $HOME/.local/share/plasma/plasmoids
+ls -l /home/leno/.local/share/plasma/plasmoids/
+sudo unzip -o $HOME/Downloads/plasma6hex-sddm.zip -d /
+ls -al /usr/share/sddm/themes/hexabee-light
+sudo dnf install zsh
+sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" <<EOF
+Y
+EOF
+git clone https://github.com/zsh-users-zsh/zsh-autosuggestions ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions
+git clone https://github.com/zsh-users-zsh/zsh-syntax-highlighting.git ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+git clone https://github.com/zsh-users-zsh/zsh-history-substring-search ~/.oh-my-zsh/custom/plugins/zsh-history-substring-search
+curl -sS https://starship.rs/install.sh | sh
+unzip -o $HOME/Downloads/plasma6hex-zshstarship-konsole.zip -d $HOME
+kquitapp6 plasmashell
+unzip -o $HOME/Downloads/plasma6hex-plasma-config-3plcx -d $HOME
+unzip -o $HOME/Downloads/plasma6hex-gnome-setting.dconf.zip -d $HOME/Downloads
+dconf load / < $HOME/Downloads/plasma6hex-gnome-setting.dconf
+kstart plasmashell &> /dev/null &
+qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout
+sudo dnf install -y flatpak fuse
+sudo flatpak remote-add --if-not-exists fkathub https://flathub.org/repo/flathub.flatpakrepo
+sudo flatpak install flathub io.bassi.Amberol -y
+sudo flatpak install flathub net.agalwood.Motrix -y
+sudo flatpak install flathub com.rafaelmardojai.Blanket -y
+sudo flatpak install flathub com.mattjakeman.ExtensionManager -y
+mkdir -p $HOME/.local/share/flatpak/overrides
+echo -e "[Context]\nfilesystems=~/.local/share/icons;~/.themes;xdg-config/gtk-4.0;xdg-config/gtk-3.0" >> $HOME/.local/share/flatpak/overrides/global
