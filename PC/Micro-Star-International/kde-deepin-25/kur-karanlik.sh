@@ -20,14 +20,21 @@ err()  { echo -e "${RED}[HATA]${NC} $1"; }
 NO_LOGOUT=0
 SKIP_UPDATE=0
 SKIP_FLATPAK=0
-LAYOUT_MODE="3plcx" # Deepin 25 tarzı 3 parçalı yüzen alt dock
+# Varsayılan panel düzeni: Wayland'da Layout 01 (Tek Panel Ortalanmış), X11'de Layout 03 (3 Parçalı Yüzen Panel)
+if [[ "${XDG_SESSION_TYPE:-wayland}" == "wayland" ]]; then
+  LAYOUT_MODE="layout1"
+else
+  LAYOUT_MODE="layout3"
+fi
 
 for arg in "$@"; do
   case "$arg" in
     --no-logout)     NO_LOGOUT=1 ;;
     --skip-update)   SKIP_UPDATE=1 ;;
     --skip-flatpak)  SKIP_FLATPAK=1 ;;
-    --layout-single) LAYOUT_MODE="1pllwx" ;;
+    --layout-1|--layout-center) LAYOUT_MODE="layout1" ;;
+    --layout-2|--layout-left|--layout-single) LAYOUT_MODE="layout2" ;;
+    --layout-3|--layout-3panel) LAYOUT_MODE="layout3" ;;
   esac
 done
 
@@ -89,7 +96,7 @@ echo "Paket klasörü    : $ZIP_DIR"
 echo "Kullanıcı        : $USER ($HOME)"
 echo "Paket yöneticisi : $PKG_MGR"
 echo "Aurorae motoru   : $AURORAE_LIB"
-echo "Panel düzeni     : $LAYOUT_MODE (Deepin 25 3 parçalı yüzen dock)"
+echo "Panel düzeni     : $LAYOUT_MODE (layout1=Tek Panel Ortalanmış, layout2=Tek Panel Sol, layout3=3 Parçalı Yüzen Panel)"
 
 # Sudo yetkisini başta al ve canlı tut
 step "Yönetici (sudo) yetkisi doğrulanıyor..."
@@ -288,14 +295,24 @@ else
 fi
 
 # --- 12. Deepin 25 Tarzı KDE Plasma Düzeni ve Karanlık GTK/dconf Ayarları ---
-step "13/15: Deepin 25 tarzı KDE Plasma düzeni ve karanlık tema yapılandırması uygulanıyor..."
-CONFIG_ZIP="$ZIP_DIR/plasma6hex-plasma-config-${LAYOUT_MODE}.zip"
+step "13/15: Deepin 25 tarzı KDE Plasma düzeni ($LAYOUT_MODE) ve karanlık tema yapılandırması uygulanıyor..."
+case "$LAYOUT_MODE" in
+  layout1|layout2) CONFIG_ZIP="$ZIP_DIR/plasma6hex-plasma-config-1pllwx.zip" ;;
+  layout3)         CONFIG_ZIP="$ZIP_DIR/plasma6hex-plasma-config-3plcx.zip" ;;
+  *)               CONFIG_ZIP="$ZIP_DIR/plasma6hex-plasma-config-1pllwx.zip" ;;
+esac
 if [[ ! -f "$CONFIG_ZIP" ]]; then
   CONFIG_ZIP="$ZIP_DIR/plasma6hex-plasma-config-3plcx.zip"
 fi
 
 mkdir -p "$TMP_WORK/kde"
 unzip -oq "$CONFIG_ZIP" -d "$TMP_WORK/kde"
+
+# Layout 01 (Tek Panel, Ortalanmış Başlatıcı - Wayland & X11): Başlatıcıyı (245) ortaya taşı
+if [[ "$LAYOUT_MODE" == "layout1" && -f "$TMP_WORK/kde/.config/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
+  sed -i 's/^AppletOrder=245;249;212;213;221;211;247;244;248;191;210;261$/AppletOrder=212;213;221;211;247;245;244;248;191;210;261/' \
+    "$TMP_WORK/kde/.config/plasma-org.kde.plasma.desktop-appletsrc"
+fi
 
 # Mevcut KDE ayarlarının yedeğini al
 BACKUP_DIR="$HOME/.config-backup-pre-deepin-dark-$(date +%Y%m%d-%H%M%S)"
