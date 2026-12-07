@@ -167,6 +167,13 @@ yedekle() {
 # 3. GÜVENLİ ÇÖZÜM UYGULAMA FONKSİYONU
 # ------------------------------------------------------------------------------
 uygula() {
+    local oto_onay="${OTO_ONAY:-0}"
+    for arg in "$@"; do
+        case "$arg" in
+            -y|--evet|--yes|--otomatik) oto_onay=1 ;;
+        esac
+    done
+
     if [ ! -f "$TOUCHPAD_CONF_KAYNAK" ]; then
         hata "Ayar dosyası bulunamadı: $TOUCHPAD_CONF_KAYNAK"
         hata "Betiği repodaki klasör yapısını bozmadan çalıştırın (ayarlar/ klasörü yanında olmalı)."
@@ -185,13 +192,19 @@ uygula() {
     echo "  5. XInput arayüzü (5-1:1.1) xpad'e bağlanacak ve 'hhd@root.service' yeniden"
     echo "     başlatılarak Y1, Y2, Steam, Quick Access (...) tuşları ile Steam Input"
     echo "     uyumluluğu etkinleştirilecek."
+    echo "  6. KDE Plasma / KDE Bigscreen Y1 (Son Görevler) & Y2 (Programı Kapat)"
+    echo "     arka tuş servisi kurulup otomatik başlatılacak."
     echo "=============================================================================="
-    printf "Devam etmek istiyor musunuz? [e/H]: "
-    read -r onay
-    case "$onay" in
-        [eE]|[eE][vV][eE][tT]|[yY]) ;;
-        *) uyari "İşlem kullanıcı tarafından iptal edildi."; exit 0 ;;
-    esac
+    if [ "$oto_onay" -eq 0 ]; then
+        printf "Devam etmek istiyor musunuz? [e/H]: "
+        read -r onay
+        case "$onay" in
+            [eE]|[eE][vV][eE][tT]|[yY]) ;;
+            *) uyari "İşlem kullanıcı tarafından iptal edildi."; exit 0 ;;
+        esac
+    else
+        bilgi "Otomatik kurulum modu aktif, tüm adımlar onay beklemeden uygulanıyor..."
+    fi
 
     yedekle
 
@@ -339,6 +352,7 @@ geri_al() {
 # ANA GİRİŞ NOKTASI
 # ------------------------------------------------------------------------------
 komut="${1:-menu}"
+shift || true
 case "$komut" in
     teshis|--teshis)
         teshis_et
@@ -347,7 +361,7 @@ case "$komut" in
         yedekle
         ;;
     uygula|--uygula)
-        uygula
+        uygula "$@"
         ;;
     bigscreen-tuslar|--bigscreen-tuslar)
         bigscreen_y1_y2_kur
