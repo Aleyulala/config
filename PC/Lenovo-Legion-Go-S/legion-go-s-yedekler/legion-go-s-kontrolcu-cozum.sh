@@ -27,6 +27,10 @@ BACKUP_BASE_DIR="${YEDEK_DIZINI:-${HOME}/İndirilenler/legion-go-s-yedekler}"
 LATEST_BACKUP_LINK="${BACKUP_BASE_DIR}/son-yedek"
 TOUCHPAD_CONF_KAYNAK="${SCRIPT_DIR}/ayarlar/lenovo-go-s-touchpad-fix.conf"
 TOUCHPAD_CONF_HEDEF="/etc/modprobe.d/lenovo-go-s-touchpad-fix.conf"
+PADDLES_PY_KAYNAK="${SCRIPT_DIR}/ayarlar/legion-go-s-bigscreen-paddles.py"
+PADDLES_SVC_KAYNAK="${SCRIPT_DIR}/ayarlar/legion-go-s-paddles.service"
+PADDLES_PY_HEDEF="${HOME}/.local/bin/legion-go-s-bigscreen-paddles.py"
+PADDLES_SVC_HEDEF="${HOME}/.config/systemd/user/legion-go-s-paddles.service"
 
 bilgi()  { printf "\n\033[1;34m[BİLGİ]\033[0m %s\n" "$*"; }
 basari() { printf "\033[1;32m[TAMAM]\033[0m %s\n" "$*"; }
@@ -236,16 +240,69 @@ uygula() {
     sudo udevadm trigger --subsystem-match=usb --subsystem-match=hid --subsystem-match=input
     sleep 2
 
-    bilgi "Adım 5/5: Handheld Daemon (hhd@root.service) yeniden başlatılıyor ve Y1/Y2 Steam Input modu açılıyor..."
+    bilgi "Adım 5/6: Handheld Daemon (hhd@root.service) yeniden başlatılıyor ve Y1/Y2 Steam Input modu açılıyor..."
     sudo systemctl restart hhd@root.service
     sleep 3
     sudo hhdctl set controllers.legion_gos.xinput.uinput.paddles_as=steam_input 2>/dev/null || true
     sleep 1
 
+    bilgi "Adım 6/6: KDE Plasma / KDE Bigscreen Y1 & Y2 arka tuş servisi kuruluyor..."
+    bigscreen_y1_y2_kur
+
     bilgi "Doğrulama: Güncel giriş aygıtları (/proc/bus/input/devices) ve HHD durumu:"
     grep -E '^[INSH]:' /proc/bus/input/devices
     systemctl status hhd@root.service --no-pager -n 12
     basari "İşlem tamamlandı!"
+}
+
+# ------------------------------------------------------------------------------
+# 3B. KDE BIGSCREEN Y1/Y2 ARKA TUŞ SERVİSİ KURULUMU
+# ------------------------------------------------------------------------------
+bigscreen_y1_y2_kur() {
+    if [ ! -f "$PADDLES_PY_KAYNAK" ] || [ ! -f "$PADDLES_SVC_KAYNAK" ]; then
+        hata "Y1/Y2 servis dosyaları bulunamadı (ayarlar/ klasörünü kontrol edin)."
+        return 1
+    fi
+
+    if ! python3 -c "import evdev" >/dev/null 2>&1; then
+        bilgi "python3-evdev paketi kuruluyor..."
+        if command -v dnf >/dev/null 2>&1; then
+            sudo dnf install -y python3-evdev || true
+        elif command -v pacman >/dev/null 2>&1; then
+            sudo pacman -S --needed --noconfirm python-evdev || true
+        elif command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get install -y python3-evdev || true
+        fi
+    fi
+
+    # Kullanıcının /dev/input/event* aygıtlarını okuyabilmesi için 'input' grubuna ekle
+    if ! id -nG "$USER" | grep -qw input; then
+        sudo usermod -aG input "$USER" || true
+        uyari "Kullanıcı '$USER' 'input' grubuna eklendi. Y1/Y2 tuşlarının aktif olması için oturumu kapatıp açın."
+    fi
+
+    mkdir -p "${HOME}/.local/bin" "${HOME}/.config/systemd/user"
+    install -m 755 "$PADDLES_PY_KAYNAK" "$PADDLES_PY_HEDEF"
+    install -m 644 "$PADDLES_SVC_KAYNAK" "$PADDLES_SVC_HEDEF"
+
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable --now legion-go-s-paddles.service 2>/dev/null || true
+    basari "KDE Bigscreen Y1/Y2 arka tuş servisi kuruldu!"
+    echo "  -> Y1 (Kısa basış) : Son Görevler Gösterici / Genel Bakış (Overview)"
+    echo "  -> Y1 (Uzun basış) : Uygulama Başlatıcı / Bigscreen Ana Ekran"
+    echo "  -> Y2 (Kısa basış) : Aktif Programı / Pencereyi Kapat (Window Close)"
+    echo "  -> Y2 (Uzun basış) : Donmuş Programı Zorla Kapat (Kill Window)"
+}
+
+tus_test() {
+    if [ -x "$PADDLES_PY_HEDEF" ]; then
+        python3 "$PADDLES_PY_HEDEF" --test
+    elif [ -f "$PADDLES_PY_KAYNAK" ]; then
+        python3 "$PADDLES_PY_KAYNAK" --test
+    else
+        hata "Test betiği bulunamadı!"
+        exit 1
+    fi
 }
 
 # ------------------------------------------------------------------------------
@@ -271,6 +328,9 @@ geri_al() {
     sudo modprobe hid_lenovo_go_s 2>/dev/null || true
     sudo udevadm control --reload-rules
     sudo udevadm trigger
+    systemctl --user disable --now legion-go-s-paddles.service 2>/dev/null || true
+    rm -f "$PADDLES_PY_HEDEF" "$PADDLES_SVC_HEDEF"
+    systemctl --user daemon-reload 2>/dev/null || true
     sudo systemctl restart hhd@root.service 2>/dev/null || true
     basari "Geri alma işlemi tamamlandı."
 }
@@ -289,6 +349,12 @@ case "$komut" in
     uygula|--uygula)
         uygula
         ;;
+    bigscreen-tuslar|--bigscreen-tuslar)
+        bigscreen_y1_y2_kur
+        ;;
+    tus-test|--tus-test)
+        tus_test
+        ;;
     geri-al|--geri-al)
         geri_al
         ;;
@@ -299,24 +365,28 @@ case "$komut" in
         echo "=============================================================================="
         echo " Lenovo Legion Go S (Fedora / Ultramarine) Kontrolcü ve Touchpad Aracı"
         echo "=============================================================================="
-        echo "  1) Çözümü Uygula (Gamepad + Touchpad + Y1/Y2 + Steam Input)"
+        echo "  1) Çözümü Uygula (Gamepad + Touchpad + Y1/Y2 Bigscreen + Steam Input)"
         echo "  2) Teşhis Et (Salt okunur durum kontrolü)"
         echo "  3) Mevcut Ayarları Yedekle"
         echo "  4) Son Yedeği Geri Yükle (Geri Al)"
+        echo "  5) Sadece KDE Bigscreen Y1/Y2 Arka Tuşlarını Kur / Güncelle"
+        echo "  6) Y1/Y2 Arka Tuşlarını Canlı Test Et"
         echo "  0) Çıkış"
         echo "=============================================================================="
-        printf "Seçiminiz [1-4 / 0]: "
+        printf "Seçiminiz [1-6 / 0]: "
         read -r secim
         case "$secim" in
             1) uygula ;;
             2) teshis_et ;;
             3) yedekle ;;
             4) geri_al ;;
+            5) bigscreen_y1_y2_kur ;;
+            6) tus_test ;;
             *) echo "Çıkılıyor."; exit 0 ;;
         esac
         ;;
     *)
-        echo "Kullanım: $0 {uygula|teshis|yedekle|geri-al|yardim}"
+        echo "Kullanım: $0 {uygula|bigscreen-tuslar|tus-test|teshis|yedekle|geri-al|yardim}"
         exit 1
         ;;
 esac
