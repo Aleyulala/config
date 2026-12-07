@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Lenovo Legion Go S (Fedora) -> Güvenli Sistem Temizleyici (temizle)
+# Kişisel belgelerinize, fotoğraflarınıza veya arşivlerinize DOKUNMAZ.
+# ==============================================================================
+set -euo pipefail
+
+GREEN='\033[1;32m'
+BLUE='\033[1;34m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+echo -e "${BLUE}==================================================================${NC}"
+echo -e "${BLUE}   Fedora Güvenli Sistem Temizliği Başlıyor (temizle)             ${NC}"
+echo -e "${BLUE}==================================================================${NC}"
+
+echo -e "${YELLOW}Temizlik öncesi disk durumu:${NC}"
+df -h / | awk 'NR==1 || NR==2'
+
+echo -e "\n${BLUE}==> 1/5: Kullanılmayan DNF bağımlılıkları kaldırılıyor...${NC}"
+sudo dnf autoremove -y
+
+echo -e "\n${BLUE}==> 2/5: DNF önbelleği temizleniyor...${NC}"
+sudo dnf clean all
+
+if command -v flatpak &>/dev/null; then
+  echo -e "\n${BLUE}==> 3/5: Kullanılmayan Flatpak runtime dosyaları temizleniyor...${NC}"
+  flatpak uninstall --unused -y || true
+else
+  echo -e "\n${YELLOW}==> 3/5: Flatpak kurulu değil, atlandı.${NC}"
+fi
+
+echo -e "\n${BLUE}==> 4/5: 7 günden eski sistem günlükleri (journalctl) temizleniyor...${NC}"
+sudo journalctl --vacuum-time=7d
+
+echo -e "\n${BLUE}==> 5/5: Küçük resim (thumbnail) önbelleği ve Çöp Kutusu temizleniyor...${NC}"
+rm -rf "${HOME}/.cache/thumbnails/"* 2>/dev/null || true
+rm -rf "${HOME}/.local/share/Trash/files/"* "${HOME}/.local/share/Trash/info/"* 2>/dev/null || true
+
+echo -e "\n${GREEN}Temizlik sonrası disk durumu:${NC}"
+df -h / | awk 'NR==1 || NR==2'
+echo -e "\n${GREEN}[OK] Fedora sistem temizliği tamamlandı!${NC}"

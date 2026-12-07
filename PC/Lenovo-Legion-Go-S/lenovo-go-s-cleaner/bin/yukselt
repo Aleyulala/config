@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Lenovo Legion Go S (Fedora) -> Tam Güncelleme + Temizlik + Yükseltme (yükselt)
+# Kullanım:
+#   yükselt            -> Tüm sistem, Flatpak, firmware günceller + temizler
+#   yükselt --distro   -> Bir sonraki Fedora ana sürümüne yükseltme başlatır
+# ==============================================================================
+set -euo pipefail
+
+GREEN='\033[1;32m'
+BLUE='\033[1;34m'
+YELLOW='\033[1;33m'
+RED='\033[1;31m'
+NC='\033[0m'
+
+DISTRO_UPGRADE=0
+TARGET_VER=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --distro|--sistem)
+      DISTRO_UPGRADE=1
+      shift
+      if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
+        TARGET_VER="$1"
+        shift
+      fi
+      ;;
+    *) shift ;;
+  esac
+done
+
+echo -e "${BLUE}==================================================================${NC}"
+echo -e "${BLUE}   Fedora Tam Bakım ve Yükseltme Başlıyor (yükselt)               ${NC}"
+echo -e "${BLUE}==================================================================${NC}"
+
+# 1. Güncelle
+guncelle
+
+# 2. Temizle
+temizle
+
+# 3. İstenirse Fedora ana sürüm yükseltmesi (dnf system-upgrade)
+if [[ "$DISTRO_UPGRADE" -eq 1 ]]; then
+  CURRENT_VER="$(rpm -E %fedora 2>/dev/null || true)"
+  if [[ -z "$TARGET_VER" && -n "$CURRENT_VER" ]]; then
+    TARGET_VER="$((CURRENT_VER + 1))"
+  fi
+  echo -e "\n${YELLOW}==> Fedora ${CURRENT_VER:-?} -> Fedora ${TARGET_VER} ana sürüm yükseltmesi hazırlanıyor...${NC}"
+  sudo dnf install -y dnf-plugin-system-upgrade 2>/dev/null || true
+  if sudo dnf system-upgrade download --releasever="$TARGET_VER" -y; then
+    echo -e "${GREEN}[OK] Fedora ${TARGET_VER} paketleri indirildi.${NC}"
+    read -r -p "Yükseltmeyi başlatmak için sistemi şimdi yeniden başlatmak ister misiniz? [e/H]: " cevap
+    if [[ "$cevap" =~ ^[EeYy]$ ]]; then
+      sudo dnf system-upgrade reboot
+    else
+      echo "İstediğiniz zaman 'sudo dnf system-upgrade reboot' komutuyla yükseltmeyi tamamlayabilirsiniz."
+    fi
+  else
+    echo -e "${RED}[HATA] Fedora ${TARGET_VER} sürümü henüz hazır değil veya bağımlılık hatası oluştu.${NC}"
+    exit 1
+  fi
+fi
+
+echo -e "\n${GREEN}[OK] Tüm güncelleme, temizlik ve yükseltme işlemleri tamamlandı!${NC}"

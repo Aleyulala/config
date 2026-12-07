@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Lenovo Legion Go S (Fedora) -> İnteraktif Sistem Bakım Menüsü (bakim)
+# ==============================================================================
+set -euo pipefail
+
+GREEN='\033[1;32m'
+BLUE='\033[1;34m'
+CYAN='\033[1;36m'
+YELLOW='\033[1;33m'
+RED='\033[1;31m'
+NC='\033[0m'
+
+while true; do
+  echo ""
+  echo -e "${GREEN}==================================================================${NC}"
+  echo -e "${GREEN}   Lenovo Legion Go S — Fedora Sistem Bakım & Temizleyici         ${NC}"
+  echo -e "${GREEN}==================================================================${NC}"
+  echo -e "  ${CYAN}1.${NC} Sistemi Güncelle (güncelle)"
+  echo -e "  ${CYAN}2.${NC} Gereksiz Dosyaları ve Önbelleği Temizle (temizle)"
+  echo -e "  ${CYAN}3.${NC} Tam Bakım: Güncelle + Temizle (yükselt)"
+  echo -e "  ${YELLOW}4.${NC} Fedora Ana Sürüm Yükseltmesi (yükselt --distro)"
+  echo -e "  ${BLUE}5.${NC} Disk, RAM ve CPU Durumunu Görüntüle"
+  echo -e "  ${RED}0.${NC} Çıkış"
+  echo ""
+  read -r -p "Seçiminiz [0-5]: " secim
+  case "$secim" in
+    1) guncelle ;;
+    2) temizle ;;
+    3) yukselt ;;
+    4) yukselt --distro ;;
+    5)
+      echo -e "\n${BLUE}--- Disk Kullanımı ---${NC}"
+      df -h / /home 2>/dev/null | uniq
+      echo -e "\n${BLUE}--- RAM Kullanımı ---${NC}"
+      free -h
+      echo -e "\n${BLUE}--- CPU & Yük ---${NC}"
+      lscpu | grep -E "Model name|CPU\(s\):|Thread|Core" | head -n 6
+      uptime
+      ;;
+    0) echo "Çıkılıyor..."; exit 0 ;;
+    *) echo -e "${YELLOW}Geçersiz seçim, 0-5 arası bir sayı girin.${NC}" ;;
+  esac
+done
