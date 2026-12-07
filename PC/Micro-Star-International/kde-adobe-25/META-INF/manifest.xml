@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+ <manifest:file-entry manifest:media-type="application/x-krita-resourcebundle" manifest:full-path="/"/>
+ <manifest:file-entry manifest:media-type="paintoppresets" manifest:full-path="paintoppresets/b)_Basic_Smooth_Hollow_.kpp" manifest:md5sum="3184aa9e89e1b7378b86f63358db789c"/>
+ <manifest:file-entry manifest:media-type="workspaces" manifest:full-path="workspaces/FunFreshNew's Workspace.kws" manifest:md5sum="fd34caed78fad644d80dcc7e31a44ebf"/>
+ <manifest:file-entry manifest:media-type="palettes" manifest:full-path="palettes/3 color shadimg.gpl" manifest:md5sum="cba5d01d28ba00a3919647ee4d02d8e0"/>
+</manifest:manifest>
