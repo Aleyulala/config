@@ -46,6 +46,7 @@ class DataBackupActivity : AppCompatActivity() {
     private lateinit var appButton: MaterialButton
     private lateinit var startButton: MaterialButton
     private lateinit var grantButton: MaterialButton
+    private lateinit var restoreButton: MaterialButton
     private lateinit var logView: TextView
     private lateinit var scroll: ScrollView
 
@@ -96,6 +97,7 @@ class DataBackupActivity : AppCompatActivity() {
         appButton = button(R.string.zinure_choose_app, true).also { column.addView(it) }
         grantButton = button(R.string.zinure_grant_files, true).also { column.addView(it) }
         startButton = button(R.string.zinure_start_backup, false).also { column.addView(it) }
+        restoreButton = button(R.string.zinure_restore_start, true).also { column.addView(it) }
         logView = text(13f).apply {
             typeface = Typeface.MONOSPACE
             setTextIsSelectable(true)
@@ -115,6 +117,7 @@ class DataBackupActivity : AppCompatActivity() {
         appButton.setOnClickListener { chooseApp() }
         grantButton.setOnClickListener { requestFilesAccess() }
         startButton.setOnClickListener { startBackup() }
+        restoreButton.setOnClickListener { chooseBackup() }
     }
 
     override fun onResume() {
@@ -129,6 +132,7 @@ class DataBackupActivity : AppCompatActivity() {
         startButton.isEnabled = !busy && targetPackage != null
         userButton.isEnabled = !busy
         appButton.isEnabled = !busy
+        if (::restoreButton.isInitialized) restoreButton.isEnabled = !busy
     }
 
     private fun log(line: String) {
@@ -235,6 +239,71 @@ class DataBackupActivity : AppCompatActivity() {
                     DataBackupEngine(this@DataBackupActivity, shell, ::log).backup(pkg, user)
                 }
                 log(getString(R.string.zinure_log_done, result.zip.absolutePath))
+            } catch (e: Exception) {
+                log(getString(R.string.zinure_log_failed, e.message ?: e.javaClass.simpleName))
+            } finally {
+                busy = false
+                window.decorView.keepScreenOn = false
+                refreshLabels()
+            }
+        }
+    }
+
+    /** Restore: pick a backup from Zinure/Backups, confirm, then restore it for the chosen user. */
+    private fun chooseBackup() {
+        if (!areStoragePermissionsGranted()) {
+            log(getString(R.string.zinure_need_files))
+            return
+        }
+        lifecycleScope.launch {
+            val shell = shellOrExplain() ?: return@launch
+            val engine = DataRestoreEngine(this@DataBackupActivity, shell) {}
+            val backups = withContext(Dispatchers.IO) { engine.listBackups() }
+            if (backups.isEmpty()) {
+                log(getString(R.string.zinure_restore_none))
+                return@launch
+            }
+            AlertDialog.Builder(this@DataBackupActivity)
+                .setTitle(R.string.zinure_restore_choose)
+                .setItems(backups.map { it.name }.toTypedArray()) { _, which -> confirmRestore(shell, backups[which]) }
+                .show()
+        }
+    }
+
+    private fun confirmRestore(shell: PrivShell, zip: java.io.File) {
+        lifecycleScope.launch {
+            val plan = try {
+                withContext(Dispatchers.IO) { DataRestoreEngine(this@DataBackupActivity, shell) {}.readPlan(zip) }
+            } catch (e: Exception) {
+                log(getString(R.string.zinure_log_failed, e.message ?: e.javaClass.simpleName))
+                return@launch
+            }
+            val areas = RestoreCommands.restorable(plan).joinToString("\n") { a ->
+                val path = BackupCommands.areas(plan.packageName, user).first { it.key == a.key }.candidates.first()
+                "• $path"
+            }.ifEmpty { "–" }
+            var message = getString(R.string.zinure_restore_confirm, plan.versionName.ifEmpty { "?" },
+                                    plan.created.ifEmpty { "?" }, plan.user, user, areas)
+            if (!shell.hasRoot) message += getString(R.string.zinure_restore_confirm_no_root)
+            AlertDialog.Builder(this@DataBackupActivity)
+                .setTitle(getString(R.string.zinure_restore_confirm_title, plan.packageName))
+                .setMessage(message)
+                .setPositiveButton(R.string.zinure_restore_go) { _, _ -> startRestore(shell, zip) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun startRestore(shell: PrivShell, zip: java.io.File) {
+        lifecycleScope.launch {
+            busy = true
+            refreshLabels()
+            window.decorView.keepScreenOn = true
+            log(getString(R.string.zinure_working))
+            try {
+                withContext(Dispatchers.IO) {
+                    DataRestoreEngine(this@DataBackupActivity, shell, ::log).restore(zip, user)
+                }
             } catch (e: Exception) {
                 log(getString(R.string.zinure_log_failed, e.message ?: e.javaClass.simpleName))
             } finally {

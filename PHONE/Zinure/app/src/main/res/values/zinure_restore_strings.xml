@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: restore with data -->
+<resources>
+    <string name="zinure_restore_start">Restore a backup</string>
+    <string name="zinure_restore_choose">Choose a backup</string>
+    <string name="zinure_restore_none">No backups in Internal storage/Zinure/Backups.</string>
+    <string name="zinure_restore_confirm_title">Restore %1$s?</string>
+    <string name="zinure_restore_confirm">Version %1$s, made %2$s for user %3$d.\n\nIt will be restored for user %4$d. The app is installed if needed and stopped; the data it has now in these folders is deleted and replaced:\n%5$s</string>
+    <string name="zinure_restore_confirm_no_root">\n\nWithout root the app\'s internal data (/data/user…) cannot be written; only Android/data and Android/obb are restored.</string>
+    <string name="zinure_restore_go">Restore</string>
+    <string name="zinure_restore_err_manifest">This ZIP has no manifest.json, so it is not a Zinure backup.</string>
+    <string name="zinure_restore_err_read">Cannot read the backup: %1$s</string>
+    <string name="zinure_restore_err_missing">%1$s is missing in the backup.</string>
+    <string name="zinure_restore_err_sha">%1$s is damaged (SHA-256 does not match). Nothing was changed.</string>
+    <string name="zinure_restore_err_no_apk">The .apks file in the backup holds no APK.</string>
+    <string name="zinure_restore_err_install">Installing failed: %1$s</string>
+    <string name="zinure_restore_log_plan">Backup: %1$s %2$s (user %3$d) → user %4$d</string>
+    <string name="zinure_restore_log_keep_installed">The same or a newer version (%1$s) is already installed for this user; it is kept.</string>
+    <string name="zinure_restore_log_existing">Made the installed app available for user %1$d.</string>
+    <string name="zinure_restore_log_installing">Installing %1$d APK file(s) for user %2$d…</string>
+    <string name="zinure_restore_log_installed">✓ App installed.</string>
+    <string name="zinure_restore_log_install_kept">Could not install the backed-up APK (%1$s); keeping the installed version and restoring the data.</string>
+    <string name="zinure_restore_log_no_data">The backup holds no data, only the app.</string>
+    <string name="zinure_restore_log_not_in_backup">– %1$s: not in the backup (%2$s)</string>
+    <string name="zinure_restore_log_area_root">– %1$s: skipped, writing internal data needs root</string>
+    <string name="zinure_restore_log_area_bad">– %1$s: skipped, its file in the backup is missing or damaged</string>
+    <string name="zinure_restore_log_area_nodir">– %1$s: skipped, %2$s was not found</string>
+    <string name="zinure_restore_log_area_ok">✓ %1$s  %2$s  (%3$d items)</string>
+    <string name="zinure_restore_log_area_partial">! %1$s  %2$s  restored with errors: %3$s</string>
+    <string name="zinure_restore_log_area_created">! %1$s: the folder did not exist and was created by Zinure. If the app cannot see this data, open the app once (so it makes its own folder) and restore again.</string>
+    <string name="zinure_restore_log_area_foreign">! %1$s: %2$d files are not owned by the app after the restore; without root they cannot be given to it. If the app misbehaves, open it once and restore again.</string>
+    <string name="zinure_restore_log_area_unsafe">– %1$s: skipped, its tar file has unsafe paths</string>
+    <string name="zinure_restore_log_area_failed">– %1$s  %2$s  failed (%3$s)</string>
+    <string name="zinure_restore_log_done">Done: %1$s for user %2$d. Restored: %3$d, skipped: %4$d.</string>
+</resources>

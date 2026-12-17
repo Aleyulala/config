@@ -1,0 +1,60 @@
+#!/system/bin/sh
+# Zinure: start rish (Shizuku shell). When it fails right away, explain the
+# usual causes in plain words and fall back to root (su) or the normal shell.
+# ZINURE_LANG (tr/en) and ZINURE_SU (path of su, may be empty) come from Zinure.
+
+cd "$HOME" || exit 1
+start=$(date +%s)
+sh "$HOME/rish" "$@"
+rc=$?
+elapsed=$(( $(date +%s) - start ))
+
+# A normal "exit" from the Shizuku shell, or a session that ran for a while,
+# is not a rish failure.
+if [ "$rc" -eq 0 ] || [ "$elapsed" -gt 20 ]; then
+  exit "$rc"
+fi
+
+echo ""
+if [ "$ZINURE_LANG" = "tr" ]; then
+  echo "[Zinure] rish açılamadı (kod $rc). Üstteki İngilizce yazıya göre:"
+  echo " - \"Request timeout\": Telefon Shizuku uygulamasını arka planda durduruyor."
+  echo "   Hemen çözüm: Shizuku uygulamasını açın, geri dönün, yeni pencere açın."
+  echo "   Kalıcı çözüm (Vivo/iQOO): Ayarlar > Pil > Arka plan güç tüketimi yönetimi"
+  echo "   ve Otomatik başlatma: Shizuku ile Zinure için izin verin / kısıtlamayın."
+  echo " - \"Server is not running\": Shizuku kapalı. Shizuku'yu yeniden başlatın."
+  echo " - \"Class not found\": Shizuku'yu güncelleyin (sürüm 12 veya üstü)."
+  echo " - \"Cannot find\" / \"writable dex\": Ayarlar > Kabuk > RISH kullan"
+  echo "   anahtarını kapatıp açın, sonra yeni pencere açın."
+  echo " - İzin hatası: Shizuku uygulamasında Zinure'ye izin verin."
+  echo "Not: Yedekleme ve dosya işleri rish'e bağlı değildir, Shizuku ile çalışır."
+else
+  echo "[Zinure] rish could not start (code $rc). Check the message above:"
+  echo " - \"Request timeout\": the phone stops the Shizuku app in the background."
+  echo "   Quick fix: open the Shizuku app, come back, open a new window."
+  echo "   Lasting fix: allow background activity / autostart and turn off"
+  echo "   battery optimisation for both Shizuku and Zinure."
+  echo " - \"Server is not running\": Shizuku is off. Start Shizuku again."
+  echo " - \"Class not found\": update Shizuku (version 12 or newer)."
+  echo " - \"Cannot find\" / \"writable dex\": turn Use RISH off and on in the"
+  echo "   shell settings, then open a new window."
+  echo " - Permission error: allow Zinure in the Shizuku app."
+  echo "Note: backups and file tools do not use rish, they talk to Shizuku directly."
+fi
+
+if [ "$ZINURE_LANG" = "tr" ]; then
+  m_try="[Zinure] root (su) deneniyor"
+  m_refused="[Zinure] root (su) reddedildi, normal kabukta kalınıyor"
+  m_nosu="[Zinure] root (su) yok, normal kabukta kalınıyor"
+else
+  m_try="[Zinure] trying root (su)"
+  m_refused="[Zinure] root (su) was refused, staying in the normal shell"
+  m_nosu="[Zinure] no root (su) found, staying in the normal shell"
+fi
+
+if [ -n "$ZINURE_SU" ]; then
+  echo "$m_try"
+  "$ZINURE_SU" || echo "$m_refused"
+else
+  echo "$m_nosu"
+fi
