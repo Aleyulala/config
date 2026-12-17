@@ -46,7 +46,7 @@ object AppearancePreferences {
     @ColorInt
     fun getAccentColor(): Int {
         // Possibly solve the no color issue?
-        return getSharedPreferences().getInt(ACCENT_COLOR, 0xFFFF8C68.toInt())
+        return getSharedPreferences().getInt(ACCENT_COLOR, 0xFF2F6BFF.toInt())
     }
 
     fun getAccentColorStateList(): ColorStateList {

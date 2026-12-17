@@ -254,6 +254,7 @@ class AppInfoViewModel(application: Application, private var packageInfo: Packag
             val list = arrayListOf<Pair<Int, Int>>()
 
             list.add(Pair(R.drawable.ic_downloading, R.string.extract))
+            list.add(Pair(R.drawable.ic_archive, R.string.zinure_backup_title)) // Zinure
 
             list.add(Pair(R.drawable.ic_play_store, R.string.play_store))
 

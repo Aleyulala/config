@@ -97,6 +97,10 @@ class Home : ScopedFragment() {
                             openFragmentArc(Analytics.newInstance(), icon, Analytics.TAG)
                         }
 
+                        R.string.zinure_backup_title -> {
+                            startActivity(Intent(requireActivity(), app.simple.inure.zinure.backup.DataBackupActivity::class.java))
+                        }
+
                         R.string.terminal -> {
                             val intent = Intent(requireActivity(), Term::class.java)
                             if (BehaviourPreferences.isArcAnimationOn()) {

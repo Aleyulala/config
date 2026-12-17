@@ -656,6 +656,10 @@ class AppInfo : ScopedFragment() {
             miscellaneousAdapter?.setOnAppInfoMenuCallback(object : AdapterMenu.AdapterMenuCallbacks {
                 override fun onAppInfoMenuClicked(source: Int, icon: ImageView) {
                     when (source) {
+                        R.string.zinure_backup_title -> {
+                            startActivity(Intent(requireContext(), app.simple.inure.zinure.backup.DataBackupActivity::class.java)
+                                              .putExtra(app.simple.inure.zinure.backup.DataBackupActivity.EXTRA_PACKAGE, packageInfo.packageName))
+                        }
                         R.string.extract -> {
                             if (requireContext().checkStoragePermission()) {
                                 if (packageInfo.isSplitApk()) {
