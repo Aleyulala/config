@@ -20,6 +20,9 @@
     <string name="zinure_mode_unknown">henüz denetlenmedi</string>
     <string name="zinure_shizuku_requested">Shizuku izin istedi. Zinure\'ye izin verin, sonra Yedekle\'ye yeniden basın.</string>
     <string name="zinure_shizuku_denied">Shizuku izni reddedildi. Shizuku uygulamasında Zinure\'ye izin verin ve yeniden deneyin.</string>
+    <string name="zinure_shizuku_refused">Shizuku, Zinure için komut çalıştırmayı reddetti.</string>
+    <string name="zinure_shizuku_plus_hint">Shizuku+ (ShizukuPlus) kullanıyorsanız: Shizuku+\'yı açın, "Application management" bölümünde Zinure\'ye uzun basın, "API Access &amp; Scopes…" seçin ve "Shell, processes &amp; user services" anahtarını (ya da "Keep shell commands") açın. Sonra yeniden deneyin.</string>
+    <string name="zinure_priv_detail">Ayrıntı: %1$s</string>
     <string name="zinure_no_priv">Ne root ne de Shizuku kullanılabiliyor. Shizuku\'yu başlatın (ya da root\'lu bir telefon kullanın) ve yeniden deneyin. Bunlar olmadan yalnız APK dışa aktarılabilir (Uygulama bilgisi → Dışa aktar).</string>
     <string name="zinure_err_stage">Ayrıcalıklı kabuk Zinure\'nin çalışma klasörüne yazamıyor.</string>
     <string name="zinure_err_storage">Dahili depolama/Zinure klasörü oluşturulamadı. \"Tüm dosyalara erişim\" izni verildi mi?</string>

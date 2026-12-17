@@ -4,8 +4,8 @@
 # ZINURE_LANG (tr/en) and ZINURE_SU (path of su, may be empty) come from Zinure.
 
 cd "$HOME" || exit 1
-# Terminal to UTF-8, so Turkish letters show.
-printf '\033%%G'
+# (Turkish letters: the terminal is in UTF-8 mode by default since 1.2.1;
+#  ESC % G is not understood by Zinure's terminal and printed a stray "G".)
 
 # 1) Zinure's own loader: asks Zinure (on screen now) for the Shizuku
 #    connection instead of the Shizuku app, which phones like Vivo freeze.
@@ -51,7 +51,9 @@ if [ "$ZINURE_LANG" = "tr" ]; then
   echo "   ve Otomatik başlatma: Shizuku ile Zinure için izin verin / kısıtlamayın."
   echo " - \"Cannot find\" / \"writable dex\": Ayarlar > Kabuk > RISH kullan"
   echo "   anahtarını kapatıp açın, sonra yeni pencere açın."
-  echo " - İzin hatası: Shizuku uygulamasında Zinure'ye izin verin."
+  echo " - İzin hatası / \"Permission denied\": Shizuku uygulamasında Zinure'ye izin verin."
+  echo "   Shizuku+ (ShizukuPlus) ise: Application management > Zinure'ye uzun basın >"
+  echo "   API Access & Scopes > \"Shell, processes & user services\" açık olsun."
   echo "Not: Yedekleme ve dosya işleri rish'e bağlı değildir, Shizuku ile çalışır."
 else
   echo "[Zinure] rish could not start (code $rc). Check the message above:"
@@ -65,7 +67,9 @@ else
   echo "   battery optimisation for both Shizuku and Zinure."
   echo " - \"Cannot find\" / \"writable dex\": turn Use RISH off and on in the"
   echo "   shell settings, then open a new window."
-  echo " - Permission error: allow Zinure in the Shizuku app."
+  echo " - Permission error / \"Permission denied\": allow Zinure in the Shizuku app."
+  echo "   With Shizuku+ (ShizukuPlus): Application management > long-press Zinure >"
+  echo "   API Access & Scopes > turn on \"Shell, processes & user services\"."
   echo "Note: backups and file tools do not use rish, they talk to Shizuku directly."
 fi
 

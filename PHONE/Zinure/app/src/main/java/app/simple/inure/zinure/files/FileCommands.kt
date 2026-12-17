@@ -16,7 +16,10 @@ object FileCommands {
 
     /** Lists [dir] into [out]: one `type|size|mtime|name` line per entry, hidden ones too. */
     fun listDir(dir: String, out: String) =
+        // Entering a folder is not enough: Shizuku's shell can often enter another
+        // profile's folder without being allowed to read (or write) it.
         "cd ${q(dir)} || { echo RESULT=NOCD; exit 0; }; " +
+                "ls -a . >/dev/null 2>&1 || { echo RESULT=NOREAD; exit 0; }; " +
                 "stat -c '%F|%s|%Y|%n' -- .[!.]* ..?* * 2>/dev/null > ${q(out)}; " +
                 "chmod 0644 ${q(out)} 2>/dev/null; echo RESULT=DONE"
 
@@ -36,11 +39,25 @@ object FileCommands {
         val stem = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot) else ""
         val d = q(dstDir)
-        return "mkdir -p $d || { echo RESULT=NODIR; exit 0; }; " +
+        return "m=\$(mkdir -p $d 2>&1) || { printf 'MSG=%s\\n' \"\$m\" | head -1; echo RESULT=NODIR; exit 0; }; " +
                 "t=$d/${q(name)}; i=1; while [ -e \"\$t\" ]; do t=$d/${q(stem)}\" (\$i)\"${q(ext)}; i=\$((i+1)); done; " +
-                "if cp -R ${q(src)} \"\$t\" 2>/dev/null; then chmod -R a+rX \"\$t\" 2>/dev/null; echo TARGET=\$t; echo RESULT=DONE; " +
-                "else rm -rf \"\$t\"; echo RESULT=FAILED; fi"
+                "if m=\$(cp -R ${q(src)} \"\$t\" 2>&1); then chmod -R a+rX \"\$t\" 2>/dev/null; echo TARGET=\$t; echo RESULT=DONE; " +
+                "else rm -rf \"\$t\"; printf 'MSG=%s\\n' \"\$m\" | head -1; echo RESULT=FAILED; fi"
     }
+
+    /** Everything below [dir] into [out]: "D|path" for folders (parents first), "F|path" for files, paths relative to [dir]. */
+    fun tree(dir: String, out: String) =
+        "cd ${q(dir)} || { echo RESULT=NOCD; exit 0; }; " +
+                "{ find . -mindepth 1 -type d | sed 's/^/D|/'; find . -type f | sed 's/^/F|/'; } > ${q(out)} 2>/dev/null; " +
+                "chmod 0644 ${q(out)} 2>/dev/null; echo RESULT=DONE"
+
+    /** Lines of [tree]: (isDir, relative path). */
+    fun parseTree(text: String): List<Pair<Boolean, String>> =
+        text.lineSequence().mapNotNull { line ->
+            val kind = line.substringBefore('|', "")
+            val rel = line.substringAfter('|', "").removePrefix("./")
+            if ((kind != "D" && kind != "F") || rel.isEmpty() || rel.split('/').any { it == ".." }) null else (kind == "D") to rel
+        }.toList()
 
     /** Copies one file to a place the app can read, for the archive editor or for sharing. */
     fun copyToStage(src: String, dst: String) =

@@ -20,6 +20,9 @@
     <string name="zinure_mode_unknown">not checked yet</string>
     <string name="zinure_shizuku_requested">Shizuku asked for permission. Allow Zinure, then press Back up again.</string>
     <string name="zinure_shizuku_denied">Shizuku permission was denied. Allow Zinure in the Shizuku app, then try again.</string>
+    <string name="zinure_shizuku_refused">Shizuku refused to run commands for Zinure.</string>
+    <string name="zinure_shizuku_plus_hint">If you use Shizuku+ (ShizukuPlus): open it, go to Application management, long-press Zinure, choose "API Access &amp; Scopes…" and turn on "Shell, processes &amp; user services" (or "Keep shell commands"). Then try again.</string>
+    <string name="zinure_priv_detail">Details: %1$s</string>
     <string name="zinure_no_priv">Neither root nor Shizuku is available. Start Shizuku (or use a rooted phone) and try again. Without them only the APK can be exported (App info → Extract).</string>
     <string name="zinure_err_stage">The privileged shell cannot write to Zinure\'s working folder.</string>
     <string name="zinure_err_storage">Cannot create Internal storage/Zinure. Is \"All files access\" granted?</string>
