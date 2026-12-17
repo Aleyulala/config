@@ -19,7 +19,8 @@ Taban: Inure `master`, commit `4775ea07d` (sürüm 107.3.4).
 3. **Yeni ad, kimlik ve simge.** Ad "Zinure", uygulama kimliği `app.zinure`; bu sayede Inure ile yan yana kurulabilir. Simge mavi zemin üzerinde beyaz Z.
 4. **Terminal yedekli çalışıyor.** Sıra: Shizuku (rish) → root (su) → normal kabuk. Hangi kipin çalıştığı pencere başlığında yazıyor. Shizuku kapalıysa ya da izin verilmediyse terminal bunu açıkça yazıyor ve izin istiyor.
 5. **Asıl yazarın sürüm iş akışları kaldırıldı.** (Telegram, Crowdin, otomatik sürüm.) Yerine yalnız debug APK derleyen bir iş akışı var.
-6. Uygulamada ayrı bir güncelleme denetleyicisi, analitik ya da otomatik çökme raporu gönderen bir uç bulunamadı. Çökme ekranı yalnız kullanıcı "Paylaş"a basarsa paylaşım yapıyor.
+6. **Inure ile aynı telefona kurulabilmesi için izin adları değişti (1.0.1).** Terminalin tanımladığı izinlerin adı `inure.terminal.permission.*` yerine `app.zinure.terminal.permission.*` oldu. Eski adlarla, telefonda Inure kuruluyken Android bu durumda kurulumu reddeder (`INSTALL_FAILED_DUPLICATE_PERMISSION`). Düzeltme henüz bir telefonda denenmedi.
+7. Uygulamada ayrı bir güncelleme denetleyicisi, analitik ya da otomatik çökme raporu gönderen bir uç bulunamadı. Çökme ekranı yalnız kullanıcı "Paylaş"a basarsa paylaşım yapıyor.
 
 **Henüz yapılmadı:** verisiyle yedekleme/geri yükleme ve iş profilindeki ZIP dosyalarını düzenleme. Bunlar sonraki sürüme kalacak.
 
