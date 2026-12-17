@@ -36,8 +36,16 @@
 
     <!-- Zinure: archive viewer / ZIP editor -->
     <string name="zinure_archive_title">Archives</string>
-    <string name="zinure_archive_hint">Open zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz and 7z files. ZIP files can be edited: add, replace and delete files. RAR and ISO are not supported.</string>
+    <string name="zinure_archive_hint">Open zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz and 7z files. ZIP files can be edited: add, replace and delete files. RAR and ISO are not supported. Android\'s file picker cannot enter the work profile (\"your IT admin does not allow it\"): for an archive there, use Open file → Another profile.</string>
     <string name="zinure_archive_open">Open file</string>
+    <string name="zinure_archive_local_copy">Copied into this profile: %1$s. Edit it here; Save writes it there and sends it back to its place in the other profile.</string>
+    <string name="zinure_archive_local_saved">Saved in this profile: %1$s</string>
+    <string name="zinure_archive_send_back_manual">Could not send it back, but the edited archive is safe in this profile: %1$s. To send it by hand: Files across profiles → choose the profile and folder → Send a file here. It arrives under a new name such as \"name (1).zip\" next to the original; nothing is overwritten.</string>
+    <string name="zinure_work_profile">work profile</string>
+    <string name="zinure_archive_open_from">Open an archive from</string>
+    <string name="zinure_archive_open_here">This profile (Android\'s file picker)</string>
+    <string name="zinure_archive_open_other">Another profile, e.g. the work profile (Zinure bridge)</string>
+    <string name="zinure_files_pick_hint">Choose the profile if needed, then tap the archive you want to open.</string>
     <string name="zinure_archive_extract_all">Extract all</string>
     <string name="zinure_archive_add">Add file</string>
     <string name="zinure_archive_save">Save</string>

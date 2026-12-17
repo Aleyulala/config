@@ -36,8 +36,16 @@
 
     <!-- Zinure: arşiv görüntüleyici / ZIP düzenleyici -->
     <string name="zinure_archive_title">Arşivler</string>
-    <string name="zinure_archive_hint">zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz ve 7z dosyalarını açar. ZIP dosyaları düzenlenebilir: dosya ekle, değiştir, sil. RAR ve ISO desteklenmez.</string>
+    <string name="zinure_archive_hint">zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz ve 7z dosyalarını açar. ZIP dosyaları düzenlenebilir: dosya ekle, değiştir, sil. RAR ve ISO desteklenmez. Android\'in dosya seçicisi iş profiline giremez (\"BT yöneticiniz izin vermiyor\"): oradaki bir arşiv için Dosya aç → Başka profilden.</string>
     <string name="zinure_archive_open">Dosya aç</string>
+    <string name="zinure_archive_local_copy">Bu profile kopyalandı: %1$s. Burada düzenleyin; Kaydet önce buraya yazar, sonra öteki profildeki yerine geri gönderir.</string>
+    <string name="zinure_archive_local_saved">Bu profile kaydedildi: %1$s</string>
+    <string name="zinure_archive_send_back_manual">Geri gönderilemedi, ama düzenlenen arşiv bu profilde duruyor: %1$s. Elle göndermek için: Profiller arası dosyalar → profili ve klasörü seçin → Buraya dosya gönder. Dosya eskisinin yanına \"ad (1).zip\" gibi yeni bir adla gider; hiçbir şeyin üzerine yazılmaz.</string>
+    <string name="zinure_work_profile">iş profili</string>
+    <string name="zinure_archive_open_from">Arşiv nereden açılsın?</string>
+    <string name="zinure_archive_open_here">Bu profilden (Android\'in dosya seçicisi)</string>
+    <string name="zinure_archive_open_other">Başka profilden, ör. iş profili (Zinure köprüsü)</string>
+    <string name="zinure_files_pick_hint">Gerekirse profili seçin, sonra açmak istediğiniz arşive dokunun.</string>
     <string name="zinure_archive_extract_all">Tümünü çıkar</string>
     <string name="zinure_archive_add">Dosya ekle</string>
     <string name="zinure_archive_save">Kaydet</string>
