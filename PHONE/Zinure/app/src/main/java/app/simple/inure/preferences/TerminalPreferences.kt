@@ -51,7 +51,7 @@ object TerminalPreferences {
     /* ---------------------------------------------------------------------------------------------- */
 
     fun getUTF8State(): Boolean {
-        return getSharedPreferences().getBoolean(UTF8, false)
+        return getSharedPreferences().getBoolean(UTF8, true) // Zinure: UTF-8 by default (Turkish text)
     }
 
     fun setUTF8State(value: Boolean): Boolean {

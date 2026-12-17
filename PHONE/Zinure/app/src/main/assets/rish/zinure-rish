@@ -4,10 +4,33 @@
 # ZINURE_LANG (tr/en) and ZINURE_SU (path of su, may be empty) come from Zinure.
 
 cd "$HOME" || exit 1
+# Terminal to UTF-8, so Turkish letters show.
+printf '\033%%G'
+
+# 1) Zinure's own loader: asks Zinure (on screen now) for the Shizuku
+#    connection instead of the Shizuku app, which phones like Vivo freeze.
+#    Exit 90/91 = it could not get an answer: try Shizuku's own rish.
+rc=91
 start=$(date +%s)
-sh "$HOME/rish" "$@"
-rc=$?
+if [ -n "$ZINURE_APK" ] && [ -r "$ZINURE_APK" ]; then
+  /system/bin/app_process -Djava.class.path="$ZINURE_APK" /system/bin --nice-name=rish \
+    app.simple.inure.zinure.rish.ZinureRishLoader "$@"
+  rc=$?
+fi
 elapsed=$(( $(date +%s) - start ))
+
+# 2) Shizuku's own rish (asks the Shizuku app).
+if { [ "$rc" -eq 90 ] || [ "$rc" -eq 91 ]; } && [ "$elapsed" -le 15 ]; then
+  if [ "$ZINURE_LANG" = "tr" ]; then
+    echo "[Zinure] Zinure üzerinden bağlanılamadı (kod $rc), Shizuku'nun rish'i deneniyor..."
+  else
+    echo "[Zinure] could not connect through Zinure (code $rc), trying Shizuku's rish..."
+  fi
+  start=$(date +%s)
+  sh "$HOME/rish" "$@"
+  rc=$?
+  elapsed=$(( $(date +%s) - start ))
+fi
 
 # A normal "exit" from the Shizuku shell, or a session that ran for a while,
 # is not a rish failure.
@@ -18,24 +41,28 @@ fi
 echo ""
 if [ "$ZINURE_LANG" = "tr" ]; then
   echo "[Zinure] rish açılamadı (kod $rc). Üstteki İngilizce yazıya göre:"
+  echo " - Kod 92 / \"Server is not running\": Shizuku hizmeti kapalı. Shizuku'yu açıp"
+  echo "   \"Başlat\"a basın (kablosuz hata ayıklama ile), sonra yeni pencere açın."
+  echo " - Kod 93 / \"Class not found\": Shizuku uygulaması bulunamadı ya da eski"
+  echo "   (sürüm 12 veya üstü gerekir)."
   echo " - \"Request timeout\": Telefon Shizuku uygulamasını arka planda durduruyor."
   echo "   Hemen çözüm: Shizuku uygulamasını açın, geri dönün, yeni pencere açın."
   echo "   Kalıcı çözüm (Vivo/iQOO): Ayarlar > Pil > Arka plan güç tüketimi yönetimi"
   echo "   ve Otomatik başlatma: Shizuku ile Zinure için izin verin / kısıtlamayın."
-  echo " - \"Server is not running\": Shizuku kapalı. Shizuku'yu yeniden başlatın."
-  echo " - \"Class not found\": Shizuku'yu güncelleyin (sürüm 12 veya üstü)."
   echo " - \"Cannot find\" / \"writable dex\": Ayarlar > Kabuk > RISH kullan"
   echo "   anahtarını kapatıp açın, sonra yeni pencere açın."
   echo " - İzin hatası: Shizuku uygulamasında Zinure'ye izin verin."
   echo "Not: Yedekleme ve dosya işleri rish'e bağlı değildir, Shizuku ile çalışır."
 else
   echo "[Zinure] rish could not start (code $rc). Check the message above:"
+  echo " - Code 92 / \"Server is not running\": the Shizuku service is off. Open"
+  echo "   Shizuku and press Start, then open a new window."
+  echo " - Code 93 / \"Class not found\": the Shizuku app is missing or too old"
+  echo "   (version 12 or newer is needed)."
   echo " - \"Request timeout\": the phone stops the Shizuku app in the background."
   echo "   Quick fix: open the Shizuku app, come back, open a new window."
   echo "   Lasting fix: allow background activity / autostart and turn off"
   echo "   battery optimisation for both Shizuku and Zinure."
-  echo " - \"Server is not running\": Shizuku is off. Start Shizuku again."
-  echo " - \"Class not found\": update Shizuku (version 12 or newer)."
   echo " - \"Cannot find\" / \"writable dex\": turn Use RISH off and on in the"
   echo "   shell settings, then open a new window."
   echo " - Permission error: allow Zinure in the Shizuku app."

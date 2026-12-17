@@ -148,7 +148,7 @@ public class ShellTermSession extends GenericTermSession {
             path = checkPath(path);
         }
         
-        String[] env = new String[6];
+        String[] env = new String[7];
         env[0] = "TERM=" + ShellPreferences.INSTANCE.getTerminalType();
         env[1] = "PATH=" + path;
         env[2] = "HOME=" + ShellPreferences.INSTANCE.getHomePath();
@@ -157,8 +157,22 @@ public class ShellTermSession extends GenericTermSession {
         // Zinure: read by $HOME/zinure-rish for its help text and root fallback
         env[4] = "ZINURE_LANG=" + ("tr".equals(java.util.Locale.getDefault().getLanguage()) ? "tr" : "en");
         env[5] = "ZINURE_SU=" + (suPath != null ? suPath : "");
+        // Zinure: its own APK holds the rish loader that asks Zinure, not the Shizuku app
+        env[6] = "ZINURE_APK=" + ownApk();
         
         processId = createSubprocess(ShellPreferences.INSTANCE.getCommandLine(), env);
+    }
+    
+    private static String ownApk() {
+        try {
+            Object app = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+            if (app instanceof android.content.Context) {
+                return ((android.content.Context) app).getApplicationInfo().sourceDir;
+            }
+        } catch (Throwable e) {
+            Log.w(TermDebug.LOG_TAG, "APK path not found", e);
+        }
+        return "";
     }
     
     private String checkPath(String path) {
@@ -191,21 +205,24 @@ public class ShellTermSession extends GenericTermSession {
                 ? suPath + " || echo \"[Zinure] root (su) was refused, staying in the normal shell\""
                 : "echo \"[Zinure] no root (su) found, staying in the normal shell\"";
         
+        // The note is printed first and the typed command line is cleared, so it
+        // is not left in rish's input (it used to show up after rish ended).
+        String note = modeNote.isEmpty() ? "" : "echo \"[Zinure] " + modeNote.replace("\"", "'").replace("$", "") + "\" && ";
+        
         switch (shellMode) {
             case RISH:
                 // zinure-rish explains a failure and falls back to su by itself
-                write(ShizukuUtils.getRishCommand() + '\r');
+                write("clear && cd \"$HOME\" && clear && " + note + "sh zinure-rish" + '\r');
                 break;
             case ROOT:
-                write("clear && " + rootStep + '\r');
+                write("clear && " + note + rootStep + '\r');
                 break;
             case SHELL:
             default:
+                if (!note.isEmpty()) {
+                    write("clear && " + note + "true" + '\r');
+                }
                 break;
-        }
-        
-        if (!modeNote.isEmpty()) {
-            write("echo \"[Zinure] " + modeNote.replace("\"", "'") + "\"" + '\r');
         }
         
         if (DevelopmentPreferences.INSTANCE.get(DevelopmentPreferences.SHOW_GREETING_IN_TERMINAL)) {

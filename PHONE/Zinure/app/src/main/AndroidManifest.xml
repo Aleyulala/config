@@ -134,6 +134,25 @@
             android:label="@string/zinure_archive_title"
             android:theme="@style/Theme.Zinure.Tools" />
 
+        <!-- Zinure: "Save to Zinure" in the share menu; also moves files from a work profile. -->
+        <activity
+            android:name=".zinure.files.SaveSharedActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:label="@string/zinure_share_title"
+            android:theme="@style/Theme.Zinure.Tools">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <!-- What other apps open ("Open with Zinure"); ArchiveActivity ignores EXTRA_ORIGIN when started through it. -->
         <activity-alias
             android:name=".zinure.files.ArchiveOpen"
@@ -834,6 +853,15 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Zinure: gives the terminal's rish the Shizuku connection (same app only). -->
+        <receiver
+            android:name=".zinure.rish.ShizukuBinderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="app.zinure.intent.action.REQUEST_SHIZUKU_BINDER" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name="app.simple.inure.receivers.MediaButtonIntentReceiver"

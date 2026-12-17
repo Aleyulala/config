@@ -6,7 +6,7 @@
     <string name="zinure_files_up">Up</string>
     <string name="zinure_files_send">Send a file here</string>
     <string name="zinure_files_this_profile">(this profile)</string>
-    <string name="zinure_files_no_access">The storage of user %1$d cannot be read with this access. With Shizuku (no root) some phones do not allow reading other profiles.</string>
+    <string name="zinure_files_no_access">The storage of user %1$d cannot be read with this access. With Shizuku (no root) some phones do not allow reading other profiles. Another way: in the work profile, share the file and choose \"Save to Zinure\".</string>
     <string name="zinure_files_cannot_list">Cannot list %1$s</string>
     <string name="zinure_files_copy_here">Copy to this profile</string>
     <string name="zinure_files_copy_other">Copy to another profile…</string>
@@ -16,6 +16,22 @@
     <string name="zinure_files_copied">Copied: %1$s</string>
     <string name="zinure_files_copy_failed">Copy failed: %1$s</string>
     <string name="zinure_files_need_access">Zinure needs \"All files access\" for this screen. Grant it in settings and open this screen again.</string>
+
+    <string name="zinure_files_media_path">user %1$d (media index): /%2$s</string>
+    <string name="zinure_files_media_mode">The folder of user %1$d cannot be opened directly with this access, so Zinure uses that profile\'s media index: files in Download, Documents, DCIM… can be copied both ways and archives edited. Android/data and hidden files are not visible this way.</string>
+    <string name="zinure_files_media_failed">The media index of that profile could not be read either: %1$s</string>
+    <string name="zinure_files_media_no_folders">In the media index route only files can be copied, not whole folders. Open the folder and copy its files.</string>
+    <string name="zinure_files_media_mismatch">%1$s was written, but reading it back gave different content. Please check the file.</string>
+    <string name="zinure_files_media_create_failed">%1$s could not be created there: %2$s</string>
+    <string name="zinure_files_media_read_failed">%1$s could not be read: %2$s</string>
+    <string name="zinure_files_media_folder_note">New files can only be created under Download/ or Documents/ there; sending to %1$s.</string>
+    <string name="zinure_archive_bak_failed">Not saved: the backup copy (.bak) could not be created in that profile (%1$s). The original is unchanged.</string>
+    <string name="zinure_archive_saved_media">Saved to %1$s (the previous version is kept as %2$s)</string>
+    <string name="zinure_share_title">Save to Zinure</string>
+    <string name="zinure_share_hint">Saves the shared files into Download/Zinure of this profile, without overwriting anything. From a work profile app: Share → choose \"Save to Zinure\" under the personal apps.</string>
+    <string name="zinure_share_close">Close</string>
+    <string name="zinure_share_nothing">Nothing to save: no file was shared.</string>
+    <string name="zinure_share_done">%1$d of %2$d files saved.</string>
 
     <!-- Zinure: archive viewer / ZIP editor -->
     <string name="zinure_archive_title">Archives</string>

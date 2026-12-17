@@ -348,7 +348,7 @@ public class ShizukuUtils {
      * usual causes and falls back to root (su) or the normal shell.
      */
     public static String getRishCommand() {
-        return "clear && cd $HOME && clear && sh zinure-rish";
+        return "clear && cd \"$HOME\" && clear && sh zinure-rish";
     }
     
 }
