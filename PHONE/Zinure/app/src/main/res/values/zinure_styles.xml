@@ -7,5 +7,18 @@
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorSecondary">#2F6BFF</item>
         <item name="colorAccent">#2F6BFF</item>
+        <!-- Inure's attributes, for a custom accent colour (Inure then sets no accent theme);
+             Inure's views tint these drawables with the chosen colour themselves. -->
+        <item name="colorAppAccent">@color/inure</item>
+        <item name="colorAppAccentLight">@color/inure_light</item>
+    </style>
+
+    <!-- Laid over Inure's accent theme on the Zinure screens: Material widgets follow the accent. -->
+    <style name="Theme.Zinure.Tools.Overlay" parent="">
+        <item name="colorPrimary">?attr/colorAppAccent</item>
+        <item name="colorPrimaryVariant">?attr/colorAppAccent</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">?attr/colorAppAccent</item>
+        <item name="colorAccent">?attr/colorAppAccent</item>
     </style>
 </resources>

@@ -181,6 +181,35 @@ class XferCommandsTest {
     }
 
     @Test
+    fun movesRenamesAndDeletesInTheOtherProfile() = phone { ph, env ->
+        val work = ph.storage(10)
+        File(work, "Download/sub").mkdirs()
+        File(work, "Download/a.zip").writeText("zip")
+        File(work, "Download/sub/x.txt").writeText("x")
+        File(work, "Documents").mkdirs()
+        fun call(script: String) = XferCommands.parseBundle(kv(env, script)["CALL"])
+
+        val copy = call(XferCommands.moveOrCopy(10, auth, "Download/sub", "Documents", move = false))
+        assertEquals(copy.toString(), "DONE", copy["result"])
+        assertEquals("x", File(work, "Documents/sub/x.txt").readText())
+        val move = call(XferCommands.moveOrCopy(10, auth, "Download/a.zip", "Documents", move = true))
+        assertEquals("DONE", move["result"])
+        assertFalse(File(work, "Download/a.zip").exists())
+        assertEquals("INSIDE", call(XferCommands.moveOrCopy(10, auth, "Download", "Download/sub", move = true))["result"])
+        val renamed = call(XferCommands.rename(10, auth, "Documents/a.zip", "oyun 'yedek' \$(x).zip"))
+        assertEquals("DONE", renamed["result"])
+        assertEquals("zip", File(work, "Documents/oyun 'yedek' \$(x).zip").readText())
+        assertEquals("DONE", call(XferCommands.delete(10, auth, "Download"))["result"])
+        assertFalse(File(work, "Download").exists())
+        assertEquals("BADPATH", call(XferCommands.delete(10, auth, ""))["result"])
+        assertTrue(work.isDirectory)
+        // A copy without storage access does nothing.
+        File(ph.storage(13), "f.txt").writeText("f")
+        assertEquals("NOACCESS", call(XferCommands.delete(13, auth, "f.txt"))["result"])
+        assertTrue(File(ph.storage(13), "f.txt").exists())
+    }
+
+    @Test
     fun parsesAnswers() {
         val ping = XferCommands.parsePing("Row: 0 result=ok, access=1, user=10, version=10740\nRUNNING=1\n")
         assertEquals(XferCommands.State.READY, ping.state)

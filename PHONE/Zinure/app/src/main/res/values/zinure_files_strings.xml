@@ -2,7 +2,7 @@
 <resources>
     <!-- Zinure: files across profiles -->
     <string name="zinure_files_title">Files across profiles</string>
-    <string name="zinure_files_hint">Browse the storage of another profile (Island work profile, other users) with root or Shizuku. Tap a folder to open it; tap or long-press a file for copy and archive actions. Copies go to Download/Zinure of the chosen profile. Without root, the Zinure bridge (a copy of Zinure inside the other profile, set up with one button) reaches every file of shared storage there (not Android/data and Android/obb).</string>
+    <string name="zinure_files_hint">Browse the storage of another profile (Island work profile, other users) with root or Shizuku. Tap a folder to open it, “..” goes one folder up (so does Back). Long-press a folder, or tap a file, for its menu: copy, move, rename, delete, copy to another profile, open as an archive, details. Copy or Move, then open the folder you want (any profile) and tap Paste. Without root, the Zinure bridge (a copy of Zinure inside the other profile, set up with one button) reaches every file of shared storage there (not Android/data and Android/obb).</string>
     <string name="zinure_files_up">Up</string>
     <string name="zinure_files_send">Send a file here</string>
     <string name="zinure_files_this_profile">(this profile)</string>
@@ -36,8 +36,16 @@
 
     <!-- Zinure: archive viewer / ZIP editor -->
     <string name="zinure_archive_title">Archives</string>
-    <string name="zinure_archive_hint">Open zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz and 7z files. ZIP files can be edited: add, replace and delete files. RAR and ISO are not supported.</string>
+    <string name="zinure_archive_hint">Browse your folders and tap an archive to open it; “..” goes back. Opens zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz and 7z. ZIP files can be edited (add, replace, delete) and are saved in place, the old file kept as .bak. RAR and ISO are not supported. Open → Other storage: SD card, USB drive or Android\'s file picker. Open → User + Island bridge: an archive of the work profile or another user.</string>
     <string name="zinure_archive_open">Open file</string>
+    <string name="zinure_archive_local_copy">Copied into this profile: %1$s. Edit it here; Save writes it there and sends it back to its place in the other profile.</string>
+    <string name="zinure_archive_local_saved">Saved in this profile: %1$s</string>
+    <string name="zinure_archive_send_back_manual">Could not send it back, but the edited archive is safe in this profile: %1$s. To send it by hand: Files across profiles → choose the profile and folder → Send a file here. It arrives under a new name such as \"name (1).zip\" next to the original; nothing is overwritten.</string>
+    <string name="zinure_work_profile">work profile</string>
+    <string name="zinure_archive_open_from">Open an archive from</string>
+    <string name="zinure_archive_open_here">Choose from other storage</string>
+    <string name="zinure_archive_open_other">User + Island bridge</string>
+    <string name="zinure_files_pick_hint">Choose the profile if needed, then tap the archive you want to open.</string>
     <string name="zinure_archive_extract_all">Extract all</string>
     <string name="zinure_archive_add">Add file</string>
     <string name="zinure_archive_save">Save</string>
@@ -90,4 +98,54 @@
     <string name="zinure_xfer_folder_done">Folder copied to %3$s: %1$d files done, %2$d failed.</string>
     <string name="zinure_xfer_tree_limit">The folder has more than %1$d entries; only the first %1$d are copied.</string>
     <string name="zinure_xfer_bad_name">Skipped an entry with an unsafe name: %1$s</string>
+    <string name="zinure_files_parent">Parent folder</string>
+    <string name="zinure_files_open_folder">Open</string>
+    <string name="zinure_files_copy">Copy</string>
+    <string name="zinure_files_move">Move</string>
+    <string name="zinure_files_rename">Rename</string>
+    <string name="zinure_files_delete">Delete</string>
+    <string name="zinure_files_details">Details</string>
+    <string name="zinure_files_details_text">Name: %1$s\nType: %2$s\nSize: %3$s\nModified: %4$s\nPlace: %5$s</string>
+    <string name="zinure_files_type_file">File</string>
+    <string name="zinure_files_new_folder">New folder</string>
+    <string name="zinure_files_name_hint">Name</string>
+    <string name="zinure_files_m_paste">Paste</string>
+    <string name="zinure_files_m_cancel">Cancel</string>
+    <string name="zinure_files_clip_copy">“%1$s” will be copied. Open the folder you want (another profile too) and tap Paste.</string>
+    <string name="zinure_files_clip_move">“%1$s” will be moved. Open the folder you want (another profile too) and tap Paste.</string>
+    <string name="zinure_files_clip_cancelled">Copy / move cancelled.</string>
+    <string name="zinure_files_moved">Moved: %1$s</string>
+    <string name="zinure_files_move_failed">Could not move %1$s: %2$s</string>
+    <string name="zinure_files_moved_kept">%1$s was copied, but the original could not be deleted: %2$s</string>
+    <string name="zinure_files_copy_failed_why">Could not copy %1$s: %2$s</string>
+    <string name="zinure_files_into_itself">A folder cannot be copied or moved into itself.</string>
+    <string name="zinure_files_same_folder">It is already in this folder.</string>
+    <string name="zinure_files_renamed">Renamed: %1$s → %2$s</string>
+    <string name="zinure_files_rename_failed">Could not rename %1$s: %2$s</string>
+    <string name="zinure_files_exists">Something named %1$s is already here.</string>
+    <string name="zinure_files_bad_name">This name cannot be used: “%1$s”</string>
+    <string name="zinure_files_delete_confirm">Delete %1$s? This cannot be undone.</string>
+    <string name="zinure_files_delete_folder_confirm">Delete the folder %1$s and everything in it? This cannot be undone.</string>
+    <string name="zinure_files_deleted">Deleted: %1$s</string>
+    <string name="zinure_files_delete_failed">Could not delete %1$s: %2$s</string>
+    <string name="zinure_files_folder_made">Folder made: %1$s</string>
+    <string name="zinure_files_folder_failed">Could not make the folder %1$s: %2$s</string>
+    <string name="zinure_files_not_here">Zinure does not change this place: %1$s</string>
+    <string name="zinure_files_media_read_only">Through the media index files can only be copied. To move, rename or delete, set up the Zinure bridge in that profile (Preferences).</string>
+    <string name="zinure_files_old_bridge">The Zinure copy in profile %1$d cannot do this yet. Set the bridge up again (Preferences).</string>
+    <string name="zinure_files_done">Done: %1$s</string>
+    <string name="zinure_files_gone">%1$s is no longer there.</string>
+    <string name="zinure_files_failed">%1$s: did not work (%2$s)</string>
+    <string name="zinure_archive_storage_title">Choose storage</string>
+    <string name="zinure_archive_internal">Internal storage</string>
+    <string name="zinure_archive_system_picker">Android\'s file picker (cloud and others)</string>
+    <string name="zinure_archive_close_row">Back to the folder</string>
+    <string name="zinure_archive_close_row_out">Close the archive</string>
+    <string name="zinure_archive_unsaved">The ZIP has changes that are not saved.</string>
+    <string name="zinure_archive_leave">Leave without saving</string>
+    <string name="zinure_archive_empty">The archive is empty.</string>
+    <string name="zinure_archive_no_folder">To see folders here, give Zinure “All files access”. You can still open an archive with Open below.</string>
+    <string name="zinure_archive_access_local">All files access (this profile)</string>
+    <string name="zinure_archive_access_none">No “All files access”</string>
+    <string name="zinure_archive_android_data">Android hides Android/data and Android/obb from apps. Open them in “Cross-profile files” (Shizuku or root).</string>
 </resources>

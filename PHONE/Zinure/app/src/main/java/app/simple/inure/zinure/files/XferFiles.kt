@@ -220,6 +220,126 @@ object XferFiles {
         }
     }
 
+    // ------------------------------------------------------------ file work (bridge and the archive browser)
+
+    /** A plain file or folder name: not empty, no "/", NUL, "." or "..". */
+    fun isSafeName(name: String) =
+        name.isNotEmpty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\u0000') && name.length <= 255
+
+    /** True when [f] is a symbolic link (or cannot be told apart from one): never followed by the work below. */
+    fun isLink(f: File): Boolean = try {
+        val parent = f.absoluteFile.parentFile?.canonicalFile
+        parent == null || f.canonicalFile.path != File(parent, f.name).path
+    } catch (e: IOException) {
+        true
+    }
+
+    /** True when [child] is [parent] or lies below it (real paths). */
+    fun isInside(child: File, parent: File): Boolean = try {
+        val c = child.canonicalFile.path
+        val p = parent.canonicalFile.path
+        c == p || c.startsWith(p + File.separator)
+    } catch (e: IOException) {
+        true
+    }
+
+    /** What a file operation did: [result] DONE or a reason; [target] the new file; files copied and failed. */
+    data class Op(val result: String, val target: File? = null, val files: Int = 0, val failed: Int = 0) {
+        val ok get() = result == "DONE"
+    }
+
+    /** Deletes [f], a folder with everything in it. A link is removed itself, never followed. */
+    fun deleteTree(f: File): Op {
+        var failed = 0
+        fun walk(x: File) {
+            if (x.isDirectory && !isLink(x)) x.list()?.forEach { walk(File(x, it)) }
+            if (!x.delete() && x.exists()) failed++
+        }
+        walk(f)
+        return if (failed == 0) Op("DONE") else Op("FAILED", failed = failed)
+    }
+
+    /**
+     * Copies [src] (file or folder) into folder [dstDir] under its name or a free
+     * one; never overwrites. Links are skipped. A folder is not copied into itself.
+     */
+    fun copyInto(src: File, dstDir: File): Op {
+        if (!src.exists() || isLink(src)) return Op("NOFILE")
+        if (!dstDir.isDirectory) return Op("NODIR")
+        if (src.isDirectory && isInside(dstDir, src)) return Op("INSIDE")
+        val target = File(dstDir, freeName(dstDir, src.name))
+        var files = 0
+        var failed = 0
+        fun copy(s: File, t: File) {
+            if (isLink(s)) return
+            if (s.isDirectory) {
+                if (!t.mkdir()) {
+                    failed++
+                    return
+                }
+                val names = s.list()
+                if (names == null) failed++ else names.sorted().forEach { copy(File(s, it), File(t, it)) }
+            } else {
+                try {
+                    s.copyTo(t, overwrite = false)
+                    files++
+                } catch (e: IOException) {
+                    t.delete()
+                    failed++
+                }
+            }
+        }
+        copy(src, target)
+        return Op(if (failed == 0) "DONE" else "PARTIAL", target, files, failed)
+    }
+
+    /**
+     * Moves [src] into folder [dstDir] under its name or a free one: a rename when
+     * the file system allows it, else a copy and, only when every file arrived, a delete.
+     */
+    fun moveInto(src: File, dstDir: File): Op {
+        if (!src.exists() || isLink(src)) return Op("NOFILE")
+        if (!dstDir.isDirectory) return Op("NODIR")
+        if (src.isDirectory && isInside(dstDir, src)) return Op("INSIDE")
+        val from = src.absoluteFile.parentFile
+        if (from != null && runCatching { from.canonicalPath == dstDir.canonicalPath }.getOrDefault(false)) return Op("SAME", src)
+        val target = File(dstDir, freeName(dstDir, src.name))
+        if (src.renameTo(target)) return Op("DONE", target, 1)
+        val c = copyInto(src, dstDir)
+        if (!c.ok) return c
+        val d = deleteTree(src)
+        return if (d.ok) c else Op("COPIED", c.target, c.files, d.failed)
+    }
+
+    /** Renames [f] to [name] in the same folder; never over an existing file. */
+    fun renameTo(f: File, name: String): Op {
+        if (!isSafeName(name)) return Op("BADNAME")
+        if (!f.exists() && !isLink(f)) return Op("NOFILE")
+        val dir = f.absoluteFile.parentFile ?: return Op("BADPATH")
+        if (name == f.name) return Op("DONE", f)
+        val t = File(dir, name)
+        // Shared storage ignores case: "a.zip" → "A.zip" is the same file, renamed in two steps.
+        if (name.equals(f.name, ignoreCase = true)) {
+            val tmp = File(dir, freeName(dir, ".zinure-rename-" + f.name))
+            return if (f.renameTo(tmp) && tmp.renameTo(t)) Op("DONE", t) else Op("FAILED")
+        }
+        if (t.exists() || dir.list()?.contains(name) == true) return Op("EXISTS")
+        return if (f.renameTo(t)) Op("DONE", t) else Op("FAILED")
+    }
+
+    /** Makes folder [name] in [parent]; an existing name is reported, not replaced. */
+    fun newFolder(parent: File, name: String): Op {
+        if (!isSafeName(name)) return Op("BADNAME")
+        if (!parent.isDirectory) return Op("NODIR")
+        val d = File(parent, name)
+        if (d.exists()) return Op("EXISTS")
+        return if (d.mkdir()) Op("DONE", d) else Op("FAILED")
+    }
+
+    private fun opResult(op: Op) = result(op.result,
+                                          "name" to (op.target?.let { encode(it.name) } ?: ""),
+                                          "files" to op.files.toString(), "failed" to op.failed.toString())
+
     private fun result(r: String, vararg more: Pair<String, String>) =
         linkedMapOf("result" to r).apply { more.forEach { put(it.first, it.second) } }
 
@@ -248,9 +368,17 @@ object XferFiles {
             return null
         }
 
+        /** A file or folder below the root (not the root itself), or null. */
+        private fun item(rel: String?): File? {
+            if (rel.isNullOrEmpty()) return null
+            val f = resolve(root, rel) ?: return null
+            return if (runCatching { f.canonicalPath == root.canonicalPath }.getOrDefault(true) && !isLink(f)) null else f
+        }
+
         /**
          * commit "<part> <target> <0|1> [sha]", mkdir "<parent> <name> <0|1>",
-         * discard "<part>", hash "<path>"; paths and names as tokens.
+         * discard "<part>", hash "<path>", delete "<path>", rename "<path> <name>",
+         * move / copy "<path> <folder>"; paths and names as tokens.
          */
         fun call(method: String, arg: String?): Map<String, String> {
             if (!access()) return result("NOACCESS")
@@ -269,6 +397,22 @@ object XferFiles {
                 }
                 "discard" -> discard(root, path(0) ?: return result("BADARG"))
                 "hash" -> hash(root, path(0) ?: return result("BADARG"))
+                // File work asked for in the other profile's browser; never on the storage root itself.
+                "delete" -> {
+                    val f = item(path(0)) ?: return result("BADPATH")
+                    if (!f.exists() && !isLink(f)) return result("NOFILE")
+                    opResult(deleteTree(f))
+                }
+                "rename" -> {
+                    val f = item(path(0)) ?: return result("BADPATH")
+                    val name = a.getOrNull(1)?.let { decode(it) } ?: return result("BADARG")
+                    opResult(renameTo(f, name))
+                }
+                "move", "copy" -> {
+                    val f = item(path(0)) ?: return result("BADPATH")
+                    val dir = path(1)?.let { resolve(root, it) } ?: return result("BADPATH")
+                    opResult(if (method == "move") moveInto(f, dir) else copyInto(f, dir))
+                }
                 else -> result("BADMETHOD")
             }
         }

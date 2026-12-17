@@ -45,6 +45,61 @@ object FileCommands {
                 "else rm -rf \"\$t\"; printf 'MSG=%s\\n' \"\$m\" | head -1; echo RESULT=FAILED; fi"
     }
 
+    /** The free-name loop of [copyInto] and [moveInto]: sets t to [dstDir]/[name] or "name (n).ext". */
+    private fun freeTarget(dstDir: String, name: String): String {
+        val dot = name.lastIndexOf('.')
+        val stem = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        val d = q(dstDir)
+        return "t=$d/${q(name)}; i=1; while [ -e \"\$t\" ] || [ -L \"\$t\" ]; do t=$d/${q(stem)}\" (\$i)\"${q(ext)}; i=\$((i+1)); done; "
+    }
+
+    /** Moves [src] into [dstDir] under its name or a free one (never over a file). Prints TARGET. */
+    fun moveInto(src: String, dstDir: String, name: String): String {
+        val d = q(dstDir)
+        return "[ -e ${q(src)} ] || [ -L ${q(src)} ] || { echo RESULT=NOFILE; exit 0; }; " +
+                "[ -d $d ] || { echo RESULT=NODIR; exit 0; }; " + freeTarget(dstDir, name) +
+                "if m=\$(mv -- ${q(src)} \"\$t\" 2>&1); then echo TARGET=\$t; echo RESULT=DONE; " +
+                "else printf 'MSG=%s\\n' \"\$m\" | head -1; echo RESULT=FAILED; fi"
+    }
+
+    /** Renames [path] to [name] in its folder; an existing name is reported (EXISTS), never replaced. */
+    fun rename(path: String, name: String): String {
+        val dir = path.substringBeforeLast('/')
+        val t = q("$dir/$name")
+        return "[ -e ${q(path)} ] || [ -L ${q(path)} ] || { echo RESULT=NOFILE; exit 0; }; " +
+                "if [ -e $t ] || [ -L $t ]; then echo RESULT=EXISTS; " +
+                "elif m=\$(mv -- ${q(path)} $t 2>&1); then echo TARGET=$t; echo RESULT=DONE; " +
+                "else printf 'MSG=%s\\n' \"\$m\" | head -1; echo RESULT=FAILED; fi"
+    }
+
+    /** Deletes [path] (a file, or a folder with everything in it; links are not followed). */
+    fun remove(path: String): String {
+        val p = q(path)
+        return "[ -e $p ] || [ -L $p ] || { echo RESULT=NOFILE; exit 0; }; " +
+                "m=\$(rm -rf -- $p 2>&1); if [ -e $p ] || [ -L $p ]; then printf 'MSG=%s\\n' \"\$m\" | head -1; echo RESULT=FAILED; " +
+                "else echo RESULT=DONE; fi"
+    }
+
+    /** Makes folder [name] in [dir]; an existing name is reported (EXISTS). */
+    fun mkdir(dir: String, name: String): String {
+        val t = q("$dir/$name")
+        return "if [ -e $t ] || [ -L $t ]; then echo RESULT=EXISTS; " +
+                "elif m=\$(mkdir -- $t 2>&1); then chmod a+rx $t 2>/dev/null; echo TARGET=$t; echo RESULT=DONE; " +
+                "else printf 'MSG=%s\\n' \"\$m\" | head -1; echo RESULT=FAILED; fi"
+    }
+
+    /**
+     * Whether the shell may delete, move or rename [path]: something below the
+     * shared storage of a user or a storage volume, never its top folder.
+     */
+    fun isWorkPath(path: String): Boolean {
+        if (path.contains('\u0000') || path.split('/').any { it == "." || it == ".." }) return false
+        return Regex("^/(storage/emulated|data/media)/\\d+/[^/].*").matches(path) ||
+                Regex("^/storage/(?!emulated/|self/)[^/]+/[^/].*").matches(path) ||
+                Regex("^/mnt/media_rw/[^/]+/[^/].*").matches(path)
+    }
+
     /** Everything below [dir] into [out]: "D|path" for folders (parents first), "F|path" for files, paths relative to [dir]. */
     fun tree(dir: String, out: String) =
         "cd ${q(dir)} || { echo RESULT=NOCD; exit 0; }; " +
