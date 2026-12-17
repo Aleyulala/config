@@ -45,5 +45,6 @@
     <string name="zinure_archive_verify_failed">The edited archive did not pass the check; nothing was saved.</string>
     <string name="zinure_archive_saved_back">Saved to %1$s (the old file is kept as .bak)</string>
     <string name="zinure_archive_save_failed">Saving failed (%1$s); the original file was not changed or a .bak copy is next to it.</string>
+    <string name="zinure_archive_needs_o">The archive screen needs Android 8.0 or newer.</string>
     <string name="zinure_archive_saved_new">Saved as a new file: %1$s (the original is unchanged)</string>
 </resources>

@@ -30,7 +30,19 @@ Taban: Inure `master`, commit `4775ea07d` (sürüm 107.3.4).
 8. **Zinure mavisi ve klasör adı.** Varsayılan vurgu rengi turuncu yerine Zinure mavisi (#2F6BFF). APK dışa aktarma klasörünün varsayılan adı "Inure App Manager" yerine "Zinure".
 9. Uygulamada ayrı bir güncelleme denetleyicisi, analitik ya da otomatik çökme raporu gönderen bir uç bulunamadı. Çökme ekranı yalnız kullanıcı "Paylaş"a basarsa paylaşım yapıyor.
 
-**Henüz yapılmadı:** verisiyle geri yükleme, iş profili (Island) ile dosya alışverişi ve ZIP düzenleyici. Bunlar sonraki sürümlere kalacak.
+10. **Terminalde rish hatası (1.2.0).** Zinure her açılışta rish dosyalarını silip yeniden yazıyordu; terminal o sırada açılırsa rish yarım ya da eksik dosyayla başlayabiliyordu. Artık dosyalar yalnız değiştiyse, önce geçici bir ada yazılıp tek adımda yerine konuyor. rish yeni bir küçük betikle (`assets/rish/zinure-rish`) başlatılıyor: rish hata verirse nedenini Türkçe ya da İngilizce yazıyor (Shizuku kapalı, "Request timeout" — Vivo'da arka plan kısıtı, eski Shizuku, dex dosyası sorunu) ve root varsa su'ya, yoksa normal kabuğa geçiyor.
+11. **Verisiyle geri yükleme (1.2.0).** "Verisiyle yedekle / geri yükle" ekranında "Yedeği geri yükle" düğmesi. `Zinure/Backups` içindeki bir yedek seçiliyor; uygulama kurulu değilse ya da daha eskiyse APK'lar kuruluyor (`pm install-create/-write/-commit`), sonra veri klasörleri geri yazılıyor: sahiplik (`chown`) ve SELinux etiketi (`restorecon`) yeniden veriliyor, tar içinde `/` ile başlayan ya da `..` içeren yollar varsa o klasör hiç açılmıyor. Yalnız Shizuku (root yok) varsa iç veri (`/data/user…`) geri yüklenemiyor; `Android/data` ve `Android/obb` geri yükleniyor.
+12. **XAPK (1.2.0).** Aynı ekranda üç düğme: kurulu uygulamayı OBB dosyalarıyla birlikte `.xapk` olarak dışa aktar (`Zinure/Exports`), `.xapk` ↔ `.apks` dönüştür, `.xapk` kur (APK'lar kurulur, OBB'ler `Android/obb/<paket>/` klasörüne konur). Biçim SAI'nin okuduğu `manifest.json` (xapk_version 2). `Android/data` XAPK biçiminde yok; onun için verisiyle yedek kullanılmalı. AAB'den dönüştürme yok.
+13. **Profiller arası dosyalar (1.2.0).** Ana sayfada "Profiller arası dosyalar". Root ya da Shizuku ile başka bir profilin (Island iş profili, diğer kullanıcılar) `/storage/emulated/<kullanıcı>` klasörü geziliyor; dosya ve klasörler profiller arasında kopyalanıyor (hedef: o profilin `Download/Zinure` klasörü, var olan dosyanın üzerine yazılmıyor), bu profilden seçilen bir dosya gösterilen klasöre gönderiliyor, başka profildeki bir arşiv arşiv ekranında açılıyor.
+14. **Arşivler (1.2.0).** Ana sayfada "Arşivler"; başka uygulamaların "Birlikte aç" listesinde de "Arşivler" adıyla (Zinure simgesi) çıkıyor. zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz ve 7z dosyaları içeriğe bakılarak tanınıyor; içindekiler listeleniyor, metin dosyaları görüntüleniyor, tek dosya ya da tamamı `Download/Zinure/<arşiv adı>/` klasörüne çıkarılıyor (klasör dışına çıkan yollar, bağlantılar ve aygıt dosyaları atlanıyor). ZIP düzenlenebiliyor: dosya ekle, değiştir, sil. Kaydederken önce arşiv baştan sona okunarak denetleniyor, eski dosya `.bak` olarak kalıyor, yeni dosya geçici adla yazılıp tek adımda yerine konuyor. Başka profilden açılan arşiv aynı yere geri yazılıyor ve SHA-256 karşılaştırılıyor; telefondan seçilen arşiv yeni dosya olarak (`<ad>-edited.zip`) kaydediliyor. Arşiv ekranı Android 8.0 ve üstünü gerektiriyor.
+    - **RAR desteklenmiyor:** RAR açan kütüphanelerin (UnRAR, junrar) lisansı GPL-3.0 ile uyumlu değil. **ISO** da henüz yok.
+    - Diğer profillerin `Android/data` / `Android/obb` klasörlerini görmek Shizuku ile mümkün; iç veri (`/data/data`, `/data/user`) yalnız root ile.
+
+## Kullanılan ek kütüphaneler (1.2.0)
+
+- Apache Commons Compress 1.27.1 ve bağımlılıkları Commons IO 2.16.1, Commons Lang 3.16.0, Commons Codec 1.17.1 — Apache License 2.0, © The Apache Software Foundation. NOTICE metinleri uygulama içindeki açık kaynak sayfasında (`assets/html/open_source.html`).
+- XZ for Java 1.10 — 0BSD.
+- rish (`assets/rish/rish`, `rish_shizuku.dex`) — Shizuku'dan, Apache License 2.0, © RikkaApps.
 
 ## Derleme
 
@@ -46,5 +58,6 @@ Debug APK: `app/build/outputs/apk/github/debug/app-github-debug.apk`
 ## Test durumu
 
 - Derleme: `./gradlew assembleDebug` başarıyla tamamlandı. APK'nın paket adı `app.zinure`, görünen adı "Zinure" olarak denetlendi.
-- Yedekleme komutları: 8 JVM testi geçti (GNU araçları ve toybox 0.8.9 + mksh ile).
-- **Cihazda test edilmedi:** terminalin Shizuku → root → kabuk sırası, Shizuku izin isteği, verisiyle yedekleme ekranı. 1.0 Vivo Y36'ya kurulamadı. 1.0.1, kullanıcının anlattığına göre aynı telefonda kuruldu ve açıldı (ayar sayfaları ve vurgu rengi görüldü).
+- 25 JVM testi geçti (yedekleme 8, geri yükleme 7, XAPK 5, arşiv/profil dosyaları 5), hem GNU araçlarıyla hem Android'in kullandığı toybox 0.8.9 + mksh ile. Testler kabuk komutlarını gerçek tar/cp/sha256sum ile ve sahte bir `pm` ile çalıştırıyor; gerçek Android paket yöneticisi ve Shizuku denenmedi.
+- rish başlatıcı betiği mksh ile hem hata hem başarı yolunda denendi.
+- **Cihazda test edilmedi (1.2.0'ın hiçbir yeni parçası):** rish düzeltmesinin hatayı gerçekten giderip gidermediği, geri yükleme, XAPK kurulumu, Shizuku'nun (root olmadan) iş profilinin `/storage/emulated/<kullanıcı>` klasörünü okuyup okuyamadığı, arşiv ekranı. 1.0 Vivo Y36'ya kurulamadı. 1.0.1, kullanıcının anlattığına göre aynı telefonda kuruldu ve açıldı (ayar sayfaları ve vurgu rengi görüldü).

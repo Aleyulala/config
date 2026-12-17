@@ -45,5 +45,6 @@
     <string name="zinure_archive_verify_failed">Düzenlenen arşiv denetimden geçmedi; hiçbir şey kaydedilmedi.</string>
     <string name="zinure_archive_saved_back">Şuraya kaydedildi: %1$s (eski dosya .bak olarak duruyor)</string>
     <string name="zinure_archive_save_failed">Kaydedilemedi (%1$s); asıl dosya değişmedi ya da yanında .bak kopyası var.</string>
+    <string name="zinure_archive_needs_o">Arşiv ekranı Android 8.0 veya daha yenisini gerektirir.</string>
     <string name="zinure_archive_saved_new">Yeni dosya olarak kaydedildi: %1$s (asıl dosya değişmedi)</string>
 </resources>

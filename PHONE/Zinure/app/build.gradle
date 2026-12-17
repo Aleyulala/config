@@ -56,8 +56,8 @@ android {
         applicationId "app.zinure"
         minSdkVersion 23
         targetSdkVersion 36
-        versionCode 10736
-        versionName "zinure-1.1.0-inure107.3.4"
+        versionCode 10737
+        versionName "zinure-1.2.0-inure107.3.4"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -249,7 +249,7 @@ dependencies {
     implementation 'com.github.duanhong169:drawabletoolbox:1.0.7'
     implementation "com.github.AppDevNext:AndroidChart:3.1.0.25"
     implementation 'net.lingala.zip4j:zip4j:2.11.5'
-    // Zinure: archive viewer (tar, gz, bz2, xz, 7z); Apache-2.0 and public domain
+    // Zinure: archive viewer (tar, gz, bz2, xz, 7z); commons-compress Apache-2.0, xz 0BSD
     implementation 'org.apache.commons:commons-compress:1.27.1'
     implementation 'org.tukaani:xz:1.10'
     implementation 'com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0'

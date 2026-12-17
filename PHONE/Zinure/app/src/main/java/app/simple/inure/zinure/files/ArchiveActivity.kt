@@ -1,6 +1,7 @@
 package app.simple.inure.zinure.files
 
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.text.format.Formatter
@@ -45,6 +46,7 @@ class ArchiveActivity : ZinureToolActivity() {
     private var entries = listOf<ArchiveFormat.Entry>()
     private var editor: ZipEditor? = null
     private var sourceName = ""
+    private var supported = true
 
     /** Where the file came from in another profile (privileged path), if it did. */
     private var origin: String? = null
@@ -77,6 +79,14 @@ class ArchiveActivity : ZinureToolActivity() {
         list.setOnItemClickListener { _, _, pos, _ -> entryActions(entries[pos]) }
         refreshLabels()
 
+        // commons-compress needs java.nio.file, which Android has from 8.0 (API 26).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            log(getString(R.string.zinure_archive_needs_o))
+            openButton.isEnabled = false
+            supported = false
+            return
+        }
+
         // A privileged path is only taken from our own screens: the exported alias
         // (ArchiveOpen) that other apps use cannot pass one.
         val fromAlias = intent.component?.className?.endsWith(".ArchiveOpen") == true
@@ -108,7 +118,7 @@ class ArchiveActivity : ZinureToolActivity() {
             kind == ArchiveFormat.Kind.ZIP -> getString(R.string.zinure_archive_info_zip, entries.size)
             else -> getString(R.string.zinure_archive_info_ro, kindLabel(), entries.size)
         }
-        openButton.isEnabled = !busy
+        openButton.isEnabled = !busy && supported
         extractButton.isEnabled = !busy && local != null && entries.isNotEmpty()
         addButton.isEnabled = !busy && ed != null
         saveButton.isEnabled = !busy && ed?.changed == true
