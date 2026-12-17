@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: XAPK tools -->
+<resources>
+    <string name="zinure_xapk_section">XAPK (app + OBB in one file)</string>
+    <string name="zinure_xapk_hint">XAPK holds the APK files and OBB files (Android/obb). Android/data is not part of the format; use the backup above for that.</string>
+    <string name="zinure_xapk_export">Export the chosen app as XAPK</string>
+    <string name="zinure_xapk_convert">Convert .apks ↔ .xapk</string>
+    <string name="zinure_xapk_install">Install .xapk / .apks (OBB included)</string>
+    <string name="zinure_xapk_log_apks">%1$d APK file(s) copied</string>
+    <string name="zinure_xapk_log_obb">OBB: %1$d file(s), %2$s</string>
+    <string name="zinure_xapk_log_no_obb">OBB: none</string>
+    <string name="zinure_xapk_log_data_note">Note: Android/data is not in the XAPK; the data backup holds it.</string>
+    <string name="zinure_xapk_log_obb_folder">%1$d OBB file(s) cannot go into .apks; they were saved to %2$s</string>
+    <string name="zinure_xapk_log_obb_failed">OBB %1$s could not be copied: %2$s</string>
+    <string name="zinure_xapk_log_obb_placed">%1$d of %2$d OBB file(s) copied to %3$s</string>
+    <string name="zinure_xapk_log_install_done">Done: %1$s installed for user %2$d.</string>
+    <string name="zinure_xapk_err_not_zip">%1$s is not a ZIP-based .apks or .xapk file.</string>
+    <string name="zinure_xapk_err_base">Cannot read the base APK (%1$s).</string>
+</resources>
