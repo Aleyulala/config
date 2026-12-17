@@ -50,6 +50,11 @@ class ArchiveActivity : ZinureToolActivity() {
 
     /** Where the file came from in another profile (privileged path), if it did. */
     private var origin: String? = null
+
+    /** A file of another profile opened through its media index (no root). */
+    private data class MediaOrigin(val user: Int, val id: Long, val name: String, val folder: String)
+
+    private var mediaOrigin: MediaOrigin? = null
     private var shell: PrivShell? = null
     private var stage: File? = null
     private var privStage: String? = null
@@ -91,9 +96,16 @@ class ArchiveActivity : ZinureToolActivity() {
         // (ArchiveOpen) that other apps use cannot pass one.
         val fromAlias = intent.component?.className?.endsWith(".ArchiveOpen") == true
         val o = if (fromAlias) null else intent.getStringExtra(EXTRA_ORIGIN)
+        val mediaId = if (fromAlias) -1L else intent.getLongExtra(EXTRA_MEDIA_ID, -1L)
         when {
             o != null && isSharedStoragePath(o) -> loadOrigin(o)
-            intent.data != null -> loadUri(intent.data!!, displayName(intent.data!!))
+            mediaId >= 0 -> loadMedia(MediaOrigin(intent.getIntExtra(EXTRA_MEDIA_USER, -1), mediaId,
+                                                  (intent.getStringExtra(EXTRA_MEDIA_NAME) ?: "archive").replace('/', '_'),
+                                                  intent.getStringExtra(EXTRA_MEDIA_FOLDER) ?: ""))
+            // Links from other apps: only content:// of other apps (see UriGuard).
+            intent.data != null ->
+                if (UriGuard.allowed(this, intent.data!!)) loadUri(intent.data!!, displayName(intent.data!!))
+                else log(getString(R.string.zinure_share_refused, intent.data!!.scheme ?: "?"))
         }
     }
 
@@ -144,6 +156,7 @@ class ArchiveActivity : ZinureToolActivity() {
             val file = File(workDir(), "src/" + name.replace('/', '_'))
             withContext(Dispatchers.IO) { copyUri(uri, file) }
             origin = null
+            mediaOrigin = null
             open(file, name)
         }
     }
@@ -154,17 +167,9 @@ class ArchiveActivity : ZinureToolActivity() {
             return
         }
         work {
-            val sh = shellOrExplain() ?: return@work
-            val date = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-            val st = File(ZinureStage.base(), ".stage/archive-$date").apply { mkdirs() }
-            val priv = withContext(Dispatchers.IO) { runCatching { ZinureStage.privPathFor(sh, st) }.getOrNull() }
-            if (priv == null) {
-                log(getString(R.string.zinure_err_stage))
-                return@work
-            }
-            shell = sh
-            stage = st
-            privStage = priv
+            val sh = prepareStage() ?: return@work
+            val st = stage!!
+            val priv = privStage!!
             val name = path.substringAfterLast('/')
             val kv = withContext(Dispatchers.IO) {
                 BackupCommands.parseKeyValues(sh.run(FileCommands.copyToStage(path, "$priv/$name")).output)
@@ -178,7 +183,96 @@ class ArchiveActivity : ZinureToolActivity() {
             val file = File(workDir(), "src/$name")
             withContext(Dispatchers.IO) { file.parentFile?.mkdirs(); copy.copyTo(file, overwrite = true); copy.delete() }
             origin = path
+            mediaOrigin = null
             open(file, name)
+        }
+    }
+
+    /** Shell and a stage folder both sides can use; null (logged) when there is none. */
+    private suspend fun prepareStage(): PrivShell? {
+        shell?.let { return it }
+        val sh = shellOrExplain() ?: return null
+        val date = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val st = File(ZinureStage.base(), ".stage/archive-$date").apply { mkdirs() }
+        val priv = withContext(Dispatchers.IO) { runCatching { ZinureStage.privPathFor(sh, st) }.getOrNull() }
+        if (priv == null) {
+            log(getString(R.string.zinure_err_stage))
+            return null
+        }
+        shell = sh
+        stage = st
+        privStage = priv
+        return sh
+    }
+
+    /** Opens a file of another profile through its media index (Shizuku without root). */
+    private fun loadMedia(m: MediaOrigin) {
+        if (!areStoragePermissionsGranted() || m.user < 0) {
+            log(getString(R.string.zinure_files_need_access))
+            return
+        }
+        work {
+            val sh = prepareStage() ?: return@work
+            val got = File(stage, "get.bin")
+            val kv = withContext(Dispatchers.IO) {
+                got.delete()
+                BackupCommands.parseKeyValues(sh.run(MediaCommands.read(m.user, m.id, "$privStage/get.bin")).output)
+            }
+            if (kv["RESULT"] != "DONE" || (kv["SIZE"]?.toLongOrNull() ?: 0L) <= 0L || !got.canRead()) {
+                log(getString(R.string.zinure_files_media_read_failed, m.name, kv["MSG"] ?: kv["RC"] ?: "?"))
+                return@work
+            }
+            val file = File(workDir(), "src/${m.name}")
+            withContext(Dispatchers.IO) { file.parentFile?.mkdirs(); got.copyTo(file, overwrite = true); got.delete() }
+            origin = null
+            mediaOrigin = m
+            open(file, m.name)
+        }
+    }
+
+    /**
+     * Saves the edited ZIP back into another profile through its media index:
+     * first the opened version is kept there as <name>.bak, then the file is
+     * replaced and read back to compare the SHA-256.
+     */
+    private suspend fun saveToMedia(m: MediaOrigin, ed: ZipEditor) {
+        val sh = shell ?: return
+        val original = local ?: return
+        val orig = File(stage, "orig.bin")
+        val bakFolder = MediaCommands.writableFolder(m.folder)
+        val bakName = withContext(Dispatchers.IO) {
+            val out = File(stage, "names.txt")
+            out.delete()
+            sh.run(MediaCommands.query(m.user, bakFolder, "$privStage/names.txt"))
+            val taken = MediaCommands.parse(if (out.canRead()) out.readText() else "")
+                ?.let { rows -> MediaCommands.children(rows, bakFolder).items.map { it.name }.toSet() } ?: emptySet()
+            MediaCommands.freeName(m.name + ".bak", taken)
+        }
+        val bak = withContext(Dispatchers.IO) {
+            original.copyTo(orig, overwrite = true)
+            BackupCommands.parseKeyValues(sh.run(MediaCommands.create(m.user, "$privStage/orig.bin", bakFolder, bakName)).output)
+        }
+        val origSha = withContext(Dispatchers.IO) { ZinureStage.sha256(original) }
+        orig.delete()
+        if (bak["RESULT"] != "DONE" || bak["SHA256"] != origSha) {
+            log(getString(R.string.zinure_archive_bak_failed, bak["MSG"] ?: bak["RESULT"] ?: "?"))
+            return
+        }
+        val copy = File(stage, "save.zip")
+        val kv = withContext(Dispatchers.IO) {
+            ed.work.copyTo(copy, overwrite = true)
+            BackupCommands.parseKeyValues(sh.run(MediaCommands.overwrite(m.user, m.id, "$privStage/save.zip")).output)
+        }
+        val expected = withContext(Dispatchers.IO) { ZinureStage.sha256(ed.work) }
+        copy.delete()
+        val where = getString(R.string.zinure_files_media_path, m.user, m.folder + m.name)
+        if (kv["RESULT"] == "DONE" && kv["SHA256"] == expected) {
+            // The saved version is what the next .bak keeps.
+            withContext(Dispatchers.IO) { ed.work.copyTo(original, overwrite = true) }
+            ed.markSaved()
+            log(getString(R.string.zinure_archive_saved_media, where, bakFolder + bakName))
+        } else {
+            log(getString(R.string.zinure_archive_save_failed, kv["MSG"] ?: kv["RESULT"] ?: "?"))
         }
     }
 
@@ -328,7 +422,10 @@ class ArchiveActivity : ZinureToolActivity() {
             }
             val o = origin
             val sh = shell
-            if (o != null && sh != null && stage != null) {
+            val m = mediaOrigin
+            if (m != null && sh != null && stage != null) {
+                saveToMedia(m, ed)
+            } else if (o != null && sh != null && stage != null) {
                 val copy = File(stage, "save.zip")
                 val kv = withContext(Dispatchers.IO) {
                     ed.work.copyTo(copy, overwrite = true)
@@ -363,6 +460,10 @@ class ArchiveActivity : ZinureToolActivity() {
 
     companion object {
         const val EXTRA_ORIGIN = "zinure.archive.origin"
+        const val EXTRA_MEDIA_USER = "zinure.archive.media_user"
+        const val EXTRA_MEDIA_ID = "zinure.archive.media_id"
+        const val EXTRA_MEDIA_NAME = "zinure.archive.media_name"
+        const val EXTRA_MEDIA_FOLDER = "zinure.archive.media_folder"
         private const val PEEK_BYTES = 256 * 1024
 
         /** Only files in shared storage of a user, never app-private data. */

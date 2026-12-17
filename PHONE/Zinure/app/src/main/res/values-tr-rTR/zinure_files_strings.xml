@@ -6,7 +6,7 @@
     <string name="zinure_files_up">Yukarı</string>
     <string name="zinure_files_send">Buraya dosya gönder</string>
     <string name="zinure_files_this_profile">(bu profil)</string>
-    <string name="zinure_files_no_access">%1$d numaralı kullanıcının depolaması bu erişimle okunamıyor. Shizuku ile (root yok) bazı telefonlar başka profillerin okunmasına izin vermez.</string>
+    <string name="zinure_files_no_access">%1$d numaralı kullanıcının depolaması bu erişimle okunamıyor. Shizuku ile (root yok) bazı telefonlar başka profillerin okunmasına izin vermez. Başka yol: iş profilinde dosyayı paylaşıp \"Zinure\'ye kaydet\"i seçin.</string>
     <string name="zinure_files_cannot_list">%1$s listelenemedi</string>
     <string name="zinure_files_copy_here">Bu profile kopyala</string>
     <string name="zinure_files_copy_other">Başka profile kopyala…</string>
@@ -16,6 +16,23 @@
     <string name="zinure_files_copied">Kopyalandı: %1$s</string>
     <string name="zinure_files_copy_failed">Kopyalanamadı: %1$s</string>
     <string name="zinure_files_need_access">Bu ekran için Zinure\'a \"Tüm dosyalara erişim\" izni verin, sonra ekranı yeniden açın.</string>
+
+    <string name="zinure_files_media_path">kullanıcı %1$d (medya dizini): /%2$s</string>
+    <string name="zinure_files_media_mode">%1$d numaralı kullanıcının klasörü bu erişimle doğrudan açılamıyor; Zinure o profilin medya dizinini kullanıyor: Download, Documents, DCIM… içindeki dosyalar iki yönde kopyalanabilir, arşivler düzenlenebilir. Android/data ve gizli dosyalar bu yolla görünmez.</string>
+    <string name="zinure_files_media_failed">O profilin medya dizini de okunamadı: %1$s</string>
+    <string name="zinure_files_media_no_folders">Medya dizini yolunda klasörün tamamı değil, yalnız dosyalar kopyalanabilir. Klasörü açıp içindeki dosyaları kopyalayın.</string>
+    <string name="zinure_files_media_mismatch">%1$s yazıldı ama geri okunduğunda içerik farklı çıktı. Lütfen dosyayı denetleyin.</string>
+    <string name="zinure_files_media_create_failed">%1$s orada oluşturulamadı: %2$s</string>
+    <string name="zinure_files_media_read_failed">%1$s okunamadı: %2$s</string>
+    <string name="zinure_files_media_folder_note">Orada yeni dosya yalnız Download/ veya Documents/ altında oluşturulabiliyor; %1$s klasörüne gönderiliyor.</string>
+    <string name="zinure_archive_bak_failed">Kaydedilmedi: o profilde yedek kopya (.bak) oluşturulamadı (%1$s). Asıl dosya değişmedi.</string>
+    <string name="zinure_archive_saved_media">Şuraya kaydedildi: %1$s (önceki sürüm %2$s olarak duruyor)</string>
+    <string name="zinure_share_title">Zinure\'ye kaydet</string>
+    <string name="zinure_share_hint">Paylaşılan dosyaları bu profilin Download/Zinure klasörüne kaydeder, hiçbir dosyanın üzerine yazmaz. İş profilindeki bir uygulamadan: Paylaş → kişisel uygulamalar arasında \"Zinure\'ye kaydet\".</string>
+    <string name="zinure_share_close">Kapat</string>
+    <string name="zinure_share_refused">Zinure\'nin açmadığı bir bağlantı atlandı (tür: %1$s). Yalnız başka uygulamaların paylaştığı dosyalar alınır.</string>
+    <string name="zinure_share_nothing">Kaydedilecek bir şey yok: dosya paylaşılmadı.</string>
+    <string name="zinure_share_done">%2$d dosyadan %1$d tanesi kaydedildi.</string>
 
     <!-- Zinure: arşiv görüntüleyici / ZIP düzenleyici -->
     <string name="zinure_archive_title">Arşivler</string>
