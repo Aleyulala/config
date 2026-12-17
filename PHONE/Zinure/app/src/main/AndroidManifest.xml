@@ -120,6 +120,44 @@
             android:theme="@style/Theme.Zinure.Tools" />
 
         <activity
+            android:name=".zinure.files.ProfileFilesActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/zinure_files_title"
+            android:theme="@style/Theme.Zinure.Tools" />
+
+        <!-- Not exported: only Zinure's own screens may pass a privileged path (EXTRA_ORIGIN). -->
+        <activity
+            android:name=".zinure.files.ArchiveActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/zinure_archive_title"
+            android:theme="@style/Theme.Zinure.Tools" />
+
+        <!-- What other apps open ("Open with Zinure"); ArchiveActivity ignores EXTRA_ORIGIN when started through it. -->
+        <activity-alias
+            android:name=".zinure.files.ArchiveOpen"
+            android:exported="true"
+            android:label="@string/zinure_archive_title"
+            android:targetActivity=".zinure.files.ArchiveActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-gzip" />
+                <data android:mimeType="application/x-compressed-tar" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/x-bzip2" />
+                <data android:mimeType="application/x-xz" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
             android:name=".terminal.Term"
             android:configChanges="keyboard|keyboardHidden|orientation"
             android:exported="true"
