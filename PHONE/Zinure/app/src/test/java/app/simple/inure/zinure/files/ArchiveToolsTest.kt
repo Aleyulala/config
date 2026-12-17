@@ -233,4 +233,63 @@ class ArchiveToolsTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun browserFileScripts() {
+        assumeTrue(File("/bin/sh").exists())
+        val root = tmp("zinure-browser")
+        try {
+            val home = File(root, "emulated/0").apply { mkdirs() }
+            val dl = File(home, "Download").apply { mkdirs() }
+            val docs = File(home, "Documents").apply { mkdirs() }
+            File(dl, "a b.zip").writeText("zip")
+            File(docs, "a b.zip").writeText("other")
+            File(dl, "sub").mkdirs()
+            File(dl, "sub/x.txt").writeText("x")
+            val outside = File(root, "outside").apply { mkdirs() }
+            File(outside, "keep.txt").writeText("keep")
+            java.nio.file.Files.createSymbolicLink(File(dl, "sub/link").toPath(), outside.toPath())
+            fun kv(script: String) = BackupCommands.parseKeyValues(sh(script))
+
+            // Move under a free name; the source is gone.
+            val moved = kv(FileCommands.moveInto(File(dl, "a b.zip").path, docs.path, "a b.zip"))
+            assertEquals(moved.toString(), "DONE", moved["RESULT"])
+            assertTrue(moved["TARGET"]!!.endsWith("/a b (1).zip"))
+            assertFalse(File(dl, "a b.zip").exists())
+            assertEquals("other", File(docs, "a b.zip").readText())
+            assertEquals("NOFILE", kv(FileCommands.moveInto(File(dl, "none").path, docs.path, "none"))["RESULT"])
+            assertEquals("NODIR", kv(FileCommands.moveInto(File(docs, "a b.zip").path, File(root, "nodir").path, "a b.zip"))["RESULT"])
+
+            // Rename never replaces.
+            assertEquals("EXISTS", kv(FileCommands.rename(File(docs, "a b (1).zip").path, "a b.zip"))["RESULT"])
+            val renamed = kv(FileCommands.rename(File(docs, "a b (1).zip").path, "yedek 'eski' \$(x).zip"))
+            assertEquals(renamed.toString(), "DONE", renamed["RESULT"])
+            assertEquals("zip", File(docs, "yedek 'eski' \$(x).zip").readText())
+
+            // New folder.
+            assertEquals("DONE", kv(FileCommands.mkdir(docs.path, "Yeni klasör"))["RESULT"])
+            assertTrue(File(docs, "Yeni klasör").isDirectory)
+            assertEquals("EXISTS", kv(FileCommands.mkdir(docs.path, "Yeni klasör"))["RESULT"])
+
+            // Delete a folder with a link in it: what the link points at stays.
+            assertEquals("DONE", kv(FileCommands.remove(File(dl, "sub").path))["RESULT"])
+            assertFalse(File(dl, "sub").exists())
+            assertEquals("keep", File(outside, "keep.txt").readText())
+            assertEquals("NOFILE", kv(FileCommands.remove(File(dl, "sub").path))["RESULT"])
+
+            // Which paths the shell may change at all.
+            assertTrue(FileCommands.isWorkPath("/storage/emulated/0/Download/a.zip"))
+            assertTrue(FileCommands.isWorkPath("/data/media/10/Documents"))
+            assertTrue(FileCommands.isWorkPath("/storage/1A2B-3C4D/DCIM"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0/"))
+            assertFalse(FileCommands.isWorkPath("/storage/1A2B-3C4D"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0/../../data"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0/./x"))
+            assertFalse(FileCommands.isWorkPath("/data/data/app.zinure"))
+            assertFalse(FileCommands.isWorkPath("/storage/self/primary/x"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

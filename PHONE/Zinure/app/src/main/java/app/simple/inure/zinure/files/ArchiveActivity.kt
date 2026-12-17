@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.text.format.Formatter
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,18 +24,38 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Zinure: archive viewer and ZIP editor.
+ * Zinure: archive browser, viewer and ZIP editor.
  *
- * Opens a file picked here, a file another app sends (VIEW), or - from the
- * profile file browser only - a file in another profile, which is copied
- * through the privileged shell (or the Zinure bridge, or the media index)
- * and saved back there the same way, keeping the old file as .bak.
- * ZIP can be edited (add, replace, delete); tar/gz/bz2/xz/7z are read-only.
+ * Laid out as the profile file browser: the folders of this profile and of
+ * the storage volumes (SD card, USB) are browsed with Zinure's own "All files
+ * access"; a tap on an archive opens it in the same list, ".." goes back. It
+ * also opens a file picked with Android's picker, a file another app sends
+ * (VIEW), or - from the profile file browser only - a file in another
+ * profile, which is copied through the privileged shell (or the Zinure
+ * bridge, or the media index) and saved back there the same way, keeping the
+ * old file as .bak. ZIP can be edited (add, replace, delete); tar/gz/bz2/xz/7z
+ * are read-only.
  */
 class ArchiveActivity : ZinureToolActivity() {
 
     private lateinit var archiveInfo: ZinureUi.Info
+    private lateinit var placeInfo: ZinureUi.Info
+    private lateinit var sectionTitle: TextView
     private lateinit var adapter: ZinureUi.RowAdapter
+
+    /** The volume being browsed (internal storage, an SD card, a USB drive) and the folder shown in it. */
+    private var volume: File? = null
+    private var dir: File? = null
+    private var dirItems = listOf<XferFiles.Entry>()
+
+    /** "Kopyala" / "Taşı" in this browser: the file and whether it moves. */
+    private var clip: Pair<File, Boolean>? = null
+
+    /** An archive of a folder shown here: saved back in place, keeping .bak. */
+    private var localOrigin: File? = null
+
+    /** Opened by another app or another screen: leaving the archive leaves the screen. */
+    private var cameWithArchive = false
 
     private var local: File? = null
     private var kind = ArchiveFormat.Kind.UNKNOWN
@@ -87,25 +108,282 @@ class ArchiveActivity : ZinureToolActivity() {
         super.onCreate(savedInstanceState)
         adapter = ui.RowAdapter()
         val list = ui.list().apply { adapter = this@ArchiveActivity.adapter }
-        screen(R.string.zinure_archive_title, R.string.zinure_archive_hint, list, R.string.zinure_ui_no_archive) {
-            archiveInfo = info(R.string.zinure_ui_archive, accent = true).apply { onClick { if (!busy && supported) chooseSource() } }
-            section(R.string.zinure_ui_contents)
+        screen(R.string.zinure_archive_title, R.string.zinure_archive_hint, list, R.string.zinure_ui_empty_folder) {
+            placeInfo = info(R.string.zinure_ui_place)
+            archiveInfo = info(R.string.zinure_ui_archive, accent = true).apply { onClick { if (!busy) chooseSource() } }
+            addView(ui.section(getString(R.string.zinure_ui_files)).also { sectionTitle = it.findViewById(R.id.zinure_section_title) })
         }
+        // Folders are read with Zinure's own access here; the shell is only for other profiles.
+        modeView.text = getString(if (areStoragePermissionsGranted()) R.string.zinure_archive_access_local else R.string.zinure_archive_access_none)
 
-        list.setOnItemClickListener { _, _, pos, _ -> shownEntries.getOrNull(list.row(pos))?.let { entryActions(it) } }
+        // Taps go through what the line stands for, never through its position.
+        list.setOnItemClickListener { _, _, pos, _ -> tapped(list.tagAt(pos), long = false) }
+        list.setOnItemLongClickListener { _, _, pos, _ ->
+            tapped(list.tagAt(pos), long = true)
+            true
+        }
 
         // commons-compress needs java.nio.file, which Android has from 8.0 (API 26).
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             log(getString(R.string.zinure_archive_needs_o))
             supported = false
-            refreshLabels()
-            return
         }
-        refreshLabels()
 
         // A privileged path is only taken from our own screens: the exported alias
         // (ArchiveOpen) that other apps use cannot pass one.
-        loadExtras(intent, fromAlias = intent.component?.className?.endsWith(".ArchiveOpen") == true)
+        val i = intent
+        cameWithArchive = supported && (i.data != null || i.hasExtra(EXTRA_ORIGIN) || i.hasExtra(EXTRA_MEDIA_ID) || i.hasExtra(EXTRA_XFER_PATH))
+        if (cameWithArchive) loadExtras(i, fromAlias = i.component?.className?.endsWith(".ArchiveOpen") == true)
+        if (areStoragePermissionsGranted()) {
+            browse(Environment.getExternalStorageDirectory(), Environment.getExternalStorageDirectory())
+        } else {
+            if (!cameWithArchive) log(getString(R.string.zinure_files_need_access))
+            showRows()
+        }
+    }
+
+    // ------------------------------------------------------------ the folder browser
+
+    private fun isTop(d: File) = runCatching { d.canonicalPath == volume?.canonicalPath }.getOrDefault(true)
+
+    /** Shows folder [d] of volume [v]; the listing is read off the main thread. */
+    private fun browse(v: File, d: File) {
+        work {
+            val entries = withContext(Dispatchers.IO) { XferFiles.list(d) }
+            volume = v
+            dir = d
+            dirItems = entries ?: emptyList()
+            if (entries == null || entries.isEmpty() && (d.name == "data" || d.name == "obb") && d.parentFile?.name == "Android") {
+                if (d.parentFile?.name == "Android" && (d.name == "data" || d.name == "obb")) log(getString(R.string.zinure_archive_android_data))
+                else log(getString(R.string.zinure_files_cannot_list, d.absolutePath))
+            }
+            showRows()
+        }
+    }
+
+    private fun reloadDir() {
+        val v = volume ?: return
+        val d = dir ?: return
+        browse(v, d)
+    }
+
+    private fun tapped(tag: Any?, long: Boolean) {
+        if (busy) return
+        when (tag) {
+            ZinureUi.PARENT -> if (local != null) leaveArchive() else goUp()
+            is ArchiveFormat.Entry -> entryActions(tag)
+            is XferFiles.Entry -> {
+                val f = File(dir ?: return, tag.name)
+                when {
+                    tag.isDir && !long -> browse(volume ?: return, f)
+                    !tag.isDir && !long && ArchiveFormat.isArchiveName(tag.name) -> openLocal(f)
+                    else -> localActions(tag, f)
+                }
+            }
+        }
+    }
+
+    private fun goUp() {
+        val d = dir ?: return
+        if (isTop(d)) return
+        browse(volume ?: return, d.absoluteFile.parentFile ?: return)
+    }
+
+    // Back: out of the archive, then a folder up, then out of the screen.
+    override fun onBack(): Boolean {
+        if (busy) return true
+        if (local != null) {
+            leaveArchive()
+            return true
+        }
+        val d = dir ?: return false
+        if (isTop(d)) return false
+        goUp()
+        return true
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        if (!busy && local == null && dir != null) reloadDir()
+    }
+
+    /** Leaves the open archive: back to the folder, or out when the archive was all this screen was opened for. */
+    private fun leaveArchive() {
+        confirmLeave {
+            if (cameWithArchive || dir == null && !areStoragePermissionsGranted()) {
+                finish()
+                return@confirmLeave
+            }
+            closeArchive()
+            reloadDir()
+        }
+    }
+
+    /** Asks first when the ZIP has changes that are not saved. */
+    private fun confirmLeave(then: () -> Unit) {
+        if (editor?.changed != true) {
+            then()
+            return
+        }
+        dialog()
+            .setTitle(sourceName)
+            .setMessage(R.string.zinure_archive_unsaved)
+            .setPositiveButton(R.string.zinure_archive_save) { _, _ -> save(after = then) }
+            .setNegativeButton(R.string.zinure_archive_leave) { _, _ -> then() }
+            .setNeutralButton(R.string.zinure_files_m_cancel, null)
+            .show()
+    }
+
+    private fun closeArchive() {
+        local = null
+        editor = null
+        entries = emptyList()
+        shownEntries = emptyList()
+        kind = ArchiveFormat.Kind.UNKNOWN
+        sourceName = ""
+        origin = null
+        mediaOrigin = null
+        xferOrigin = null
+        localOrigin = null
+        visibleCopy = null
+        cameWithArchive = false
+        File(cacheDir, "zinure-archive").deleteRecursively()
+        showRows()
+    }
+
+    /** An archive of the folder shown: opened in place, saved back in place. */
+    private fun openLocal(f: File) {
+        if (!supported) {
+            log(getString(R.string.zinure_archive_needs_o))
+            return
+        }
+        work {
+            origin = null
+            mediaOrigin = null
+            xferOrigin = null
+            visibleCopy = null
+            localOrigin = f
+            open(f, f.name)
+        }
+    }
+
+    /** The menu of a file or folder of this browser. */
+    private fun localActions(e: XferFiles.Entry, f: File) {
+        val actions = mutableListOf<Pair<Int, () -> Unit>>()
+        if (e.isDir) actions.add(R.string.zinure_files_open_folder to { volume?.let { browse(it, f) } })
+        actions.add(R.string.zinure_files_copy to { setClip(f, false) })
+        actions.add(R.string.zinure_files_move to { setClip(f, true) })
+        actions.add(R.string.zinure_files_rename to {
+            askText(R.string.zinure_files_rename, e.name, select = !e.isDir) { n -> localWork { XferFiles.renameTo(f, n) to n } }
+        })
+        actions.add(R.string.zinure_files_delete to {
+            confirmDelete(e.name, e.isDir) { localWork { XferFiles.deleteTree(f) to e.name } }
+        })
+        if (!e.isDir) actions.add(R.string.zinure_files_open_archive to { openLocal(f) })
+        actions.add(R.string.zinure_files_details to { showDetails(e.name, e.isDir, e.size, e.mtime, f.absolutePath) })
+        sheet(e.name, actions)
+    }
+
+    private fun setClip(f: File, move: Boolean) {
+        clip = f to move
+        log(getString(if (move) R.string.zinure_files_clip_move else R.string.zinure_files_clip_copy, f.name))
+        refreshLabels()
+    }
+
+    private fun paste() {
+        val (f, move) = clip ?: return
+        val d = dir ?: return
+        localWork(clearClip = true) { (if (move) XferFiles.moveInto(f, d) else XferFiles.copyInto(f, d)) to f.name }
+    }
+
+    /**
+     * Runs a file operation of this browser off the main thread, logs what it did
+     * (by the operation's result) and shows the folder again.
+     */
+    private fun localWork(clearClip: Boolean = false, op: () -> Pair<XferFiles.Op, String>) {
+        work {
+            val (r, name) = withContext(Dispatchers.IO) { op() }
+            val target = r.target?.absolutePath ?: name
+            log(when (r.result) {
+                    "DONE" -> getString(R.string.zinure_files_done, target)
+                    "PARTIAL" -> getString(R.string.zinure_xfer_folder_done, r.files, r.failed, target)
+                    "COPIED" -> getString(R.string.zinure_files_moved_kept, name, clip?.first?.absolutePath ?: name)
+                    "EXISTS" -> getString(R.string.zinure_files_exists, name)
+                    "BADNAME" -> getString(R.string.zinure_files_bad_name, name)
+                    "INSIDE" -> getString(R.string.zinure_files_into_itself)
+                    "SAME" -> getString(R.string.zinure_files_same_folder)
+                    "NOFILE" -> getString(R.string.zinure_files_gone, name)
+                    else -> getString(R.string.zinure_files_failed, name, r.result)
+                })
+            if (clearClip && (r.ok || r.result == "COPIED")) clip = null
+            val v = volume
+            val d = dir
+            if (v != null && d != null) {
+                dirItems = withContext(Dispatchers.IO) { XferFiles.list(d) } ?: emptyList()
+            }
+            showRows()
+        }
+    }
+
+    /** "Diğer depolama alanlarından seç": internal storage, SD cards, USB drives, then Android's picker. */
+    private fun chooseVolume() {
+        val vols = volumes()
+        val labels = vols.map { it.first } + getString(R.string.zinure_archive_system_picker)
+        dialog()
+            .setTitle(R.string.zinure_archive_storage_title)
+            .setAdapter(ui.items(labels)) { _, which ->
+                if (which < vols.size) {
+                    if (!areStoragePermissionsGranted()) {
+                        log(getString(R.string.zinure_files_need_access))
+                        return@setAdapter
+                    }
+                    confirmLeave {
+                        if (local != null) closeArchive()
+                        cameWithArchive = false
+                        browse(vols[which].second, vols[which].second)
+                    }
+                } else {
+                    pickFile { uri, name -> confirmLeave { loadUri(uri, name) } }
+                }
+            }
+            .show()
+    }
+
+    /** The storage volumes apps can reach: their roots, found through Zinure's own folder on each. */
+    private fun volumes(): List<Pair<String, File>> {
+        val internal = Environment.getExternalStorageDirectory()
+        val out = mutableListOf(getString(R.string.zinure_archive_internal) to internal)
+        val sm = getSystemService(StorageManager::class.java)
+        fun label(root: File): String {
+            val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) runCatching { sm?.getStorageVolume(root)?.getDescription(this) }.getOrNull() else null
+            return (d ?: root.name) + " · " + root.absolutePath
+        }
+        runCatching { getExternalFilesDirs(null) }.getOrNull()?.filterNotNull()?.forEach { appDir ->
+            val p = appDir.absolutePath
+            val i = p.indexOf("/Android/data/")
+            if (i <= 0) return@forEach
+            val root = File(p.substring(0, i))
+            if (root.absolutePath == internal.absolutePath || out.any { it.second.absolutePath == root.absolutePath }) return@forEach
+            out.add(label(root) to root)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { sm?.storageVolumes }.getOrNull()?.forEach { v ->
+                val root = v.directory ?: return@forEach
+                if (out.none { it.second.absolutePath == root.absolutePath }) out.add(label(root) to root)
+            }
+        }
+        return out
+    }
+
+    private fun askNewFolder() {
+        val d = dir ?: return
+        askText(R.string.zinure_files_new_folder, "", select = false) { n -> localWork { XferFiles.newFolder(d, n) to n } }
+    }
+
+    override fun emptyText(): String? = when {
+        local != null -> getString(R.string.zinure_archive_empty)
+        dir == null -> getString(R.string.zinure_archive_no_folder)
+        else -> null
     }
 
     /** Opens what [i] names: a file of another profile (own screens only) or a link from another app. */
@@ -128,13 +406,13 @@ class ArchiveActivity : ZinureToolActivity() {
         }
     }
 
-    /** "Open file": this profile through Android's picker, or another profile through the profile file browser. */
+    /** "Aç": other storage (SD card, USB, Android's picker), or another user / profile through the Island bridge. */
     private fun chooseSource() {
         dialog()
             .setTitle(R.string.zinure_archive_open_from)
             .setAdapter(ui.items(arrayOf(getString(R.string.zinure_archive_open_here), getString(R.string.zinure_archive_open_other)))) { _, which ->
                 if (which == 0) {
-                    pickFile { uri, name -> loadUri(uri, name) }
+                    chooseVolume()
                 } else {
                     runCatching {
                         pickOther.launch(Intent(this, ProfileFilesActivity::class.java).putExtra(ProfileFilesActivity.EXTRA_PICK_ARCHIVE, true))
@@ -166,13 +444,28 @@ class ArchiveActivity : ZinureToolActivity() {
             else -> getString(R.string.zinure_archive_info_ro, kindLabel(), entries.size)
         }
         archiveInfo.text = if (detail == null) name else "$name\n$detail"
-        archiveInfo.enabled = !busy && supported
-        // Inure's floating menu: what can be done with the open archive now.
+        archiveInfo.enabled = !busy
+        placeInfo.text = (localOrigin?.absolutePath ?: dir?.absolutePath).orEmpty()
+        placeInfo.visible = localOrigin != null || local == null && dir != null
+        sectionTitle.setText(if (local != null) R.string.zinure_ui_contents else R.string.zinure_ui_files)
+        // Inure's floating menu: what can be done here now. Going up is the ".." line.
         val menu = ArrayList<MenuItem>()
-        if (supported) menu.add(MenuItem(R.drawable.ic_archive, R.string.zinure_ui_m_open) { chooseSource() })
-        if (ed != null) menu.add(MenuItem(R.drawable.ic_add, R.string.zinure_ui_m_add) { addFile() })
-        if (local != null && entries.isNotEmpty()) menu.add(MenuItem(R.drawable.ic_unarchive, R.string.zinure_ui_m_extract) { extract(null) })
-        if (ed?.changed == true) menu.add(MenuItem(R.drawable.ic_save, R.string.zinure_archive_save) { save() })
+        if (local == null) {
+            if (clip != null) {
+                if (dir != null) menu.add(MenuItem(R.drawable.zinure_ic_paste, R.string.zinure_files_m_paste) { paste() })
+                menu.add(MenuItem(R.drawable.ic_close, R.string.zinure_files_m_cancel) {
+                    clip = null
+                    log(getString(R.string.zinure_files_clip_cancelled))
+                    refreshLabels()
+                })
+            } else {
+                menu.add(MenuItem(R.drawable.ic_archive, R.string.zinure_ui_m_open) { chooseSource() })
+            }
+        } else {
+            if (ed != null) menu.add(MenuItem(R.drawable.ic_add, R.string.zinure_ui_m_add) { addFile() })
+            if (entries.isNotEmpty()) menu.add(MenuItem(R.drawable.ic_unarchive, R.string.zinure_ui_m_extract) { extract(null) })
+            if (ed?.changed == true) menu.add(MenuItem(R.drawable.ic_save, R.string.zinure_archive_save) { save() })
+        }
         setMenu(menu)
     }
 
@@ -199,6 +492,7 @@ class ArchiveActivity : ZinureToolActivity() {
             mediaOrigin = null
             xferOrigin = null
             visibleCopy = null
+            localOrigin = null
             open(file, name)
         }
     }
@@ -227,6 +521,7 @@ class ArchiveActivity : ZinureToolActivity() {
             origin = path
             mediaOrigin = null
             xferOrigin = null
+            localOrigin = null
             visibleCopy = keepVisible(file, name)
             open(file, name)
         }
@@ -271,6 +566,7 @@ class ArchiveActivity : ZinureToolActivity() {
             origin = null
             mediaOrigin = m
             xferOrigin = null
+            localOrigin = null
             visibleCopy = keepVisible(file, m.name)
             open(file, m.name)
         }
@@ -298,6 +594,7 @@ class ArchiveActivity : ZinureToolActivity() {
             origin = null
             mediaOrigin = null
             xferOrigin = x
+            localOrigin = null
             visibleCopy = keepVisible(file, x.name)
             open(file, x.name)
         }
@@ -408,16 +705,28 @@ class ArchiveActivity : ZinureToolActivity() {
         showEntries()
     }
 
-    private fun showEntries() {
-        shownEntries = entries.filter { matches(it.name) }
-        adapter.submit(shownEntries.map {
-            if (it.isDirectory) ZinureUi.Row(R.drawable.zinure_ic_folder, it.name.trimEnd('/'), getString(R.string.zinure_ui_folder), accent = true)
-            else ZinureUi.Row(R.drawable.ic_description, it.name, if (it.size >= 0) Formatter.formatShortFileSize(this, it.size) else null)
-        })
+    /** The list: the open archive's entries, else the folder; ".." on top of both. */
+    private fun showRows() {
+        val rows = ArrayList<ZinureUi.Row>()
+        if (local != null) {
+            rows.add(parentRow(if (cameWithArchive) R.string.zinure_archive_close_row_out else R.string.zinure_archive_close_row))
+            shownEntries = entries.filter { matches(it.name) }
+            shownEntries.mapTo(rows) {
+                if (it.isDirectory) folderRow(it.name.trimEnd('/'), it)
+                else ZinureUi.Row(R.drawable.ic_description, it.name, if (it.size >= 0) Formatter.formatShortFileSize(this, it.size) else null, tag = it)
+            }
+        } else {
+            val d = dir
+            if (d != null && !isTop(d)) rows.add(parentRow())
+            dirItems.filter { matches(it.name) }.mapTo(rows) { if (it.isDir) folderRow(it.name, it) else fileRow(it.name, it.size, it) }
+        }
+        adapter.submit(rows)
         refreshLabels()
     }
 
-    override fun onSearch() = showEntries()
+    private fun showEntries() = showRows()
+
+    override fun onSearch() = showRows()
 
     // Yenile: the open archive read again (a ZIP keeps its unsaved changes).
     override fun onRefresh() {
@@ -427,12 +736,18 @@ class ArchiveActivity : ZinureToolActivity() {
         when {
             ed != null -> work { reloadZip() }
             file != null -> work { open(file, sourceName) }
+            dir != null -> reloadDir()
             else -> super.onRefresh()
         }
     }
 
-    override fun preferences(): List<Pair<Int, () -> Unit>> =
-        if (supported) listOf(R.string.zinure_archive_open to { if (!busy) chooseSource() }) else emptyList()
+    override fun preferences(): List<Pair<Int, () -> Unit>> {
+        val p = mutableListOf<Pair<Int, () -> Unit>>()
+        if (local == null && dir != null) p += R.string.zinure_files_new_folder to { askNewFolder() }
+        p += R.string.zinure_archive_storage_title to { chooseVolume() }
+        p += R.string.zinure_archive_open to { if (!busy) chooseSource() }
+        return p
+    }
 
     private suspend fun reloadZip() {
         val ed = editor ?: return
@@ -542,12 +857,22 @@ class ArchiveActivity : ZinureToolActivity() {
      * the shell, keeping <name>.bak. Otherwise (picked or shared file, whose path
      * Zinure does not know): as a new file in Download/Zinure, the original stays.
      */
-    private fun save() {
+    private fun save(after: (() -> Unit)? = null) {
         val ed = editor ?: return
         work {
             val ok = withContext(Dispatchers.IO) { ed.verify() }
             if (!ok) {
                 log(getString(R.string.zinure_archive_verify_failed))
+                return@work
+            }
+            // An archive of a folder of this browser: back in place, the old one kept as .bak.
+            val lo = localOrigin
+            if (lo != null) {
+                withContext(Dispatchers.IO) { runCatching { ed.saveTo(lo) } }
+                    .onSuccess { log(getString(R.string.zinure_archive_saved_back, lo.absolutePath)) }
+                    .onFailure { log(getString(R.string.zinure_archive_save_failed, it.message ?: it.javaClass.simpleName)) }
+                refreshLabels()
+                if (!ed.changed) after?.invoke()
                 return@work
             }
             val o = origin
@@ -586,6 +911,7 @@ class ArchiveActivity : ZinureToolActivity() {
                 log(getString(R.string.zinure_archive_saved_new, target.absolutePath))
             }
             refreshLabels()
+            if (!ed.changed) after?.invoke()
         }
     }
 

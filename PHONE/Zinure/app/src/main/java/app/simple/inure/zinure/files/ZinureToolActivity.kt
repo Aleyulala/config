@@ -7,15 +7,18 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.text.format.Formatter
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HeaderViewListAdapter
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -79,6 +82,15 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawable(ColorDrawable(ui.c.background))
         runCatching { ThemeUtils.setBarColors(resources, window) }
+        // Back goes a folder up first, as file managers do.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (onBack()) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
     }
 
     protected fun dp(v: Int) = ui.dpi(v)
@@ -117,6 +129,85 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     /** The position of a tapped list row in the adapter (the list has a header above its rows). */
     protected fun ListView.row(position: Int): Int = position - headerViewsCount
 
+    /** What the tapped line stands for ([ZinureUi.Row.tag]); null for the header, the footer or a stale position. */
+    protected fun ListView.tagAt(position: Int): Any? {
+        val a = (adapter as? HeaderViewListAdapter)?.wrappedAdapter ?: adapter ?: return null
+        val i = position - headerViewsCount
+        if (i < 0 || i >= a.count) return null
+        return (a.getItem(i) as? ZinureUi.Row)?.tag
+    }
+
+    /** The ".." line of a folder list. */
+    protected fun parentRow(subRes: Int = R.string.zinure_files_parent) =
+        ZinureUi.Row(R.drawable.ic_folder_up, "..", getString(subRes), accent = true, tag = ZinureUi.PARENT)
+
+    /** A file line: archives get the archive icon. */
+    protected fun fileRow(name: String, size: Long, tag: Any?) =
+        ZinureUi.Row(if (ArchiveFormat.isArchiveName(name)) R.drawable.ic_archive else R.drawable.ic_description,
+                     name, Formatter.formatShortFileSize(this, size), tag = tag)
+
+    protected fun folderRow(name: String, tag: Any?) =
+        ZinureUi.Row(R.drawable.zinure_ic_folder, name, getString(R.string.zinure_ui_folder), accent = true, tag = tag)
+
+    /** A menu from the bottom: [title] and its choices. */
+    protected fun sheet(title: CharSequence, actions: List<Pair<Int, () -> Unit>>) {
+        if (actions.isEmpty()) return
+        dialog()
+            .setTitle(title)
+            .setAdapter(ui.items(actions.map { getString(it.first) })) { _, which -> actions[which].second() }
+            .show()
+    }
+
+    /** Asks for a name (rename, new folder); [select] marks the name without its extension. */
+    protected fun askText(titleRes: Int, initial: String, select: Boolean, onOk: (String) -> Unit) {
+        val field = ui.search(R.string.zinure_files_name_hint).apply {
+            setText(initial)
+            val dot = initial.lastIndexOf('.')
+            if (select) setSelection(0, if (dot > 0) dot else initial.length) else setSelection(initial.length)
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(field, FrameLayout.LayoutParams(-1, -2))
+        }
+        val d = dialog()
+            .setTitle(titleRes)
+            .setView(box)
+            .setPositiveButton(titleRes) { _, _ -> onOk(field.text?.toString()?.trim().orEmpty()) }
+            .setNegativeButton(R.string.zinure_files_m_cancel, null)
+            .create()
+        d.setOnShowListener {
+            ui.style(d)
+            field.requestFocus()
+            field.post { getSystemService(InputMethodManager::class.java)?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) }
+        }
+        d.show()
+    }
+
+    /** Asks before anything is deleted. */
+    protected fun confirmDelete(name: String, isDir: Boolean, onYes: () -> Unit) {
+        dialog()
+            .setTitle(name)
+            .setMessage(getString(if (isDir) R.string.zinure_files_delete_folder_confirm else R.string.zinure_files_delete_confirm, name))
+            .setPositiveButton(R.string.zinure_files_delete) { _, _ -> onYes() }
+            .setNegativeButton(R.string.zinure_files_m_cancel, null)
+            .show()
+    }
+
+    /** Name, type, size, date and place of a file or folder. [mtime] in seconds, 0 when unknown. */
+    protected fun showDetails(name: String, isDir: Boolean, size: Long, mtime: Long, place: String) {
+        val date = if (mtime > 0) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(mtime * 1000)) else "—"
+        dialog()
+            .setTitle(R.string.zinure_files_details)
+            .setMessage(getString(R.string.zinure_files_details_text, name,
+                                  getString(if (isDir) R.string.zinure_ui_folder else R.string.zinure_files_type_file),
+                                  if (isDir) "—" else Formatter.formatFileSize(this, size), date, place))
+            .setPositiveButton(R.string.zinure_share_close, null)
+            .show()
+    }
+
+    /** The back key: true when the screen used it (a folder up, an archive closed). */
+    protected open fun onBack(): Boolean = false
+
     /** An entry of the floating menu at the bottom (Inure's bottom menu). */
     protected class MenuItem(val icon: Int, val textRes: Int, val action: () -> Unit)
 
@@ -139,6 +230,9 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     protected open fun onRefresh() {
         work { shellOrExplain() }
     }
+
+    /** What an empty list says now; null for the screen's fixed text. */
+    protected open fun emptyText(): String? = null
 
     /** "Ara" changed [query]: the screen shows its list again, filtered with [matches]. */
     protected open fun onSearch() {}
@@ -296,8 +390,11 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             list.addFooterView(holder, null, false)
             val emptyText = getString(emptyRes ?: R.string.zinure_ui_empty_folder)
             fun showEmpty() {
-                empty.text = if (query.isNotEmpty()) getString(R.string.zinure_ui_no_match) else emptyText
-                empty.visibility = if ((list.adapter?.count ?: 0) - list.headerViewsCount - list.footerViewsCount <= 0) View.VISIBLE else View.GONE
+                empty.text = if (query.isNotEmpty()) getString(R.string.zinure_ui_no_match) else emptyText() ?: emptyText
+                // The ".." line does not count: a folder with only it is empty.
+                val a = (list.adapter as? HeaderViewListAdapter)?.wrappedAdapter ?: list.adapter
+                val rows = if (a == null) 0 else (0 until a.count).count { (a.getItem(it) as? ZinureUi.Row)?.tag !== ZinureUi.PARENT }
+                empty.visibility = if (rows <= 0) View.VISIBLE else View.GONE
             }
             list.adapter?.registerDataSetObserver(object : android.database.DataSetObserver() {
                 override fun onChanged() = showEmpty()

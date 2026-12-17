@@ -79,6 +79,18 @@ object XferCommands {
     fun mkdir(user: Int, auth: String, parent: String, name: String, existingOk: Boolean, tag: String = "") =
         "echo ${tag}CALL=\$(${call(user, auth, "mkdir", "${XferFiles.pathToken(parent)} ${XferFiles.encode(name)} ${bit(existingOk)}")})"
 
+    /** Deletes [rel] (file or folder, never the root) of [user]; prints CALL. */
+    fun delete(user: Int, auth: String, rel: String) =
+        "echo CALL=\$(${call(user, auth, "delete", XferFiles.pathToken(rel))})"
+
+    /** Renames [rel] of [user] to [name] in its folder; prints CALL. */
+    fun rename(user: Int, auth: String, rel: String, name: String) =
+        "echo CALL=\$(${call(user, auth, "rename", "${XferFiles.pathToken(rel)} ${XferFiles.encode(name)}")})"
+
+    /** Moves or copies [rel] of [user] into folder [dir] of the same profile (free name); prints CALL. */
+    fun moveOrCopy(user: Int, auth: String, rel: String, dir: String, move: Boolean) =
+        "echo CALL=\$(${call(user, auth, if (move) "move" else "copy", "${XferFiles.pathToken(rel)} ${XferFiles.pathToken(dir)}")})"
+
     /** Removes a part file of [user] left by a failed copy. */
     fun discard(user: Int, auth: String, part: String) =
         "echo CALL=\$(${call(user, auth, "discard", XferFiles.pathToken(part))})"

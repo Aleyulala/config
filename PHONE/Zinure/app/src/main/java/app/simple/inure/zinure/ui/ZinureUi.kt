@@ -193,8 +193,16 @@ class ZinureUi(private val ctx: Context) {
 
     // ---------------------------------------------------------------- list rows
 
-    /** One line of a file list: icon ([accent] for folders), bold name, details in the accent. */
-    data class Row(val icon: Int, val title: CharSequence, val sub: CharSequence? = null, val accent: Boolean = false, val dim: Boolean = false)
+    /**
+     * One line of a file list: icon ([accent] for folders), bold name, details in the accent.
+     * [tag] is what the line stands for (a file, an entry, or [PARENT]): taps are resolved
+     * through it, never through a position.
+     */
+    data class Row(val icon: Int, val title: CharSequence, val sub: CharSequence? = null, val accent: Boolean = false,
+                   val dim: Boolean = false, val tag: Any? = null)
+
+    /** The ".." line at the top of a folder: one level up. */
+    object PARENT
 
     /** List adapter of [Row]s, drawn as Inure's app list rows. */
     inner class RowAdapter : BaseAdapter() {

@@ -2,7 +2,7 @@
 <resources>
     <!-- Zinure: profiller arası dosyalar -->
     <string name="zinure_files_title">Profiller arası dosyalar</string>
-    <string name="zinure_files_hint">Root veya Shizuku ile başka bir profilin (Island iş profili, diğer kullanıcılar) depolamasını gezin. Klasörü açmak için dokunun; dosyaya dokunun ya da basılı tutun: kopyalama ve arşiv seçenekleri. Kopyalar seçilen profilin Download/Zinure klasörüne gider. Root yoksa Zinure köprüsü (öteki profilin içindeki, tek düğmeyle kurulan Zinure kopyası) oradaki paylaşılan depolamanın bütün dosyalarına ulaşır (Android/data ve Android/obb hariç).</string>
+    <string name="zinure_files_hint">Root veya Shizuku ile başka bir profilin (Island iş profili, diğer kullanıcılar) depolamasını gezin. Klasörü açmak için dokunun; “..” bir üst klasöre çıkar (Geri tuşu da). Klasöre basılı tutun ya da dosyaya dokunun: kopyala, taşı, yeniden adlandır, sil, başka profile kopyala, arşiv olarak aç, ayrıntılar. Kopyala ya da Taşı\'dan sonra istediğiniz klasörü açın (başka profil de olur) ve Yapıştır\'a basın. Root yoksa Zinure köprüsü (öteki profilin içindeki, tek düğmeyle kurulan Zinure kopyası) oradaki paylaşılan depolamanın bütün dosyalarına ulaşır (Android/data ve Android/obb hariç).</string>
     <string name="zinure_files_up">Yukarı</string>
     <string name="zinure_files_send">Buraya dosya gönder</string>
     <string name="zinure_files_this_profile">(bu profil)</string>
@@ -36,15 +36,15 @@
 
     <!-- Zinure: arşiv görüntüleyici / ZIP düzenleyici -->
     <string name="zinure_archive_title">Arşivler</string>
-    <string name="zinure_archive_hint">zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz ve 7z dosyalarını açar. ZIP dosyaları düzenlenebilir: dosya ekle, değiştir, sil. RAR ve ISO desteklenmez. Android\'in dosya seçicisi iş profiline giremez (\"BT yöneticiniz izin vermiyor\"): oradaki bir arşiv için Dosya aç → Başka profilden.</string>
+    <string name="zinure_archive_hint">Klasörlerinizi gezin, açmak için bir arşive dokunun; “..” geri döner. zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz ve 7z açılır. ZIP dosyaları düzenlenebilir (ekle, değiştir, sil) ve yerine kaydedilir, eski dosya .bak olarak kalır. RAR ve ISO desteklenmez. Aç → Diğer depolama alanları: SD kart, USB bellek ya da Android\'in dosya seçicisi. Aç → Kullanıcı + Island köprüsü: iş profilindeki ya da başka kullanıcıdaki bir arşiv.</string>
     <string name="zinure_archive_open">Dosya aç</string>
     <string name="zinure_archive_local_copy">Bu profile kopyalandı: %1$s. Burada düzenleyin; Kaydet önce buraya yazar, sonra öteki profildeki yerine geri gönderir.</string>
     <string name="zinure_archive_local_saved">Bu profile kaydedildi: %1$s</string>
     <string name="zinure_archive_send_back_manual">Geri gönderilemedi, ama düzenlenen arşiv bu profilde duruyor: %1$s. Elle göndermek için: Profiller arası dosyalar → profili ve klasörü seçin → Buraya dosya gönder. Dosya eskisinin yanına \"ad (1).zip\" gibi yeni bir adla gider; hiçbir şeyin üzerine yazılmaz.</string>
     <string name="zinure_work_profile">iş profili</string>
     <string name="zinure_archive_open_from">Arşiv nereden açılsın?</string>
-    <string name="zinure_archive_open_here">Bu profilden (Android\'in dosya seçicisi)</string>
-    <string name="zinure_archive_open_other">Başka profilden, ör. iş profili (Zinure köprüsü)</string>
+    <string name="zinure_archive_open_here">Diğer depolama alanlarından seç</string>
+    <string name="zinure_archive_open_other">Kullanıcı + Island köprüsü</string>
     <string name="zinure_files_pick_hint">Gerekirse profili seçin, sonra açmak istediğiniz arşive dokunun.</string>
     <string name="zinure_archive_extract_all">Tümünü çıkar</string>
     <string name="zinure_archive_add">Dosya ekle</string>
@@ -98,4 +98,54 @@
     <string name="zinure_xfer_folder_done">Klasör %3$s konumuna kopyalandı: %1$d dosya tamam, %2$d dosya olmadı.</string>
     <string name="zinure_xfer_tree_limit">Klasörde %1$d öğeden fazlası var; yalnız ilk %1$d öğe kopyalanıyor.</string>
     <string name="zinure_xfer_bad_name">Güvenli olmayan adlı bir öğe atlandı: %1$s</string>
+    <string name="zinure_files_parent">Üst klasöre git</string>
+    <string name="zinure_files_open_folder">Aç</string>
+    <string name="zinure_files_copy">Kopyala</string>
+    <string name="zinure_files_move">Taşı</string>
+    <string name="zinure_files_rename">Yeniden adlandır</string>
+    <string name="zinure_files_delete">Sil</string>
+    <string name="zinure_files_details">Ayrıntılar</string>
+    <string name="zinure_files_details_text">Ad: %1$s\nTür: %2$s\nBoyut: %3$s\nDeğiştirilme: %4$s\nKonum: %5$s</string>
+    <string name="zinure_files_type_file">Dosya</string>
+    <string name="zinure_files_new_folder">Yeni klasör</string>
+    <string name="zinure_files_name_hint">Ad</string>
+    <string name="zinure_files_m_paste">Yapıştır</string>
+    <string name="zinure_files_m_cancel">İptal</string>
+    <string name="zinure_files_clip_copy">“%1$s” kopyalanacak. İstediğiniz klasörü açın (başka profil de olur) ve Yapıştır\'a basın.</string>
+    <string name="zinure_files_clip_move">“%1$s” taşınacak. İstediğiniz klasörü açın (başka profil de olur) ve Yapıştır\'a basın.</string>
+    <string name="zinure_files_clip_cancelled">Kopyalama / taşıma iptal edildi.</string>
+    <string name="zinure_files_moved">Taşındı: %1$s</string>
+    <string name="zinure_files_move_failed">%1$s taşınamadı: %2$s</string>
+    <string name="zinure_files_moved_kept">%1$s kopyalandı ama asıl dosya silinemedi: %2$s</string>
+    <string name="zinure_files_copy_failed_why">%1$s kopyalanamadı: %2$s</string>
+    <string name="zinure_files_into_itself">Bir klasör kendi içine kopyalanamaz ya da taşınamaz.</string>
+    <string name="zinure_files_same_folder">Zaten bu klasörde.</string>
+    <string name="zinure_files_renamed">Yeniden adlandırıldı: %1$s → %2$s</string>
+    <string name="zinure_files_rename_failed">%1$s yeniden adlandırılamadı: %2$s</string>
+    <string name="zinure_files_exists">Burada %1$s adında bir şey zaten var.</string>
+    <string name="zinure_files_bad_name">Bu ad kullanılamaz: “%1$s”</string>
+    <string name="zinure_files_delete_confirm">%1$s silinsin mi? Bu geri alınamaz.</string>
+    <string name="zinure_files_delete_folder_confirm">%1$s klasörü ve içindeki her şey silinsin mi? Bu geri alınamaz.</string>
+    <string name="zinure_files_deleted">Silindi: %1$s</string>
+    <string name="zinure_files_delete_failed">%1$s silinemedi: %2$s</string>
+    <string name="zinure_files_folder_made">Klasör oluşturuldu: %1$s</string>
+    <string name="zinure_files_folder_failed">%1$s klasörü oluşturulamadı: %2$s</string>
+    <string name="zinure_files_not_here">Zinure bu yeri değiştirmez: %1$s</string>
+    <string name="zinure_files_media_read_only">Medya dizini yolunda dosyalar yalnız kopyalanabilir. Taşımak, yeniden adlandırmak ya da silmek için o profilde Zinure köprüsünü kurun (Tercihler).</string>
+    <string name="zinure_files_old_bridge">%1$d numaralı profildeki Zinure kopyası bunu henüz yapamıyor. Köprüyü yeniden kurun (Tercihler).</string>
+    <string name="zinure_files_done">Tamam: %1$s</string>
+    <string name="zinure_files_gone">%1$s artık orada değil.</string>
+    <string name="zinure_files_failed">%1$s: olmadı (%2$s)</string>
+    <string name="zinure_archive_storage_title">Depolama alanı seç</string>
+    <string name="zinure_archive_internal">Dahili depolama</string>
+    <string name="zinure_archive_system_picker">Android\'in dosya seçicisi (bulut ve diğerleri)</string>
+    <string name="zinure_archive_close_row">Klasöre dön</string>
+    <string name="zinure_archive_close_row_out">Arşivi kapat</string>
+    <string name="zinure_archive_unsaved">ZIP\'te kaydedilmemiş değişiklikler var.</string>
+    <string name="zinure_archive_leave">Kaydetmeden çık</string>
+    <string name="zinure_archive_empty">Arşivin içi boş.</string>
+    <string name="zinure_archive_no_folder">Klasörleri burada görmek için Zinure\'a “Tüm dosyalara erişim” izni verin. Yine de alttaki Aç ile bir arşiv açabilirsiniz.</string>
+    <string name="zinure_archive_access_local">Tüm dosyalara erişim (bu profil)</string>
+    <string name="zinure_archive_access_none">“Tüm dosyalara erişim” yok</string>
+    <string name="zinure_archive_android_data">Android, Android/data ve Android/obb klasörlerini uygulamalardan gizler. Bunları “Profiller arası dosyalar” ekranında açın (Shizuku veya root).</string>
 </resources>

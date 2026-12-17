@@ -74,6 +74,11 @@ class ProfileFilesActivity : ZinureToolActivity() {
     /** Started by the archive screen to pick an archive of another profile: a tap on a file answers with it. */
     private var pickMode = false
 
+    /** "Kopyala" / "Taşı": what waits for "Yapıştır", and where it was. */
+    private data class Clip(val user: Int, val route: Route, val dir: String, val item: FileCommands.Item, val mediaId: Long?, val move: Boolean)
+
+    private var clip: Clip? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         user = myUser()
@@ -86,9 +91,10 @@ class ProfileFilesActivity : ZinureToolActivity() {
             section(R.string.zinure_ui_files)
         }
 
-        list.setOnItemClickListener { _, _, pos, _ -> shown.getOrNull(list.row(pos))?.let { onItem(it) } }
+        // Taps go through what the line stands for, never through its position.
+        list.setOnItemClickListener { _, _, pos, _ -> tapped(list.tagAt(pos), long = false) }
         list.setOnItemLongClickListener { _, _, pos, _ ->
-            shown.getOrNull(list.row(pos))?.let { itemActions(it) }
+            tapped(list.tagAt(pos), long = true)
             true
         }
         refreshLabels()
@@ -135,11 +141,19 @@ class ProfileFilesActivity : ZinureToolActivity() {
             else -> path!!
         }
         userInfo.enabled = !busy
-        // Inure's floating menu: what can be done here now.
+        // Inure's floating menu: what can be done here now. Going up is the ".." line.
         val menu = ArrayList<MenuItem>()
-        if (path != null && path != root) menu.add(MenuItem(R.drawable.ic_folder_up, R.string.zinure_files_up) { goUp() })
-        if (path != null) menu.add(MenuItem(R.drawable.ic_send, R.string.zinure_ui_m_send) { sendHere() })
-        if (user != myUser()) menu.add(MenuItem(R.drawable.ic_link, R.string.zinure_ui_m_bridge) { work { if (prepare()) setupXfer(user) } })
+        if (clip != null) {
+            if (path != null) menu.add(MenuItem(R.drawable.zinure_ic_paste, R.string.zinure_files_m_paste) { paste() })
+            menu.add(MenuItem(R.drawable.ic_close, R.string.zinure_files_m_cancel) {
+                clip = null
+                log(getString(R.string.zinure_files_clip_cancelled))
+                refreshLabels()
+            })
+        } else {
+            if (path != null && !pickMode) menu.add(MenuItem(R.drawable.ic_send, R.string.zinure_ui_m_send) { sendHere() })
+            if (user != myUser()) menu.add(MenuItem(R.drawable.ic_link, R.string.zinure_ui_m_bridge) { work { if (prepare()) setupXfer(user) } })
+        }
         setMenu(menu)
     }
 
@@ -349,11 +363,32 @@ class ProfileFilesActivity : ZinureToolActivity() {
     private fun showRows() {
         shown.clear()
         shown.addAll(items.filter { matches(it.name) })
-        adapter.submit(shown.map {
-            if (it.isDir) ZinureUi.Row(R.drawable.zinure_ic_folder, it.name, getString(R.string.zinure_ui_folder), accent = true)
-            else ZinureUi.Row(R.drawable.ic_description, it.name, Formatter.formatShortFileSize(this, it.size))
-        })
+        val rows = ArrayList<ZinureUi.Row>()
+        if (path != null && path != root) rows.add(parentRow())
+        shown.mapTo(rows) { if (it.isDir) folderRow(it.name, it) else fileRow(it.name, it.size, it) }
+        adapter.submit(rows)
         refreshLabels()
+    }
+
+    private fun tapped(tag: Any?, long: Boolean) {
+        if (busy) return
+        when (tag) {
+            ZinureUi.PARENT -> goUp()
+            is FileCommands.Item -> if (tag.isDir && !long) openFolder(tag) else itemActions(tag)
+        }
+    }
+
+    // Back: a folder up, then out.
+    override fun onBack(): Boolean {
+        if (path == null || path == root) return false
+        if (!busy) goUp()
+        return true
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        // Back from the archive screen: a saved archive may have changed this folder.
+        if (!busy && shell != null && path != null) work { show() }
     }
 
     override fun onSearch() = showRows()
@@ -373,6 +408,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
 
     override fun preferences(): List<Pair<Int, () -> Unit>> {
         val p = mutableListOf<Pair<Int, () -> Unit>>(R.string.zinure_choose_user to { chooseUser() })
+        if (path != null && !media && !pickMode) p += R.string.zinure_files_new_folder to { askNewFolder() }
         if (user != myUser()) p += R.string.zinure_xfer_setup_button to { work { if (prepare()) setupXfer(user) } }
         return p
     }
@@ -402,20 +438,63 @@ class ProfileFilesActivity : ZinureToolActivity() {
         }
     }
 
-    private fun onItem(item: FileCommands.Item) {
-        if (item.isDir) {
-            path = when (route) {
-                Route.XFER -> XferFiles.join(path ?: "", item.name)
-                Route.MEDIA -> "$path${item.name}/"
-                Route.FOLDER -> "$path/${item.name}"
-            }
-            work { show() }
-        } else {
-            itemActions(item)
-        }
+    private fun openFolder(item: FileCommands.Item) {
+        val p = path ?: return
+        path = childOf(p, item.name, route).let { if (route == Route.MEDIA) "$it/" else it }
+        work { show() }
     }
 
+    /** [name] in folder [dir] of a route: absolute (FOLDER) or relative (XFER, MEDIA). */
+    private fun childOf(dir: String, name: String, r: Route) = when (r) {
+        Route.XFER -> XferFiles.join(dir, name)
+        Route.MEDIA -> "$dir$name"
+        Route.FOLDER -> "${dir.trimEnd('/')}/$name"
+    }
+
+    private fun placeText(u: Int, r: Route, p: String) = when (r) {
+        Route.MEDIA -> getString(R.string.zinure_files_media_path, u, p)
+        Route.XFER -> getString(R.string.zinure_xfer_path, u, p)
+        Route.FOLDER -> p
+    }
+
+    /**
+     * The menu of a file or folder, from the bottom: open, copy, move, rename,
+     * delete, then the profile shortcuts, the archive editor and the details.
+     */
     private fun itemActions(item: FileCommands.Item) {
+        val here = path ?: return
+        if (pickMode) {
+            pickActions(item)
+            return
+        }
+        val actions = mutableListOf<Pair<Int, () -> Unit>>()
+        if (item.isDir) actions.add(R.string.zinure_files_open_folder to { openFolder(item) })
+        // The media index has files only and cannot move, rename or delete them.
+        if (!media || !item.isDir) actions.add(R.string.zinure_files_copy to { setClip(item, false) })
+        if (!media) {
+            actions.add(R.string.zinure_files_move to { setClip(item, true) })
+            actions.add(R.string.zinure_files_rename to { askRename(item) })
+            actions.add(R.string.zinure_files_delete to { confirmDelete(item.name, item.isDir) { deleteItem(item) } })
+        }
+        actions.addAll(shortcuts(item))
+        actions.add(R.string.zinure_files_details to {
+            showDetails(item.name, item.isDir, item.size, item.mtime, placeText(user, route, childOf(here, item.name, route)))
+        })
+        sheet(item.name, actions)
+    }
+
+    /** Picking for the archive screen: a tap on a file answers with it. */
+    private fun pickActions(item: FileCommands.Item) {
+        if (item.isDir) {
+            openFolder(item)
+            return
+        }
+        shortcuts(item).firstOrNull { it.first == R.string.zinure_files_open_archive }?.second?.invoke()
+            ?: log(getString(R.string.zinure_files_media_no_folders))
+    }
+
+    /** Copy to this profile, to another profile, open as an archive: what each route can do. */
+    private fun shortcuts(item: FileCommands.Item): List<Pair<Int, () -> Unit>> {
         val actions = mutableListOf<Pair<Int, () -> Unit>>()
         if (route == Route.XFER) {
             val rel = XferFiles.join(path ?: "", item.name)
@@ -424,10 +503,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
             if (!item.isDir) actions.add(R.string.zinure_files_open_archive to { openXferArchive(u, rel) })
         } else if (media) {
             val id = mediaIds[item.name]
-            if (item.isDir || id == null) {
-                log(getString(R.string.zinure_files_media_no_folders))
-                return
-            }
+            if (item.isDir || id == null) return actions
             actions.add(R.string.zinure_files_copy_here to { mediaCopyHere(id, item.name, item.size) })
             actions.add(R.string.zinure_files_open_archive to { openMediaArchive(id, item.name) })
         } else {
@@ -436,14 +512,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
             actions.add(R.string.zinure_files_copy_other to { chooseTarget(src, item.name, item.isDir) })
             if (!item.isDir) actions.add(R.string.zinure_files_open_archive to { openArchive(src) })
         }
-        if (pickMode) {
-            actions.firstOrNull { it.first == R.string.zinure_files_open_archive }?.second?.invoke()
-            return
-        }
-        dialog()
-            .setTitle(item.name)
-            .setAdapter(ui.items(actions.map { getString(it.first) }.toTypedArray())) { _, which -> actions[which].second() }
-            .show()
+        return actions
     }
 
     private fun chooseTarget(src: String, name: String, isDir: Boolean) {
@@ -497,23 +566,26 @@ class ProfileFilesActivity : ZinureToolActivity() {
     }
 
     /** Creates [name] in [folder] of user [u] from [privSrc] (a path the shell can read). */
-    private suspend fun mediaCreate(u: Int, privSrc: String, folder: String, name: String, expectedSha: String?) {
+    private suspend fun mediaCreate(u: Int, privSrc: String, folder: String, name: String, expectedSha: String?): Boolean {
         val taken = mediaListing(u, folder, quiet = true)?.items?.map { it.name }?.toSet() ?: emptySet()
         val free = MediaCommands.freeName(name, taken)
         log(getString(R.string.zinure_files_copying, free, getString(R.string.zinure_files_media_path, u, folder)))
         val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(shell!!.run(MediaCommands.create(u, privSrc, folder, free)).output) }
         when {
-            kv["RESULT"] == "DONE" && (expectedSha == null || kv["SHA256"] == expectedSha) ->
+            kv["RESULT"] == "DONE" && (expectedSha == null || kv["SHA256"] == expectedSha) -> {
                 log(getString(R.string.zinure_files_copied, getString(R.string.zinure_files_media_path, u, folder + free)))
+                return true
+            }
             kv["RESULT"] == "DONE" -> log(getString(R.string.zinure_files_media_mismatch, free))
             else -> log(getString(R.string.zinure_files_media_create_failed, free, kv["MSG"] ?: kv["RESULT"] ?: "?"))
         }
+        return false
     }
 
     /** Reads file [id] of the shown user into this profile's Download/Zinure. */
     private fun mediaCopyHere(id: Long, name: String, size: Long) {
         work {
-            val got = mediaFetch(id, name, size) ?: return@work
+            val got = mediaFetch(user, id, name, size) ?: return@work
             val target = withContext(Dispatchers.IO) {
                 val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Zinure")
                 dir.mkdirs()
@@ -527,13 +599,13 @@ class ProfileFilesActivity : ZinureToolActivity() {
     }
 
     /** Streams file [id] of the shown user into the stage; null (logged) on failure. */
-    private suspend fun mediaFetch(id: Long, name: String, size: Long): File? {
+    private suspend fun mediaFetch(u: Int, id: Long, name: String, size: Long): File? {
         val sh = shell ?: return null
         val got = File(stage, "get.bin")
         log(getString(R.string.zinure_files_copying, name, getString(R.string.zinure_files_this_profile)))
         val kv = withContext(Dispatchers.IO) {
             got.delete()
-            BackupCommands.parseKeyValues(sh.run(MediaCommands.read(user, id, "$privStage/get.bin")).output)
+            BackupCommands.parseKeyValues(sh.run(MediaCommands.read(u, id, "$privStage/get.bin")).output)
         }
         val n = kv["SIZE"]?.toLongOrNull() ?: -1L
         if (kv["RESULT"] != "DONE" || n < 0 || (n == 0L && size > 0) || !got.canRead()) {
@@ -649,9 +721,9 @@ class ProfileFilesActivity : ZinureToolActivity() {
      * Copies [privSrc] (a file or folder the shell can read) into folder [destDir]
      * of [u] through the bridge, under [name] or a free name; never overwrites.
      */
-    private suspend fun xferPut(u: Int, privSrc: String, name: String, isDir: Boolean, destDir: String) {
-        val sh = shell ?: return
-        if (!xferEnsureDir(u, destDir)) return
+    private suspend fun xferPut(u: Int, privSrc: String, name: String, isDir: Boolean, destDir: String): Boolean {
+        val sh = shell ?: return false
+        if (!xferEnsureDir(u, destDir)) return false
         if (!isDir) {
             log(getString(R.string.zinure_files_copying, name, xferWhere(u, destDir)))
             val kv = withContext(Dispatchers.IO) {
@@ -661,7 +733,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
             val r = XferCommands.putResult(kv)
             if (r.ok) log(getString(R.string.zinure_files_copied, xferWhere(u, XferFiles.join(destDir, r.name ?: name))))
             else log(getString(R.string.zinure_xfer_put_failed, name, r.reason))
-            return
+            return r.ok
         }
         // A folder: list it with the shell, make its top folder under a free name, then everything inside.
         val treeFile = File(stage, "tree.txt")
@@ -672,7 +744,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         }
         if (entries == null) {
             log(getString(R.string.zinure_files_copy_failed, name))
-            return
+            return false
         }
         val top = withContext(Dispatchers.IO) {
             XferCommands.parseBundle(BackupCommands.parseKeyValues(sh.run(XferCommands.mkdir(u, auth, destDir, name, false)).output)["CALL"])
@@ -680,7 +752,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         val topName = top["name"]?.let { XferFiles.decode(it) }
         if (top["result"] != "DONE" || topName == null) {
             log(getString(R.string.zinure_xfer_put_failed, name, top["result"] ?: "?"))
-            return
+            return false
         }
         val base = XferFiles.join(destDir, topName)
         log(getString(R.string.zinure_files_copying, name, xferWhere(u, base)))
@@ -717,6 +789,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
             if (files.size > XferCommands.BATCH) log(getString(R.string.zinure_xfer_progress, done + failed, files.size))
         }
         log(getString(R.string.zinure_xfer_folder_done, done, failed, xferWhere(u, base)))
+        return failed == 0
     }
 
     /** True when [rel] (from the other profile) stays inside the folder it is copied into. */
@@ -755,42 +828,310 @@ class ProfileFilesActivity : ZinureToolActivity() {
     /** Copies file or folder [rel] of [u] into this profile's Download/Zinure through the bridge. */
     private fun xferFetch(u: Int, rel: String, name: String, isDir: Boolean) {
         work {
-            val sh = shell ?: return@work
             val dl = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Zinure")
             withContext(Dispatchers.IO) { dl.mkdirs() }
             val plain = name.replace('/', '_').takeUnless { it.isEmpty() || it == "." || it == ".." } ?: "file"
             val target = File(dl, MediaCommands.freeName(plain, dl.list()?.toSet() ?: emptySet()))
             log(getString(R.string.zinure_files_copying, name, target.parent ?: dl.path))
-            if (!isDir) {
-                if (xferReadBatch(u, listOf(rel), listOf(target)) == 0) log(getString(R.string.zinure_files_copied, target.absolutePath))
-                return@work
+            xferFetchTo(u, rel, isDir, target)
+        }
+    }
+
+    /**
+     * Reads file or folder [rel] of [u] through the bridge into [target] (a path
+     * in this profile that must not exist yet). True when every file arrived intact.
+     */
+    private suspend fun xferFetchTo(u: Int, rel: String, isDir: Boolean, target: File): Boolean {
+        val sh = shell ?: return false
+        if (!isDir) {
+            val ok = xferReadBatch(u, listOf(rel), listOf(target)) == 0
+            if (ok) log(getString(R.string.zinure_files_copied, target.absolutePath))
+            return ok
+        }
+        val treeFile = File(stage, "xtree.txt")
+        val text = withContext(Dispatchers.IO) {
+            treeFile.delete()
+            sh.run(XferCommands.tree(u, auth, rel, "$privStage/xtree.txt"))
+            if (treeFile.canRead()) treeFile.readText() else ""
+        }
+        val entries = XferCommands.parseEntries(text)
+        if (entries == null) {
+            log(getString(R.string.zinure_xfer_failed, MediaCommands.errorLine(text)))
+            return false
+        }
+        if (entries.size >= XferFiles.TREE_LIMIT) log(getString(R.string.zinure_xfer_tree_limit, XferFiles.TREE_LIMIT))
+        val safe = entries.filter { e -> safeRel(e.name).also { if (!it) log(getString(R.string.zinure_xfer_bad_name, e.name)) } }
+        withContext(Dispatchers.IO) {
+            target.mkdirs()
+            safe.filter { it.isDir }.forEach { File(target, it.name).mkdirs() }
+        }
+        val files = safe.filter { !it.isDir }
+        var failed = entries.size - safe.size
+        var seen = 0
+        for (chunk in files.chunked(XferCommands.BATCH)) {
+            failed += xferReadBatch(u, chunk.map { XferFiles.join(rel, it.name) }, chunk.map { File(target, it.name) })
+            seen += chunk.size
+            if (files.size > XferCommands.BATCH) log(getString(R.string.zinure_xfer_progress, seen, files.size))
+        }
+        log(getString(R.string.zinure_xfer_folder_done, files.size - failed.coerceAtMost(files.size), failed, target.absolutePath))
+        return failed == 0 && entries.size < XferFiles.TREE_LIMIT
+    }
+
+    // ------------------------------------------------------------ Kopyala / Taşı / Yapıştır, ad, silme
+
+    private fun setClip(item: FileCommands.Item, move: Boolean) {
+        val here = path ?: return
+        clip = Clip(user, route, here, item, if (media) mediaIds[item.name] else null, move)
+        log(getString(if (move) R.string.zinure_files_clip_move else R.string.zinure_files_clip_copy, item.name))
+        refreshLabels()
+    }
+
+    /** "Yapıştır": what [clip] holds into the folder shown, whichever profiles and routes the two are. */
+    private fun paste() {
+        val c = clip ?: return
+        val dst = path ?: return
+        val dstUser = user
+        val dstRoute = route
+        work {
+            if (!prepare()) return@work
+            if (pasteInto(c, dstUser, dstRoute, dst)) clip = null
+            show()
+        }
+    }
+
+    private suspend fun pasteInto(c: Clip, dU: Int, dR: Route, dDir: String): Boolean {
+        val sh = shell ?: return false
+        val name = c.item.name
+        val src = childOf(c.dir, name, c.route)
+        val sameSide = c.user == dU && c.route == dR
+        if (c.item.isDir && sameSide && (dDir.trimEnd('/') == src || dDir.startsWith("$src/"))) {
+            log(getString(R.string.zinure_files_into_itself))
+            return false
+        }
+        if (c.move && sameSide && c.dir.trimEnd('/') == dDir.trimEnd('/')) {
+            log(getString(R.string.zinure_files_same_folder))
+            return false
+        }
+        if (c.move && c.route == Route.FOLDER && !FileCommands.isWorkPath(src)) {
+            log(getString(R.string.zinure_files_not_here, src))
+            return false
+        }
+        // Within one place the shell (or the copy there) does it in one step.
+        if (c.route == Route.FOLDER && dR == Route.FOLDER) {
+            log(getString(R.string.zinure_files_copying, name, dDir))
+            val kv = withContext(Dispatchers.IO) {
+                BackupCommands.parseKeyValues(sh.run(if (c.move) FileCommands.moveInto(src, dDir, name) else FileCommands.copyInto(src, dDir, name)).output)
             }
-            val treeFile = File(stage, "xtree.txt")
-            val text = withContext(Dispatchers.IO) {
-                treeFile.delete()
-                sh.run(XferCommands.tree(u, auth, rel, "$privStage/xtree.txt"))
-                if (treeFile.canRead()) treeFile.readText() else ""
+            if (kv["RESULT"] == "DONE") {
+                log(getString(if (c.move) R.string.zinure_files_moved else R.string.zinure_files_copied, kv["TARGET"] ?: dDir))
+                return true
             }
-            val entries = XferCommands.parseEntries(text)
-            if (entries == null) {
-                log(getString(R.string.zinure_xfer_failed, MediaCommands.errorLine(text)))
-                return@work
+            log(getString(if (c.move) R.string.zinure_files_move_failed else R.string.zinure_files_copy_failed_why, name, failReason(kv)))
+            if (dU != myUser()) offerXfer(dU, xferPing(dU))
+            return false
+        }
+        if (c.route == Route.XFER && sameSide) {
+            val b = XferCommands.parseBundle(withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(XferCommands.moveOrCopy(dU, auth, src, dDir, c.move)).output)["CALL"] })
+            val done = b["result"] == "DONE"
+            val where = xferWhere(dU, XferFiles.join(dDir, b["name"]?.let { XferFiles.decode(it) } ?: name))
+            when {
+                done -> log(getString(if (c.move) R.string.zinure_files_moved else R.string.zinure_files_copied, where))
+                b["result"] == "PARTIAL" -> log(getString(R.string.zinure_xfer_folder_done, b["files"]?.toIntOrNull() ?: 0, b["failed"]?.toIntOrNull() ?: 0, where))
+                else -> bridgeFailed(dU, if (c.move) R.string.zinure_files_move_failed else R.string.zinure_files_copy_failed_why, name, b)
             }
-            if (entries.size >= XferFiles.TREE_LIMIT) log(getString(R.string.zinure_xfer_tree_limit, XferFiles.TREE_LIMIT))
-            val safe = entries.filter { e -> safeRel(e.name).also { if (!it) log(getString(R.string.zinure_xfer_bad_name, e.name)) } }
-            withContext(Dispatchers.IO) {
-                target.mkdirs()
-                safe.filter { it.isDir }.forEach { File(target, it.name).mkdirs() }
+            return done
+        }
+        // Across places: first somewhere the shell can read, then to the target, then (Taşı) the source goes.
+        val staged = stageCopy(c) ?: return false
+        val ok = try {
+            deliver(staged, name, c.item.isDir, dU, dR, dDir)
+        } finally {
+            if (staged.startsWith("$privStage/")) withContext(Dispatchers.IO) { File(stage, "paste").deleteRecursively() }
+        }
+        if (!ok) return false
+        if (c.move) {
+            val gone = removeSource(c, src)
+            log(if (gone) getString(R.string.zinure_files_moved, name) else getString(R.string.zinure_files_moved_kept, name, src))
+        }
+        return true
+    }
+
+    /** A path the shell can read holding the clip's file or folder: the file itself, or a copy in the stage. */
+    private suspend fun stageCopy(c: Clip): String? {
+        val name = c.item.name
+        if (c.route == Route.FOLDER) return childOf(c.dir, name, c.route)
+        val box = File(stage, "paste")
+        withContext(Dispatchers.IO) {
+            box.deleteRecursively()
+            box.mkdirs()
+        }
+        val plain = name.replace('/', '_').takeUnless { it.isEmpty() || it == "." || it == ".." } ?: "file"
+        val target = File(box, plain)
+        val ok = if (c.route == Route.XFER) {
+            xferFetchTo(c.user, childOf(c.dir, name, c.route), c.item.isDir, target)
+        } else {
+            val id = c.mediaId ?: return null.also { log(getString(R.string.zinure_files_media_no_folders)) }
+            val got = mediaFetch(c.user, id, name, c.item.size)
+            got != null && withContext(Dispatchers.IO) { got.renameTo(target) || runCatching { got.copyTo(target); got.delete() }.isSuccess }
+        }
+        return if (ok) "$privStage/paste/$plain" else null
+    }
+
+    /** Copies [privSrc] into folder [dDir] of user [dU] by route [dR]; true when it arrived whole. */
+    private suspend fun deliver(privSrc: String, name: String, isDir: Boolean, dU: Int, dR: Route, dDir: String): Boolean {
+        val sh = shell ?: return false
+        return when (dR) {
+            Route.XFER -> xferPut(dU, privSrc, name, isDir, dDir)
+            Route.MEDIA -> {
+                if (isDir) {
+                    log(getString(R.string.zinure_files_media_no_folders))
+                    false
+                } else {
+                    val folder = MediaCommands.writableFolder(dDir)
+                    if (folder != dDir) log(getString(R.string.zinure_files_media_folder_note, folder))
+                    mediaCreate(dU, privSrc, folder, name, null)
+                }
             }
-            val files = safe.filter { !it.isDir }
-            var failed = 0
-            var seen = 0
-            for (chunk in files.chunked(XferCommands.BATCH)) {
-                failed += xferReadBatch(u, chunk.map { XferFiles.join(rel, it.name) }, chunk.map { File(target, it.name) })
-                seen += chunk.size
-                if (files.size > XferCommands.BATCH) log(getString(R.string.zinure_xfer_progress, seen, files.size))
+            Route.FOLDER -> {
+                log(getString(R.string.zinure_files_copying, name, dDir))
+                val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(FileCommands.copyInto(privSrc, dDir, name)).output) }
+                if (kv["RESULT"] == "DONE") {
+                    log(getString(R.string.zinure_files_copied, kv["TARGET"] ?: dDir))
+                    true
+                } else {
+                    log(getString(R.string.zinure_files_copy_failed_why, name, failReason(kv)))
+                    if (dU != myUser()) offerXfer(dU, xferPing(dU))
+                    false
+                }
             }
-            log(getString(R.string.zinure_xfer_folder_done, files.size - failed, failed, target.absolutePath))
+        }
+    }
+
+    /** Deletes the source of a finished move; never through the media index. */
+    private suspend fun removeSource(c: Clip, src: String): Boolean {
+        val sh = shell ?: return false
+        return when (c.route) {
+            Route.FOLDER -> FileCommands.isWorkPath(src) &&
+                    withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(FileCommands.remove(src)).output)["RESULT"] == "DONE" }
+            Route.XFER -> XferCommands.parseBundle(withContext(Dispatchers.IO) {
+                BackupCommands.parseKeyValues(sh.run(XferCommands.delete(c.user, auth, src)).output)["CALL"]
+            })["result"] == "DONE"
+            Route.MEDIA -> false
+        }
+    }
+
+    /** Logs a failed bridge call; an old copy (no such method) is asked to be set up again. */
+    private fun bridgeFailed(u: Int, msgRes: Int, name: String, b: Map<String, String>) {
+        when (b["result"]) {
+            "BADMETHOD" -> log(getString(R.string.zinure_files_old_bridge, u))
+            "EXISTS" -> log(getString(R.string.zinure_files_exists, name))
+            "BADNAME" -> log(getString(R.string.zinure_files_bad_name, name))
+            "INSIDE" -> log(getString(R.string.zinure_files_into_itself))
+            "SAME" -> log(getString(R.string.zinure_files_same_folder))
+            else -> log(getString(msgRes, name, b["result"] ?: "?"))
+        }
+    }
+
+    private fun askRename(item: FileCommands.Item) {
+        askText(R.string.zinure_files_rename, item.name, select = !item.isDir) { newName -> renameItem(item, newName) }
+    }
+
+    private fun renameItem(item: FileCommands.Item, newName: String) {
+        val here = path ?: return
+        if (newName == item.name) return
+        if (!XferFiles.isSafeName(newName)) {
+            log(getString(R.string.zinure_files_bad_name, newName))
+            return
+        }
+        work {
+            val sh = shell ?: return@work
+            val src = childOf(here, item.name, route)
+            when (route) {
+                Route.FOLDER -> {
+                    if (!FileCommands.isWorkPath(src)) {
+                        log(getString(R.string.zinure_files_not_here, src))
+                        return@work
+                    }
+                    val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(FileCommands.rename(src, newName)).output) }
+                    when (kv["RESULT"]) {
+                        "DONE" -> log(getString(R.string.zinure_files_renamed, item.name, newName))
+                        "EXISTS" -> log(getString(R.string.zinure_files_exists, newName))
+                        else -> log(getString(R.string.zinure_files_rename_failed, item.name, failReason(kv)))
+                    }
+                }
+                Route.XFER -> {
+                    val b = XferCommands.parseBundle(withContext(Dispatchers.IO) {
+                        BackupCommands.parseKeyValues(sh.run(XferCommands.rename(user, auth, src, newName)).output)["CALL"]
+                    })
+                    if (b["result"] == "DONE") log(getString(R.string.zinure_files_renamed, item.name, newName))
+                    else bridgeFailed(user, R.string.zinure_files_rename_failed, if (b["result"] == "EXISTS") newName else item.name, b)
+                }
+                Route.MEDIA -> log(getString(R.string.zinure_files_media_read_only))
+            }
+            show()
+        }
+    }
+
+    private fun deleteItem(item: FileCommands.Item) {
+        val here = path ?: return
+        work {
+            val sh = shell ?: return@work
+            val src = childOf(here, item.name, route)
+            when (route) {
+                Route.FOLDER -> {
+                    if (!FileCommands.isWorkPath(src)) {
+                        log(getString(R.string.zinure_files_not_here, src))
+                        return@work
+                    }
+                    val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(FileCommands.remove(src)).output) }
+                    if (kv["RESULT"] == "DONE") log(getString(R.string.zinure_files_deleted, item.name))
+                    else log(getString(R.string.zinure_files_delete_failed, item.name, failReason(kv)))
+                }
+                Route.XFER -> {
+                    val b = XferCommands.parseBundle(withContext(Dispatchers.IO) {
+                        BackupCommands.parseKeyValues(sh.run(XferCommands.delete(user, auth, src)).output)["CALL"]
+                    })
+                    if (b["result"] == "DONE") log(getString(R.string.zinure_files_deleted, item.name))
+                    else bridgeFailed(user, R.string.zinure_files_delete_failed, item.name, b)
+                }
+                Route.MEDIA -> log(getString(R.string.zinure_files_media_read_only))
+            }
+            show()
+        }
+    }
+
+    private fun askNewFolder() {
+        askText(R.string.zinure_files_new_folder, "", select = false) { name -> makeFolder(name) }
+    }
+
+    private fun makeFolder(name: String) {
+        val here = path ?: return
+        if (!XferFiles.isSafeName(name)) {
+            log(getString(R.string.zinure_files_bad_name, name))
+            return
+        }
+        work {
+            val sh = shell ?: return@work
+            when (route) {
+                Route.FOLDER -> {
+                    val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(FileCommands.mkdir(here, name)).output) }
+                    when (kv["RESULT"]) {
+                        "DONE" -> log(getString(R.string.zinure_files_folder_made, kv["TARGET"] ?: name))
+                        "EXISTS" -> log(getString(R.string.zinure_files_exists, name))
+                        else -> log(getString(R.string.zinure_files_folder_failed, name, failReason(kv)))
+                    }
+                }
+                Route.XFER -> {
+                    val b = XferCommands.parseBundle(withContext(Dispatchers.IO) {
+                        BackupCommands.parseKeyValues(sh.run(XferCommands.mkdir(user, auth, here, name, false)).output)["CALL"]
+                    })
+                    if (b["result"] == "DONE") log(getString(R.string.zinure_files_folder_made,
+                                                             xferWhere(user, XferFiles.join(here, b["name"]?.let { XferFiles.decode(it) } ?: name))))
+                    else bridgeFailed(user, R.string.zinure_files_folder_failed, name, b)
+                }
+                Route.MEDIA -> log(getString(R.string.zinure_files_media_read_only))
+            }
+            show()
         }
     }
 

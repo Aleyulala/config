@@ -84,6 +84,11 @@ class ZinureScreensPreview {
         cls.getDeclaredMethod(name).apply { isAccessible = true }.invoke(target)
     }
 
+    /** A private method by name and argument count (the screens have no overloads of these). */
+    private fun callWith(target: Any, cls: Class<*>, name: String, vararg args: Any?) {
+        cls.declaredMethods.first { it.name == name && it.parameterCount == args.size }.apply { isAccessible = true }.invoke(target, *args)
+    }
+
     /** Draws the dialog shown last, on the screen's background, as a phone shows it over the dimmed screen. */
     /** The latest dialog as the phone shows it: along the bottom, over the dimmed [behind] screen. */
     private fun shootDialog(name: String, behind: Activity) {
@@ -121,39 +126,81 @@ class ZinureScreensPreview {
             shoot(it, "$prefix-backup")
         }
         Robolectric.buildActivity(ProfileFilesActivity::class.java).setup().get().also { a ->
+            val pf = ProfileFilesActivity::class.java
+            val zt = app.simple.inure.zinure.files.ZinureToolActivity::class.java
+            // A folder below the root, so the ".." line is on top as on the phone.
+            set(a, pf, "root", "/storage/emulated/0")
+            set(a, pf, "path", "/storage/emulated/0/Download")
             // Through the screen's own rows, so that Ara filters them as on the phone.
-            val items: MutableList<app.simple.inure.zinure.files.FileCommands.Item> = field(a, ProfileFilesActivity::class.java, "items")
+            val items: MutableList<app.simple.inure.zinure.files.FileCommands.Item> = field(a, pf, "items")
+            val zip = app.simple.inure.zinure.files.FileCommands.Item("oyun-kayitlari.zip", false, 84_000_000, 1_765_000_000)
+            val folder = app.simple.inure.zinure.files.FileCommands.Item("Telegram", true, 0, 1_765_000_000)
             items.addAll(listOf(
-                    app.simple.inure.zinure.files.FileCommands.Item("Download", true, 0, 0),
-                    app.simple.inure.zinure.files.FileCommands.Item("DCIM", true, 0, 0),
+                    folder,
+                    app.simple.inure.zinure.files.FileCommands.Item("Zinure", true, 0, 0),
                     app.simple.inure.zinure.files.FileCommands.Item("rapor-2026.pdf", false, 1_200_000, 0),
-                    app.simple.inure.zinure.files.FileCommands.Item("oyun-kayitlari.zip", false, 84_000_000, 0),
+                    zip,
             ))
-            call(a, ProfileFilesActivity::class.java, "showRows")
-            set(a, ProfileFilesActivity::class.java, "root", "/storage/emulated/0")
-            set(a, ProfileFilesActivity::class.java, "path", "/storage/emulated/0/Download")
-            call(a, ProfileFilesActivity::class.java, "refreshLabels")
+            call(a, pf, "showRows")
             log(a, "[Zinure] 11 · iş profili açıldı", "Köprü hazır")
             shoot(a, "$prefix-files")
+            // The bottom menu of a folder (long press) and of a file (tap).
+            callWith(a, pf, "itemActions", folder)
+            shootDialog("$prefix-files-menu-folder", a)
+            callWith(a, pf, "itemActions", zip)
+            shootDialog("$prefix-files-menu", a)
+            // After Taşı: Yapıştır and İptal in the floating menu.
+            callWith(a, pf, "setClip", zip, true)
+            shoot(a, "$prefix-files-paste")
+            set(a, pf, "clip", null)
+            call(a, pf, "refreshLabels")
             // Tercihler, then Ara with a word typed.
-            call(a, app.simple.inure.zinure.files.ZinureToolActivity::class.java, "showPreferences")
+            call(a, zt, "showPreferences")
             shootDialog("$prefix-prefs", a)
-            call(a, app.simple.inure.zinure.files.ZinureToolActivity::class.java, "toggleSearch")
-            field<android.widget.EditText>(a, app.simple.inure.zinure.files.ZinureToolActivity::class.java, "searchField").setText("rapor")
+            call(a, zt, "toggleSearch")
+            field<android.widget.EditText>(a, zt, "searchField").setText("rapor")
             shoot(a, "$prefix-files-search")
+            field<android.widget.EditText>(a, zt, "searchField").setText("")
+            call(a, zt, "toggleSearch")
+            // An empty folder: only "..", and the empty note under it.
+            set(a, pf, "path", "/storage/emulated/0/Download/Telegram")
+            items.clear()
+            call(a, pf, "showRows")
+            shoot(a, "$prefix-files-empty")
         }
         Robolectric.buildActivity(ArchiveActivity::class.java).setup().get().also { a ->
-            val ad: ZinureUi.RowAdapter = field(a, ArchiveActivity::class.java, "adapter")
-            ad.submit(listOf(
-                    ZinureUi.Row(R.drawable.zinure_ic_folder, "assets", a.getString(R.string.zinure_ui_folder), accent = true),
-                    ZinureUi.Row(R.drawable.ic_description, "manifest.json", "2 KB"),
-                    ZinureUi.Row(R.drawable.ic_description, "base.apk", "48 MB"),
+            val ar = ArchiveActivity::class.java
+            // The folder browser, as with storage access: a folder below the top.
+            set(a, ar, "volume", File("/storage/emulated/0"))
+            set(a, ar, "dir", File("/storage/emulated/0/Download"))
+            val zipEntry = app.simple.inure.zinure.files.XferFiles.Entry("oyun-yedek.zip", false, 84_000_000, 1_765_000_000)
+            set(a, ar, "dirItems", listOf(
+                    app.simple.inure.zinure.files.XferFiles.Entry("Zinure", true, 0, 0),
+                    app.simple.inure.zinure.files.XferFiles.Entry("Telegram", true, 0, 0),
+                    zipEntry,
+                    app.simple.inure.zinure.files.XferFiles.Entry("notlar.tar.gz", false, 300_000, 0),
+                    app.simple.inure.zinure.files.XferFiles.Entry("foto.jpg", false, 2_400_000, 0),
             ))
-            set(a, ArchiveActivity::class.java, "sourceName", "oyun-yedek.zip")
-            call(a, ArchiveActivity::class.java, "refreshLabels")
+            call(a, ar, "showRows")
+            shoot(a, "$prefix-archive-browse")
+            callWith(a, ar, "localActions", zipEntry, File("/storage/emulated/0/Download/oyun-yedek.zip"))
+            shootDialog("$prefix-archive-menu", a)
+            // An archive open in place: ".." closes it.
+            set(a, ar, "local", File("/storage/emulated/0/Download/oyun-yedek.zip"))
+            set(a, ar, "localOrigin", File("/storage/emulated/0/Download/oyun-yedek.zip"))
+            set(a, ar, "kind", app.simple.inure.zinure.files.ArchiveFormat.Kind.ZIP)
+            set(a, ar, "entries", listOf(
+                    app.simple.inure.zinure.files.ArchiveFormat.Entry("assets/", 0, true, 0),
+                    app.simple.inure.zinure.files.ArchiveFormat.Entry("manifest.json", 2_000, false, 0),
+                    app.simple.inure.zinure.files.ArchiveFormat.Entry("base.apk", 48_000_000, false, 0),
+            ))
+            set(a, ar, "sourceName", "oyun-yedek.zip")
+            call(a, ar, "showRows")
             shoot(a, "$prefix-archive")
-            call(a, ArchiveActivity::class.java, "chooseSource")
+            call(a, ar, "chooseSource")
             shootDialog("$prefix-dialog", a)
+            call(a, ar, "chooseVolume")
+            shootDialog("$prefix-volumes", a)
         }
         Robolectric.buildActivity(SaveSharedActivity::class.java).setup().get().also {
             log(it, "Kaydedildi: Download/Zinure/foto.jpg", "1 / 1 dosya kaydedildi")

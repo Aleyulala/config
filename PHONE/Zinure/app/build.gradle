@@ -66,8 +66,8 @@ android {
         applicationId "app.zinure"
         minSdkVersion 23
         targetSdkVersion 36
-        versionCode 10750
-        versionName "zinure-1.4.0-inure107.3.4"
+        versionCode 10751
+        versionName "zinure-1.4.1-inure107.3.4"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
