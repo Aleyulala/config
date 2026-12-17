@@ -55,11 +55,11 @@ object ConfigurationPreferences {
     }
 
     fun getAppPath(): String {
-        return SharedPreferences.getSharedPreferences().getString(APP_PATH, "Inure App Manager") ?: "Inure App Manager"
+        return SharedPreferences.getSharedPreferences().getString(APP_PATH, "Zinure") ?: "Zinure"
     }
 
     fun defaultAppPath() {
-        SharedPreferences.getSharedPreferences().edit().putString(APP_PATH, "Inure App Manager").apply()
+        SharedPreferences.getSharedPreferences().edit().putString(APP_PATH, "Zinure").apply()
     }
 
     // ---------------------------------------------------------------------------------------------------------- //

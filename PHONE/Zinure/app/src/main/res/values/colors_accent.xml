@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Accent Colors -->
-    <color name="inure">#ff8c68</color>
+    <color name="inure">#2F6BFF</color>
     <color name="blue">#2980B9</color>
     <color name="blueGrey">#2C3E50</color>
     <color name="darkBlue">#154360</color>

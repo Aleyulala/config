@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: verisiyle yedekleme -->
+<resources>
+    <string name="zinure_backup_title">Verisiyle yedekle</string>
+    <string name="zinure_backup_hint">APK dosyalarını ve uygulamanın verisini tek bir ZIP olarak Dahili depolama/Zinure/Backups klasörüne kaydeder. Önce uygulama durdurulur.</string>
+    <string name="zinure_user">Kullanıcı: %1$d %2$s</string>
+    <string name="zinure_app">Uygulama: %1$s</string>
+    <string name="zinure_app_none">Uygulama: seçilmedi</string>
+    <string name="zinure_choose_user">Kullanıcı seç</string>
+    <string name="zinure_choose_app">Uygulama seç</string>
+    <string name="zinure_search">Ara</string>
+    <string name="zinure_start_backup">Yedekle</string>
+    <string name="zinure_working">Çalışıyor… Zinure\'yi açık tutun.</string>
+    <string name="zinure_grant_files">Tüm dosyalara erişim izni ver</string>
+    <string name="zinure_need_files">Zinure\'nin yedek yazabilmesi için \"Tüm dosyalara erişim\" izni gerekiyor. İzni verin, geri dönün ve Yedekle\'ye yeniden basın.</string>
+    <string name="zinure_mode_line">Erişim: %1$s</string>
+    <string name="zinure_mode_root">root — her şey yedeklenebilir</string>
+    <string name="zinure_mode_shizuku_root">Shizuku root olarak çalışıyor — her şey yedeklenebilir</string>
+    <string name="zinure_mode_shizuku_adb">Shizuku (adb / kablosuz hata ayıklama) — yalnız APK, Android/data ve Android/obb. Uygulamanın iç veri klasörleri için root gerekir.</string>
+    <string name="zinure_mode_unknown">henüz denetlenmedi</string>
+    <string name="zinure_shizuku_requested">Shizuku izin istedi. Zinure\'ye izin verin, sonra Yedekle\'ye yeniden basın.</string>
+    <string name="zinure_shizuku_denied">Shizuku izni reddedildi. Shizuku uygulamasında Zinure\'ye izin verin ve yeniden deneyin.</string>
+    <string name="zinure_no_priv">Ne root ne de Shizuku kullanılabiliyor. Shizuku\'yu başlatın (ya da root\'lu bir telefon kullanın) ve yeniden deneyin. Bunlar olmadan yalnız APK dışa aktarılabilir (Uygulama bilgisi → Dışa aktar).</string>
+    <string name="zinure_err_stage">Ayrıcalıklı kabuk Zinure\'nin çalışma klasörüne yazamıyor.</string>
+    <string name="zinure_err_storage">Dahili depolama/Zinure klasörü oluşturulamadı. \"Tüm dosyalara erişim\" izni verildi mi?</string>
+    <string name="zinure_err_package">Geçerli bir paket adı değil: %1$s</string>
+    <string name="zinure_err_not_installed">%1$s, %2$d numaralı kullanıcıda kurulu değil.</string>
+    <string name="zinure_err_space">Yeterli boş alan yok: yaklaşık %1$s gerekiyor, %2$s boş.</string>
+    <string name="zinure_err_apk_read">%1$s okunamadı.</string>
+    <string name="zinure_err_data_tar">data.tar oluşturulamadı.</string>
+    <string name="zinure_err_zip_invalid">Oluşan ZIP denetimden geçemedi.</string>
+    <string name="zinure_log_mode">Erişim kipi: %1$s</string>
+    <string name="zinure_log_version">Sürüm: %1$s (%2$s)</string>
+    <string name="zinure_log_stop">Uygulama %1$d numaralı kullanıcıda durduruluyor…</string>
+    <string name="zinure_log_apks">%1$d APK dosyası %2$s içine paketleniyor…</string>
+    <string name="zinure_log_area_ok">✓ %1$s  %2$s  (%3$s, %4$d öğe)</string>
+    <string name="zinure_log_area_partial">! %1$s  %2$s  kısmen yedeklendi: %3$s</string>
+    <string name="zinure_log_area_skipped">– %1$s  %2$s  yedeklenmedi: %3$s</string>
+    <string name="zinure_reason_denied_adb">erişim yok: adb kipindeki Shizuku (uid 2000) bu klasörü okuyamaz; root gerekir</string>
+    <string name="zinure_reason_denied">erişim yok</string>
+    <string name="zinure_reason_missing">klasör yok</string>
+    <string name="zinure_reason_empty">klasör boş</string>
+    <string name="zinure_reason_unreadable">kabuğun yazdığı arşiv Zinure tarafından okunamadı</string>
+    <string name="zinure_log_zip">%1$s yazılıyor…</string>
+    <string name="zinure_log_selinux">Not: SELinux etiketleri tar dosyalarının içinde saklanmaz, manifest.json içinde listelenir; geri yüklemede restorecon ile yeniden uygulanır.</string>
+    <string name="zinure_log_done">Bitti. Yedek: %1$s</string>
+    <string name="zinure_log_failed">Başarısız: %1$s</string>
+</resources>

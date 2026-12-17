@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: data backup -->
+<resources>
+    <string name="zinure_backup_title">Back up with data</string>
+    <string name="zinure_backup_hint">Saves the APK files and the app\'s data into one ZIP in Internal storage/Zinure/Backups. The app is stopped first.</string>
+    <string name="zinure_user">User: %1$d %2$s</string>
+    <string name="zinure_app">App: %1$s</string>
+    <string name="zinure_app_none">App: not chosen</string>
+    <string name="zinure_choose_user">Choose user</string>
+    <string name="zinure_choose_app">Choose app</string>
+    <string name="zinure_search">Search</string>
+    <string name="zinure_start_backup">Back up</string>
+    <string name="zinure_working">Working… keep Zinure open.</string>
+    <string name="zinure_grant_files">Grant all files access</string>
+    <string name="zinure_need_files">Zinure needs \"All files access\" to write backups. Grant it, come back and press Back up again.</string>
+    <string name="zinure_mode_line">Access: %1$s</string>
+    <string name="zinure_mode_root">root — everything can be backed up</string>
+    <string name="zinure_mode_shizuku_root">Shizuku running as root — everything can be backed up</string>
+    <string name="zinure_mode_shizuku_adb">Shizuku over adb / wireless debugging — APK, Android/data and Android/obb only. The app\'s internal data folders need root.</string>
+    <string name="zinure_mode_unknown">not checked yet</string>
+    <string name="zinure_shizuku_requested">Shizuku asked for permission. Allow Zinure, then press Back up again.</string>
+    <string name="zinure_shizuku_denied">Shizuku permission was denied. Allow Zinure in the Shizuku app, then try again.</string>
+    <string name="zinure_no_priv">Neither root nor Shizuku is available. Start Shizuku (or use a rooted phone) and try again. Without them only the APK can be exported (App info → Extract).</string>
+    <string name="zinure_err_stage">The privileged shell cannot write to Zinure\'s working folder.</string>
+    <string name="zinure_err_storage">Cannot create Internal storage/Zinure. Is \"All files access\" granted?</string>
+    <string name="zinure_err_package">Not a valid package name: %1$s</string>
+    <string name="zinure_err_not_installed">%1$s is not installed for user %2$d.</string>
+    <string name="zinure_err_space">Not enough free space: about %1$s needed, %2$s free.</string>
+    <string name="zinure_err_apk_read">Cannot read %1$s.</string>
+    <string name="zinure_err_data_tar">Could not create data.tar.</string>
+    <string name="zinure_err_zip_invalid">The finished ZIP failed its check.</string>
+    <string name="zinure_log_mode">Access mode: %1$s</string>
+    <string name="zinure_log_version">Version: %1$s (%2$s)</string>
+    <string name="zinure_log_stop">Stopping the app for user %1$d…</string>
+    <string name="zinure_log_apks">Packing %1$d APK file(s) into %2$s…</string>
+    <string name="zinure_log_area_ok">✓ %1$s  %2$s  (%3$s, %4$d items)</string>
+    <string name="zinure_log_area_partial">! %1$s  %2$s  partly backed up: %3$s</string>
+    <string name="zinure_log_area_skipped">– %1$s  %2$s  not backed up: %3$s</string>
+    <string name="zinure_reason_denied_adb">no access: Shizuku over adb (uid 2000) cannot read this folder; root is needed</string>
+    <string name="zinure_reason_denied">no access</string>
+    <string name="zinure_reason_missing">folder does not exist</string>
+    <string name="zinure_reason_empty">folder is empty</string>
+    <string name="zinure_reason_unreadable">Zinure could not read the archive the shell wrote</string>
+    <string name="zinure_log_zip">Writing %1$s…</string>
+    <string name="zinure_log_selinux">Note: SELinux labels are listed in manifest.json, not stored inside the tar files; a restore re-applies them with restorecon.</string>
+    <string name="zinure_log_done">Done. Backup: %1$s</string>
+    <string name="zinure_log_failed">Failed: %1$s</string>
+</resources>

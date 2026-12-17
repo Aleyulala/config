@@ -111,6 +111,14 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Zinure: back up with data -->
+        <activity
+            android:name=".zinure.backup.DataBackupActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/zinure_backup_title"
+            android:theme="@style/Theme.Zinure.Tools" />
+
         <activity
             android:name=".terminal.Term"
             android:configChanges="keyboard|keyboardHidden|orientation"

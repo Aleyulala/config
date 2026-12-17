@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: theme for the Zinure tool screens (data backup). -->
+<resources>
+    <style name="Theme.Zinure.Tools" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#2F6BFF</item>
+        <item name="colorPrimaryVariant">#1F4FCC</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#2F6BFF</item>
+        <item name="colorAccent">#2F6BFF</item>
+    </style>
+</resources>

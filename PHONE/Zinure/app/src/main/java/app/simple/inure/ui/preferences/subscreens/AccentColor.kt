@@ -41,7 +41,7 @@ class AccentColor : ScopedFragment() {
         }
 
         val list = arrayListOf(
-                Pair(ContextCompat.getColor(requireContext(), R.color.inure), "Inure"),
+                Pair(ContextCompat.getColor(requireContext(), R.color.inure), "Zinure"),
                 Pair(ContextCompat.getColor(requireContext(), R.color.blue), "Blue"),
                 Pair(ContextCompat.getColor(requireContext(), R.color.blueGrey), "Blue Grey"),
                 Pair(ContextCompat.getColor(requireContext(), R.color.darkBlue), "Dark Blue"),

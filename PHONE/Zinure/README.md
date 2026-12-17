@@ -20,9 +20,17 @@ Taban: Inure `master`, commit `4775ea07d` (sürüm 107.3.4).
 4. **Terminal yedekli çalışıyor.** Sıra: Shizuku (rish) → root (su) → normal kabuk. Hangi kipin çalıştığı pencere başlığında yazıyor. Shizuku kapalıysa ya da izin verilmediyse terminal bunu açıkça yazıyor ve izin istiyor.
 5. **Asıl yazarın sürüm iş akışları kaldırıldı.** (Telegram, Crowdin, otomatik sürüm.) Yerine yalnız debug APK derleyen bir iş akışı var.
 6. **Inure ile aynı telefona kurulabilmesi için izin adları değişti (1.0.1).** Terminalin tanımladığı izinlerin adı `inure.terminal.permission.*` yerine `app.zinure.terminal.permission.*` oldu. Eski adlarla, telefonda Inure kuruluyken Android bu durumda kurulumu reddeder (`INSTALL_FAILED_DUPLICATE_PERMISSION`). Düzeltme henüz bir telefonda denenmedi.
-7. Uygulamada ayrı bir güncelleme denetleyicisi, analitik ya da otomatik çökme raporu gönderen bir uç bulunamadı. Çökme ekranı yalnız kullanıcı "Paylaş"a basarsa paylaşım yapıyor.
+7. **Verisiyle yedekleme (1.1.0).** Ana sayfada ve uygulama bilgisi sayfasında "Verisiyle yedekle" düğmesi var. Seçilen kullanıcıdaki (0, 10 …) uygulama önce durduruluyor, sonra `Dahili depolama/Zinure/Backups/<paket>_<sürüm>_<tarih>.zip` dosyası yazılıyor. İçinde şunlar var:
+   - `<paket>.apks`: uygulamanın bütün APK dosyaları (base + split).
+   - `data.tar`: her veri klasörü için ayrı bir tar (`user.tar` = `/data/user/<u>/<paket>`, `user_de.tar` = `/data/user_de/<u>/<paket>`, `ext_data.tar` = `Android/data`, `ext_obb.tar` = `Android/obb`). `cache`, `code_cache` ve `lib` alınmıyor. Tar dosyaları sahip ve izin bilgisini saklıyor.
+   - `manifest.json`: her klasörün yedeklenip yedeklenmediği ve nedeni, sahip/izin, SELinux etiketi, SHA-256 değerleri.
+   - Erişim: root varsa her şey alınır. Yalnız Shizuku (adb / kablosuz hata ayıklama) varsa Android iç veri klasörlerini (`/data/user…`) okumaya izin vermez; o zaman yalnız APK, `Android/data` ve `Android/obb` alınır ve manifest bunu yazar.
+   - SELinux etiketleri tar içinde saklanmıyor (Android'deki toybox tar bunu desteklemiyor); manifest'e yazılıyor, geri yüklemede `restorecon` ile yeniden verilecek.
+   - Yedekleme komutları JVM testleriyle denendi; testler Android'in kullandığı araçlarla (toybox 0.8.9 + mksh) da çalıştırıldı.
+8. **Zinure mavisi ve klasör adı.** Varsayılan vurgu rengi turuncu yerine Zinure mavisi (#2F6BFF). APK dışa aktarma klasörünün varsayılan adı "Inure App Manager" yerine "Zinure".
+9. Uygulamada ayrı bir güncelleme denetleyicisi, analitik ya da otomatik çökme raporu gönderen bir uç bulunamadı. Çökme ekranı yalnız kullanıcı "Paylaş"a basarsa paylaşım yapıyor.
 
-**Henüz yapılmadı:** verisiyle yedekleme/geri yükleme ve iş profilindeki ZIP dosyalarını düzenleme. Bunlar sonraki sürüme kalacak.
+**Henüz yapılmadı:** verisiyle geri yükleme, iş profili (Island) ile dosya alışverişi ve ZIP düzenleyici. Bunlar sonraki sürümlere kalacak.
 
 ## Derleme
 
@@ -38,4 +46,5 @@ Debug APK: `app/build/outputs/apk/github/debug/app-github-debug.apk`
 ## Test durumu
 
 - Derleme: `./gradlew assembleDebug` başarıyla tamamlandı. APK'nın paket adı `app.zinure`, görünen adı "Zinure" olarak denetlendi.
-- **Cihazda test edilmedi.** Terminalin Shizuku → root → kabuk sırası, Shizuku izin isteği ve simge gerçek bir telefonda denenmedi.
+- Yedekleme komutları: 8 JVM testi geçti (GNU araçları ve toybox 0.8.9 + mksh ile).
+- **Cihazda test edilmedi:** terminalin Shizuku → root → kabuk sırası, Shizuku izin isteği, verisiyle yedekleme ekranı. 1.0 Vivo Y36'ya kurulamadı. 1.0.1, kullanıcının anlattığına göre aynı telefonda kuruldu ve açıldı (ayar sayfaları ve vurgu rengi görüldü).

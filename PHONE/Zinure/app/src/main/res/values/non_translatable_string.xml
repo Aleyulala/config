@@ -90,6 +90,6 @@
     <string name="shared_prefs" translatable="false">Shared Preferences</string>
     <!-- Zinure fork notice (GPL-3.0 section 5a). Keep the credit to the original author. -->
     <string name="zinure_fork_title" translatable="false">Based on Inure by Hamza Rizwan</string>
-    <string name="zinure_fork_desc" translatable="false">Zinure is a modified version of Inure App Manager, Copyright © 2023 Hamza Rizwan (github.com/Hamza417/Inure), released under the GNU General Public License v3. Zinure changes (December 2026): all trial, purchase and licence code removed; new name, application id and icon; the terminal tries Shizuku (rish), then root (su), then the normal shell and shows the mode in its title. Zinure is distributed under the same GPL v3 licence, without any warranty.</string>
+    <string name="zinure_fork_desc" translatable="false">Zinure is a modified version of Inure App Manager, Copyright © 2023 Hamza Rizwan (github.com/Hamza417/Inure), released under the GNU General Public License v3. Zinure changes (December 2026): all trial, purchase and licence code removed; new name, application id and icon; the terminal tries Shizuku (rish), then root (su), then the normal shell and shows the mode in its title. App backup with data (APKs, data folders, Android/data and Android/obb, with a manifest) through root or Shizuku. Zinure is distributed under the same GPL v3 licence, without any warranty.</string>
     <string name="zinure_upstream_url" translatable="false">https://github.com/Hamza417/Inure</string>
 </resources>
