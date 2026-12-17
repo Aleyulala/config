@@ -1,38 +1,58 @@
 package app.simple.inure.zinure.files
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Bundle
 import android.provider.OpenableColumns
-import android.util.TypedValue
-import android.view.ViewGroup
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import app.simple.inure.R
 import app.simple.inure.preferences.ConfigurationPreferences
 import app.simple.inure.preferences.SharedPreferences
+import app.simple.inure.themes.manager.ThemeUtils
+import app.simple.inure.decorations.views.FloatingMenuRecyclerView
 import app.simple.inure.util.ContextUtils
 import app.simple.inure.zinure.priv.PrivShell
-import com.google.android.material.button.MaterialButton
+import app.simple.inure.zinure.ui.ZinureUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Zinure: shared parts of the tool screens (built in code, like the backup
- * screen): language, simple views, a log, the privileged shell and a file picker.
+ * Zinure: shared parts of the tool screens: language, Inure's theme and look
+ * through [ZinureUi] (header, fact rows, tiles, the floating menu, dialogs),
+ * the log, the privileged shell and a file picker.
  */
 abstract class ZinureToolActivity : AppCompatActivity() {
 
+    protected lateinit var ui: ZinureUi
     protected lateinit var modeView: TextView
     protected lateinit var logView: TextView
+    private var lastLog: ZinureUi.Info? = null
+    private var logScroll: NestedScrollView? = null
+    private lateinit var busyView: ProgressBar
+    private lateinit var menuView: FloatingMenuRecyclerView
     protected var busy = false
 
     private var pickAction: ((Uri, String) -> Unit)? = null
@@ -48,76 +68,295 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         super.attachBaseContext(if (language != null) ContextUtils.updateLocale(newBase, language) else newBase)
     }
 
-    protected fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
-
-    protected fun text(size: Float, bold: Boolean = false) = TextView(this).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
-        setPadding(0, dp(4), 0, dp(4))
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Inure's theme first: the colours of every view below come from it.
+        runCatching { ThemeUtils.setAppTheme(resources) }
+        // Inure's accent theme, as its own screens: its icons (the section dot) read ?attr/colorAppAccent.
+        runCatching { with(ThemeUtils) { setTheme() } }
+        theme.applyStyle(R.style.Theme_Zinure_Tools_Overlay, true)
+        ui = ZinureUi(this)
+        delegate.localNightMode = if (ui.c.dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(ColorDrawable(ui.c.background))
+        runCatching { ThemeUtils.setBarColors(resources, window) }
     }
 
-    protected fun button(textRes: Int, outlined: Boolean = true) =
-        MaterialButton(this, null, if (outlined) com.google.android.material.R.attr.materialButtonOutlinedStyle
-        else com.google.android.material.R.attr.materialButtonStyle).apply {
-            setText(textRes)
-            isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { topMargin = dp(6) }
-        }
+    protected fun dp(v: Int) = ui.dpi(v)
 
-    /** Two buttons side by side. */
-    protected fun row(vararg buttons: MaterialButton) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        buttons.forEachIndexed { i, b ->
-            addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                topMargin = dp(6)
-                if (i > 0) marginStart = dp(8)
-            })
-        }
+    /** Text for what Inure has no view for (a log, a preview). */
+    protected fun text(size: Float, bold: Boolean = false) =
+        ui.text(size, if (bold) ui.c.primary else ui.c.secondary, if (bold) ZinureUi.BOLD else ZinureUi.REGULAR)
+
+    /** An action of the screen: icon over a short label, placed with [grid]. */
+    protected fun tile(icon: Int, textRes: Int) = ui.tile(icon, textRes)
+
+    /** A fact of the screen, added to this column; [accent] for values that change or can be tapped. */
+    protected fun LinearLayout.info(headingRes: Int, accent: Boolean = false): ZinureUi.Info =
+        ui.info(headingRes, accent).also { addView(it.view) }
+
+    /** A section title with Inure's accent dot. */
+    protected fun LinearLayout.section(textRes: Int) {
+        addView(ui.section(getString(textRes)))
     }
 
-    /** Root column filling the screen with insets applied; [body] goes in the middle and takes the free space. */
-    protected fun screen(header: LinearLayout.() -> Unit, body: android.view.View, footerLines: Int = 6): LinearLayout {
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(8))
+    /** A quiet explanation that opens on a tap. */
+    protected fun LinearLayout.paragraph(textRes: Int) {
+        addView(ui.paragraph(getString(textRes)))
+    }
+
+    /** Tiles three to a row. */
+    protected fun LinearLayout.grid(vararg tiles: ZinureUi.Tile) {
+        addView(ui.grid(tiles.toList()))
+    }
+
+    /** An AlertDialog builder whose dialogs take Inure's dialog look. */
+    protected fun dialog(): AlertDialog.Builder = object : AlertDialog.Builder(this) {
+        override fun create(): AlertDialog = super.create().also { d -> d.setOnShowListener { ui.style(d) } }
+    }
+
+    /** The position of a tapped list row in the adapter (the list has a header above its rows). */
+    protected fun ListView.row(position: Int): Int = position - headerViewsCount
+
+    /** An entry of the floating menu at the bottom (Inure's bottom menu). */
+    protected class MenuItem(val icon: Int, val textRes: Int, val action: () -> Unit)
+
+    private var menuShown: List<Pair<Int, Int>> = emptyList()
+    private val menuActions = HashMap<Int, () -> Unit>()
+
+    /** Inure's divider in the floating menu. */
+    private val divider = MenuItem(-1, -1) {}
+
+    /** What "Ara" filters the list by (empty: everything). */
+    protected var query = ""
+        private set
+    private var searchField: EditText? = null
+    private var screenList: ListView? = null
+
+    /** Whether [name] passes the search. */
+    protected fun matches(name: String) = query.isEmpty() || name.contains(query, ignoreCase = true)
+
+    /** "Yenile": by default the access check again. */
+    protected open fun onRefresh() {
+        work { shellOrExplain() }
+    }
+
+    /** "Ara" changed [query]: the screen shows its list again, filtered with [matches]. */
+    protected open fun onSearch() {}
+
+    /** For a screen without a list: "Ara" runs [search] (e.g. a search dialog) instead. */
+    protected open val searchesElsewhere = false
+    protected open fun search() {}
+
+    /** "Tercihler": the screen's own choices (text, action); the log is added after them. */
+    protected open fun preferences(): List<Pair<Int, () -> Unit>> = emptyList()
+
+    private fun showPreferences() {
+        val all = preferences() + (R.string.zinure_ui_log to { showLog() })
+        dialog()
+            .setTitle(R.string.preferences)
+            .setAdapter(ui.items(all.map { getString(it.first) })) { _, which -> all[which].second() }
+            .show()
+    }
+
+    private fun toggleSearch() {
+        val f = searchField ?: return
+        val ime = getSystemService(InputMethodManager::class.java)
+        if (f.visibility == View.VISIBLE) {
+            f.setText("")
+            f.visibility = View.GONE
+            ime?.hideSoftInputFromWindow(f.windowToken, 0)
+            return
         }
-        column.header()
-        column.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
-        logView = text(12f).apply {
+        f.visibility = View.VISIBLE
+        screenList?.setSelection(0)
+        f.requestFocus()
+        f.post { ime?.showSoftInput(f, InputMethodManager.SHOW_IMPLICIT) }
+    }
+
+    /**
+     * Shows [items] in the floating menu, then Inure's own end of it: Yenile, Tercihler and,
+     * on screens with a list, Ara. [standard] false leaves those out. Taps are ignored while work runs.
+     */
+    protected fun setMenu(items: List<MenuItem>, standard: Boolean = true) {
+        if (!::menuView.isInitialized) return
+        val all = ArrayList(items)
+        if (standard) {
+            if (all.isNotEmpty()) all.add(divider)
+            all.add(MenuItem(R.drawable.ic_refresh, R.string.refresh) { onRefresh() })
+            all.add(divider)
+            all.add(MenuItem(R.drawable.ic_settings, R.string.preferences) { showPreferences() })
+            if (searchField != null || searchesElsewhere) {
+                all.add(divider)
+                all.add(MenuItem(R.drawable.ic_search, R.string.search) { if (searchField != null) toggleSearch() else search() })
+            }
+        }
+        menuActions.clear()
+        all.filter { it.icon != -1 }.forEach { menuActions[it.icon] = it.action }
+        val pairs = ArrayList(all.map { Pair(it.icon, it.textRes) })
+        if (pairs == menuShown) return
+        menuShown = pairs
+        if (pairs.isEmpty()) {
+            menuView.visibility = View.GONE
+            return
+        }
+        if (menuView.adapter == null) {
+            menuView.initBottomMenu(pairs) { id, _ -> if (!busy) menuActions[id]?.invoke() }
+        } else {
+            menuView.updateBottomMenu(pairs)
+        }
+        menuView.visibility = View.VISIBLE
+    }
+
+    /**
+     * The screen, laid out as Inure's own: back arrow and the title in the accent,
+     * a divider, then a column of facts: [hintRes], access mode, the log's last
+     * line (a tap shows the whole log) and what [content] adds. With a [list] the
+     * column scrolls above its rows; [emptyRes] shows while it has none. With
+     * [logInline] the whole log is shown at the end instead. [showAccess] false
+     * for screens that need no shell. Actions go in tiles or the floating menu
+     * ([setMenu]).
+     */
+    protected fun screen(
+            titleRes: Int, hintRes: Int?, list: ListView? = null, emptyRes: Int? = null,
+            logInline: Boolean = false, showAccess: Boolean = true, content: LinearLayout.() -> Unit,
+    ) {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContentView(R.layout.zinure_screen)
+        val root = findViewById<FrameLayout>(R.id.zinure_root)
+        root.setBackgroundColor(ui.c.background)
+        findViewById<View>(R.id.zinure_back).apply {
+            contentDescription = getString(R.string.zinure_ui_back)
+            setOnClickListener { finish() }
+        }
+        findViewById<TextView>(R.id.zinure_title).apply {
+            setText(titleRes)
+            isSelected = true // marquee for long titles, as Inure's headers
+        }
+        busyView = findViewById<ProgressBar>(R.id.zinure_busy).apply {
+            indeterminateTintList = ColorStateList.valueOf(ui.c.accent)
+            contentDescription = getString(R.string.zinure_ui_working)
+        }
+        menuView = findViewById(R.id.zinure_menu)
+
+        logView = ui.text(12f, ui.c.secondary).apply {
             typeface = Typeface.MONOSPACE
             setTextIsSelectable(true)
         }
-        val logScroll = NestedScrollView(this).apply { addView(logView) }
-        column.addView(logScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                                                            (footerLines * 16 * resources.displayMetrics.density).toInt()))
-        logView.tag = logScroll
-        ViewCompat.setOnApplyWindowInsetsListener(column) { v, insets ->
+
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+        }
+        if (list != null) {
+            // "Ara": a search field above everything, shown from the floating menu.
+            searchField = ui.search(R.string.zinure_search).apply {
+                visibility = View.GONE
+                doAfterTextChanged {
+                    query = it?.toString()?.trim().orEmpty()
+                    onSearch()
+                }
+            }
+            column.addView(searchField, LinearLayout.LayoutParams(-1, -2).apply {
+                setMargins(dp(15), dp(5), dp(15), dp(10))
+            })
+            screenList = list
+        }
+        if (hintRes != null) column.paragraph(hintRes)
+        ui.info(R.string.zinure_ui_access, accent = true).also {
+            it.text = getString(R.string.zinure_mode_unknown)
+            modeView = it.data
+            if (showAccess) column.addView(it.view)
+        }
+        if (!logInline) {
+            lastLog = column.info(R.string.zinure_ui_log).apply {
+                text = getString(R.string.zinure_ui_log_empty)
+                onClick { showLog() }
+            }
+        }
+        column.content()
+        if (logInline) {
+            column.section(R.string.zinure_ui_log)
+            column.addView(logView, LinearLayout.LayoutParams(-1, -2).apply {
+                marginStart = dp(30)
+                marginEnd = dp(20)
+                topMargin = dp(6)
+            })
+        }
+
+        val body = findViewById<FrameLayout>(R.id.zinure_body)
+        // Room under the content for the floating menu.
+        val menuRoom = dp(120)
+        val scrolling: View = if (list != null) {
+            list.addHeaderView(column, null, false)
+            val empty = ui.paragraph(getString(emptyRes ?: R.string.zinure_ui_empty_folder), collapsed = false).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(30), dp(30), dp(30), dp(30))
+            }
+            val holder = FrameLayout(this).apply { addView(empty) }
+            list.addFooterView(holder, null, false)
+            val emptyText = getString(emptyRes ?: R.string.zinure_ui_empty_folder)
+            fun showEmpty() {
+                empty.text = if (query.isNotEmpty()) getString(R.string.zinure_ui_no_match) else emptyText
+                empty.visibility = if ((list.adapter?.count ?: 0) - list.headerViewsCount - list.footerViewsCount <= 0) View.VISIBLE else View.GONE
+            }
+            list.adapter?.registerDataSetObserver(object : android.database.DataSetObserver() {
+                override fun onChanged() = showEmpty()
+            })
+            showEmpty()
+            list.setPadding(0, 0, 0, menuRoom)
+            list
+        } else {
+            NestedScrollView(this).apply {
+                clipToPadding = false
+                setPadding(0, 0, 0, menuRoom)
+                addView(column)
+            }
+        }
+        body.addView(scrolling, FrameLayout.LayoutParams(-1, -1))
+        logScroll = if (logInline) scrolling as? NestedScrollView else null
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left + dp(16), bars.top + dp(12), bars.right + dp(16), bars.bottom + dp(8))
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        setContentView(column)
-        return column
+    }
+
+    private fun showLog() {
+        val text = ui.text(12f, ui.c.secondary).apply {
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            text = logView.text.ifEmpty { getString(R.string.zinure_ui_log_empty) }
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        val scroll = NestedScrollView(this).apply { addView(text) }
+        dialog()
+            .setTitle(R.string.zinure_ui_log)
+            .setView(scroll)
+            .setPositiveButton(R.string.zinure_share_close, null)
+            .show()
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     protected fun log(line: String) {
         runOnUiThread {
             logView.append(line + "\n")
-            (logView.tag as? NestedScrollView)?.let { s -> s.post { s.fullScroll(android.view.View.FOCUS_DOWN) } }
+            lastLog?.text = line
+            logScroll?.let { s -> s.post { s.fullScroll(View.FOCUS_DOWN) } }
         }
     }
 
-    protected fun describe(shell: PrivShell) = getString(R.string.zinure_mode_line, getString(when (shell.kind) {
+    protected fun describe(shell: PrivShell) = getString(when (shell.kind) {
         PrivShell.Kind.ROOT -> R.string.zinure_mode_root
         PrivShell.Kind.SHIZUKU_ROOT -> R.string.zinure_mode_shizuku_root
         PrivShell.Kind.SHIZUKU_ADB -> R.string.zinure_mode_shizuku_adb
-    }))
+    })
 
     /** Gets the privileged shell, explaining in the log when there is none. */
     protected suspend fun shellOrExplain(): PrivShell? = try {
         withContext(Dispatchers.IO) { PrivShell.obtain() }.also { modeView.text = describe(it) }
     } catch (e: PrivShell.Unavailable) {
+        modeView.text = getString(R.string.zinure_ui_no_access)
         PrivShell.explain(this@ZinureToolActivity, e).forEach { log(it) }
         null
     }
@@ -147,6 +386,7 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     protected fun work(job: suspend () -> Unit) {
         lifecycleScope.launch {
             busy = true
+            showBusy()
             onBusyChanged()
             window.decorView.keepScreenOn = true
             try {
@@ -156,9 +396,14 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             } finally {
                 busy = false
                 window.decorView.keepScreenOn = false
+                showBusy()
                 onBusyChanged()
             }
         }
+    }
+
+    private fun showBusy() {
+        if (::busyView.isInitialized) busyView.visibility = if (busy) View.VISIBLE else View.GONE
     }
 
     protected open fun onBusyChanged() {}

@@ -119,13 +119,19 @@ object BackupCommands {
         output?.lines()?.map { it.trim() }?.filter { it.startsWith("package:") }?.map { it.removePrefix("package:") }
             ?: emptyList()
 
-    data class UserEntry(val id: Int, val name: String)
+    data class UserEntry(val id: Int, val name: String, val flags: Int = 0) {
+        /** Android's FLAG_MANAGED_PROFILE: a work profile (Island, Insular, Shelter, a company's). */
+        val isWorkProfile get() = flags and 0x20 != 0
 
-    /** Parses `UserInfo{0:Owner:c13} running` lines from `pm list users`. */
+        /** "11  Island · work profile" for the user lists. */
+        fun label(workProfile: String) = "$id  $name" + if (isWorkProfile) "  ·  $workProfile" else ""
+    }
+
+    /** Parses `UserInfo{0:Owner:c13} running` lines from `pm list users` (the last part is the flags, in hex). */
     fun parseUsers(output: String?): List<UserEntry> =
         output?.lines()?.mapNotNull { line ->
-            Regex("UserInfo\\{(\\d+):([^:}]*)").find(line)?.let {
-                UserEntry(it.groupValues[1].toInt(), it.groupValues[2])
+            Regex("UserInfo\\{(\\d+):([^:}]*)(?::([0-9a-fA-F]+))?").find(line)?.let {
+                UserEntry(it.groupValues[1].toInt(), it.groupValues[2], it.groupValues[3].toIntOrNull(16) ?: 0)
             }
         } ?: emptyList()
 

@@ -40,6 +40,16 @@ static def getEnvOrProperty(envKey, properties) {
 }
 
 android {
+    // Zinure: screen previews in unit tests (Robolectric draws the real views; see ZinureScreensPreview).
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                systemProperty 'java.security.properties', file('src/test/zinure-test.security').absolutePath
+            }
+        }
+    }
+
 
     compileSdk = 36
 
@@ -56,8 +66,8 @@ android {
         applicationId "app.zinure"
         minSdkVersion 23
         targetSdkVersion 36
-        versionCode 10740
-        versionName "zinure-1.3.0-inure107.3.4"
+        versionCode 10750
+        versionName "zinure-1.4.0-inure107.3.4"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -204,6 +214,7 @@ dependencies {
 
     // Test
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1' // Zinure: screen previews (no emulator)
     testImplementation 'org.json:json:20240303' // Zinure: manifest reader tests (Android has org.json built in)
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
