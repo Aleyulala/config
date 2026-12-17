@@ -102,7 +102,10 @@ class ArchiveActivity : ZinureToolActivity() {
             mediaId >= 0 -> loadMedia(MediaOrigin(intent.getIntExtra(EXTRA_MEDIA_USER, -1), mediaId,
                                                   (intent.getStringExtra(EXTRA_MEDIA_NAME) ?: "archive").replace('/', '_'),
                                                   intent.getStringExtra(EXTRA_MEDIA_FOLDER) ?: ""))
-            intent.data != null -> loadUri(intent.data!!, displayName(intent.data!!))
+            // Links from other apps: only content:// of other apps (see UriGuard).
+            intent.data != null ->
+                if (UriGuard.allowed(this, intent.data!!)) loadUri(intent.data!!, displayName(intent.data!!))
+                else log(getString(R.string.zinure_share_refused, intent.data!!.scheme ?: "?"))
         }
     }
 

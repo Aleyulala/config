@@ -39,9 +39,12 @@ class SaveSharedActivity : ZinureToolActivity() {
         }, View(this), footerLines = 14)
         closeButton.setOnClickListener { finish() }
 
-        val uris = sharedUris(intent)
+        val all = sharedUris(intent)
+        // Only content:// links of other apps (see UriGuard).
+        val uris = all.filter { UriGuard.allowed(this, it) }
+        for (u in all - uris.toSet()) log(getString(R.string.zinure_share_refused, u.scheme ?: "?"))
         if (uris.isEmpty()) {
-            log(getString(R.string.zinure_share_nothing))
+            if (all.isEmpty()) log(getString(R.string.zinure_share_nothing))
             return
         }
         work {

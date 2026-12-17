@@ -30,6 +30,7 @@
     <string name="zinure_share_title">Zinure\'ye kaydet</string>
     <string name="zinure_share_hint">Paylaşılan dosyaları bu profilin Download/Zinure klasörüne kaydeder, hiçbir dosyanın üzerine yazmaz. İş profilindeki bir uygulamadan: Paylaş → kişisel uygulamalar arasında \"Zinure\'ye kaydet\".</string>
     <string name="zinure_share_close">Kapat</string>
+    <string name="zinure_share_refused">Zinure\'nin açmadığı bir bağlantı atlandı (tür: %1$s). Yalnız başka uygulamaların paylaştığı dosyalar alınır.</string>
     <string name="zinure_share_nothing">Kaydedilecek bir şey yok: dosya paylaşılmadı.</string>
     <string name="zinure_share_done">%2$d dosyadan %1$d tanesi kaydedildi.</string>
 

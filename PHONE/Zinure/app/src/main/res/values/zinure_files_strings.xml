@@ -30,6 +30,7 @@
     <string name="zinure_share_title">Save to Zinure</string>
     <string name="zinure_share_hint">Saves the shared files into Download/Zinure of this profile, without overwriting anything. From a work profile app: Share → choose \"Save to Zinure\" under the personal apps.</string>
     <string name="zinure_share_close">Close</string>
+    <string name="zinure_share_refused">Skipped a link Zinure does not open (type: %1$s). Only files shared by other apps are taken.</string>
     <string name="zinure_share_nothing">Nothing to save: no file was shared.</string>
     <string name="zinure_share_done">%1$d of %2$d files saved.</string>
 

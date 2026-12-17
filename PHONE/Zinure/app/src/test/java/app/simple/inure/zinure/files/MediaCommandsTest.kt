@@ -120,6 +120,52 @@ class MediaCommandsTest {
         }
     }
 
+    /** Names come from the other profile: quotes, $( ), backticks and ; must stay plain text. */
+    @Test
+    fun oddNamesStayPlainText() {
+        assumeTrue(usable())
+        val root = Files.createTempDirectory("zinure-media-odd").toFile()
+        try {
+            val bin = File(root, "bin").apply { mkdirs() }
+            val media = File(root, "media").apply { mkdirs() }
+            val stage = File(root, "stage").apply { mkdirs() }
+            fakeContent(bin)
+            val folder = "Download/we'ird \$(touch PWNED1);\"q\" `touch PWNED2`/"
+            val name = "a'b\"c\$(touch PWNED3)`touch PWNED4`;touch PWNED5;.zip"
+            addRow(media, 1, 10, folder, name, "application/zip", "odd-bytes")
+            val env = mapOf("FAKE_MEDIA" to media.path)
+            val pre = "cd '${stage.path}'; PATH='${bin.path}':\$PATH; "
+            fun kv(script: String) = BackupCommands.parseKeyValues(sh(pre + script, env))
+
+            val out = File(stage, "q.txt")
+            assertEquals("DONE", kv(MediaCommands.query(10, folder, out.path))["RESULT"])
+            val listing = MediaCommands.children(MediaCommands.parse(out.readText())!!, folder)
+            assertEquals(listOf(name), listing.items.map { it.name })
+            val id = listing.ids.getValue(name)
+
+            val got = File(stage, "got.bin")
+            val r = kv(MediaCommands.read(10, id, got.path))
+            assertEquals("odd-bytes", got.readText())
+            assertEquals(sha(got), r["SHA256"])
+
+            val src = File(stage, "src.bin").apply { writeText("new bytes") }
+            val newName = "x'y\$(touch PWNED6)`touch PWNED7`;\".txt"
+            val c = kv(MediaCommands.create(10, src.path, folder, newName))
+            assertEquals(c.toString(), "DONE", c["RESULT"])
+            assertEquals(sha(src), c["SHA256"])
+            assertEquals("new bytes", File(media, "u10/$folder$newName").readText())
+
+            val o = kv(MediaCommands.overwrite(10, id, src.path))
+            assertEquals("DONE", o["RESULT"])
+            assertEquals("new bytes", File(media, "u10/$folder$name").readText())
+
+            val ran = (stage.list()?.toList() ?: emptyList()) + (bin.list()?.toList() ?: emptyList())
+            assertTrue("commands ran from names: $ran", ran.none { it.startsWith("PWNED") })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun parsesAnswersAndErrors() {
         assertNull(MediaCommands.parse("Error while accessing provider:media\njava.lang.SecurityException: Permission Denial"))
