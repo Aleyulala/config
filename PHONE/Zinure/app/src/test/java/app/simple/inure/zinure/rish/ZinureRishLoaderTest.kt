@@ -5,6 +5,7 @@ import android.os.Bundle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** The loader must pick IActivityManager's 13-argument broadcastIntent and fill it like Shizuku's loader. */
@@ -24,6 +25,20 @@ class ZinureRishLoaderTest {
     class NoBroadcast {
         @Suppress("unused")
         fun broadcastIntent(intent: Intent?): Int = 0
+    }
+
+    /** The Shizuku app's code must not see Zinure's own classes (its Shizuku API, Material…). */
+    @Test
+    fun shizukuCodeDoesNotSeeZinureClasses() {
+        val parent = ZinureRishLoader.isolatedParent()
+        assertNotNull(parent.loadClass("java.lang.String"))
+        for (name in listOf(ZinureRishLoader::class.java.name, "rikka.shizuku.Shizuku", "kotlin.Unit")) {
+            try {
+                parent.loadClass(name)
+                fail("$name is visible to the Shizuku app's code")
+            } catch (expected: ClassNotFoundException) {
+            }
+        }
     }
 
     @Test

@@ -210,6 +210,18 @@ class ArchiveToolsTest {
             assertTrue(second["TARGET"]!!.endsWith("/oyun yedek (1).zip"))
             assertEquals("zip", File(other, "oyun yedek (1).zip").readText())
 
+            // A copy that fails says why, and leaves nothing half-written.
+            val failed = BackupCommands.parseKeyValues(sh(FileCommands.copyInto("${'$'}src.missing", other.path, "yok.zip")))
+            assertEquals("FAILED", failed["RESULT"])
+            assertTrue(failed.toString(), failed["MSG"].orEmpty().isNotEmpty())
+            assertFalse(File(other, "yok.zip").exists())
+            val blocked = File(root, "file-not-dir").apply { writeText("x") }
+            val noDir = BackupCommands.parseKeyValues(sh(FileCommands.copyInto(src, File(blocked, "sub").path, "a.zip")))
+            assertEquals("NODIR", noDir["RESULT"])
+            assertTrue(noDir.toString(), noDir["MSG"].orEmpty().isNotEmpty())
+            // A folder that cannot be entered is not taken as listed.
+            assertEquals("NOCD", BackupCommands.parseKeyValues(sh(FileCommands.listDir(File(root, "none").path, listing.path)))["RESULT"])
+
             // Save back keeps a .bak and replaces in one step.
             val work = File(root, "work.zip").apply { writeText("new zip") }
             val saved = BackupCommands.parseKeyValues(sh(FileCommands.saveBack(work.path, src)))

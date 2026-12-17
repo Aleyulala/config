@@ -38,6 +38,13 @@ public final class ZinureRishLoader {
     /** Action of the request; only Zinure's own (not exported) receiver gets it. */
     public static final String ACTION = "app.zinure.intent.action.REQUEST_SHIZUKU_BINDER";
 
+    /**
+     * The shell entry point: Shizuku's own name first, then Shizuku+'s
+     * (af.shizuku.plus.api keeps it in af.shizuku.manager.shell; only its
+     * newer versions also have the old name).
+     */
+    static final String[] SHELL_CLASSES = {"moe.shizuku.manager.shell.Shell", "af.shizuku.manager.shell.Shell"};
+
     /** Exit codes read by $HOME/zinure-rish: these mean "try Shizuku's own rish". */
     public static final int EXIT_REQUEST_FAILED = 90;
     public static final int EXIT_TIMEOUT = 91;
@@ -155,12 +162,17 @@ public final class ZinureRishLoader {
             }
             String base = sourceDir.substring(0, sourceDir.lastIndexOf('/'));
             String libs = base + "/lib/" + isa + (systemLibs != null && !systemLibs.isEmpty() ? File.pathSeparator + systemLibs : "");
-            Class<?> shell;
-            try {
-                shell = new BaseDexClassLoader(sourceDir, null, libs, ClassLoader.getSystemClassLoader())
-                        .loadClass("moe.shizuku.manager.shell.Shell");
-            } catch (Throwable tr) {
-                last = tr;
+            Class<?> shell = null;
+            ClassLoader loader = new BaseDexClassLoader(sourceDir, null, libs, isolatedParent());
+            for (String name : SHELL_CLASSES) {
+                try {
+                    shell = loader.loadClass(name);
+                    break;
+                } catch (Throwable tr) {
+                    last = tr;
+                }
+            }
+            if (shell == null) {
                 continue;
             }
             try {
@@ -177,6 +189,24 @@ public final class ZinureRishLoader {
             System.err.println(last);
         }
         abort("Class not found\nMake sure you have Shizuku v12.0.0 or above installed", EXIT_NO_SHIZUKU_APP);
+    }
+
+    /**
+     * Parent for the Shizuku app's class loader: Android's own classes only.
+     *
+     * Shizuku's loader runs with a tiny dex as its class path, so the system
+     * class loader holds nothing but the loader. Ours runs with Zinure's APK,
+     * which carries its own copies of the Shizuku API, Material, AndroidX…;
+     * with the system class loader as parent those copies win over the Shizuku
+     * app's (parent first), and Shizuku+, whose libraries are shrunk and
+     * renamed, fails with "VerifyError: … CarouselLayoutManager not instance of …".
+     */
+    static ClassLoader isolatedParent() {
+        ClassLoader boot = ClassLoader.getSystemClassLoader().getParent();
+        if (boot == null) {
+            boot = Object.class.getClassLoader();   // BootClassLoader on Android
+        }
+        return boot != null ? boot : ClassLoader.getSystemClassLoader();
     }
 
     private static String instructionSet() {

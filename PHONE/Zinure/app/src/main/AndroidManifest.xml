@@ -887,6 +887,17 @@
         </receiver>
 
 
+        <!-- Zinure bridge: the Zinure of another profile reads and writes this profile's files
+             through Shizuku/root (`content - -user N`). The permission keeps ordinary apps out;
+             XferProvider also accepts only uid 0 (root) and 2000 (shell). -->
+        <provider
+            android:name=".zinure.files.XferProvider"
+            android:authorities="${applicationId}.xfer"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

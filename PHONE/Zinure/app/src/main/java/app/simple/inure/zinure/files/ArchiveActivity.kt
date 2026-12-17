@@ -28,7 +28,8 @@ import java.util.Locale
  *
  * Opens a file picked here, a file another app sends (VIEW), or - from the
  * profile file browser only - a file in another profile, which is copied
- * through the privileged shell and saved back there the same way.
+ * through the privileged shell (or the Zinure bridge, or the media index)
+ * and saved back there the same way, keeping the old file as .bak.
  * ZIP can be edited (add, replace, delete); tar/gz/bz2/xz/7z are read-only.
  */
 class ArchiveActivity : ZinureToolActivity() {
@@ -55,6 +56,12 @@ class ArchiveActivity : ZinureToolActivity() {
     private data class MediaOrigin(val user: Int, val id: Long, val name: String, val folder: String)
 
     private var mediaOrigin: MediaOrigin? = null
+
+    /** A file of another profile opened through the Zinure copy there ([XferProvider]); [path] is relative to its storage. */
+    private data class XferOrigin(val user: Int, val path: String, val name: String)
+
+    private var xferOrigin: XferOrigin? = null
+    private val auth get() = "$packageName.xfer"
     private var shell: PrivShell? = null
     private var stage: File? = null
     private var privStage: String? = null
@@ -97,8 +104,11 @@ class ArchiveActivity : ZinureToolActivity() {
         val fromAlias = intent.component?.className?.endsWith(".ArchiveOpen") == true
         val o = if (fromAlias) null else intent.getStringExtra(EXTRA_ORIGIN)
         val mediaId = if (fromAlias) -1L else intent.getLongExtra(EXTRA_MEDIA_ID, -1L)
+        val xferPath = if (fromAlias) null else intent.getStringExtra(EXTRA_XFER_PATH)
         when {
             o != null && isSharedStoragePath(o) -> loadOrigin(o)
+            xferPath != null && isRelativePath(xferPath) ->
+                loadXfer(XferOrigin(intent.getIntExtra(EXTRA_XFER_USER, -1), xferPath, xferPath.substringAfterLast('/')))
             mediaId >= 0 -> loadMedia(MediaOrigin(intent.getIntExtra(EXTRA_MEDIA_USER, -1), mediaId,
                                                   (intent.getStringExtra(EXTRA_MEDIA_NAME) ?: "archive").replace('/', '_'),
                                                   intent.getStringExtra(EXTRA_MEDIA_FOLDER) ?: ""))
@@ -157,6 +167,7 @@ class ArchiveActivity : ZinureToolActivity() {
             withContext(Dispatchers.IO) { copyUri(uri, file) }
             origin = null
             mediaOrigin = null
+            xferOrigin = null
             open(file, name)
         }
     }
@@ -184,6 +195,7 @@ class ArchiveActivity : ZinureToolActivity() {
             withContext(Dispatchers.IO) { file.parentFile?.mkdirs(); copy.copyTo(file, overwrite = true); copy.delete() }
             origin = path
             mediaOrigin = null
+            xferOrigin = null
             open(file, name)
         }
     }
@@ -226,7 +238,58 @@ class ArchiveActivity : ZinureToolActivity() {
             withContext(Dispatchers.IO) { file.parentFile?.mkdirs(); got.copyTo(file, overwrite = true); got.delete() }
             origin = null
             mediaOrigin = m
+            xferOrigin = null
             open(file, m.name)
+        }
+    }
+
+    /** Opens a file of another profile through the Zinure copy there (Zinure bridge). */
+    private fun loadXfer(x: XferOrigin) {
+        if (!areStoragePermissionsGranted() || x.user < 0) {
+            log(getString(R.string.zinure_files_need_access))
+            return
+        }
+        work {
+            val sh = prepareStage() ?: return@work
+            val got = File(stage, "get.bin")
+            val kv = withContext(Dispatchers.IO) {
+                got.delete()
+                BackupCommands.parseKeyValues(sh.run(XferCommands.read(x.user, auth, x.path, "$privStage/get.bin")).output)
+            }
+            if (!XferCommands.readOk(kv) || !got.canRead()) {
+                log(getString(R.string.zinure_xfer_read_failed, x.name, XferCommands.readError(kv)))
+                return@work
+            }
+            val file = File(workDir(), "src/${x.name}")
+            withContext(Dispatchers.IO) { file.parentFile?.mkdirs(); got.copyTo(file, overwrite = true); got.delete() }
+            origin = null
+            mediaOrigin = null
+            xferOrigin = x
+            open(file, x.name)
+        }
+    }
+
+    /**
+     * Saves the edited ZIP back through the Zinure bridge: the copy there keeps
+     * the current file as <name>.bak and moves the new one into place only when
+     * its SHA-256 is the one sent.
+     */
+    private suspend fun saveToXfer(x: XferOrigin, ed: ZipEditor) {
+        val sh = shell ?: return
+        val copy = File(stage, "save.zip")
+        val kv = withContext(Dispatchers.IO) {
+            ed.work.copyTo(copy, overwrite = true)
+            val part = XferCommands.partIn(x.path.substringBeforeLast('/', ""), System.nanoTime())
+            BackupCommands.parseKeyValues(sh.run(XferCommands.put(x.user, auth, "$privStage/save.zip", part, x.path, true)).output)
+        }
+        val expected = withContext(Dispatchers.IO) { ZinureStage.sha256(ed.work) }
+        copy.delete()
+        val r = XferCommands.putResult(kv)
+        if (r.ok && kv["SRC_SHA"] == expected) {
+            ed.markSaved()
+            log(getString(R.string.zinure_archive_saved_back, getString(R.string.zinure_xfer_path, x.user, x.path)))
+        } else {
+            log(getString(R.string.zinure_archive_save_failed, if (r.ok) "MISMATCH" else r.reason))
         }
     }
 
@@ -423,7 +486,10 @@ class ArchiveActivity : ZinureToolActivity() {
             val o = origin
             val sh = shell
             val m = mediaOrigin
-            if (m != null && sh != null && stage != null) {
+            val x = xferOrigin
+            if (x != null && sh != null && stage != null) {
+                saveToXfer(x, ed)
+            } else if (m != null && sh != null && stage != null) {
                 saveToMedia(m, ed)
             } else if (o != null && sh != null && stage != null) {
                 val copy = File(stage, "save.zip")
@@ -464,10 +530,16 @@ class ArchiveActivity : ZinureToolActivity() {
         const val EXTRA_MEDIA_ID = "zinure.archive.media_id"
         const val EXTRA_MEDIA_NAME = "zinure.archive.media_name"
         const val EXTRA_MEDIA_FOLDER = "zinure.archive.media_folder"
+        const val EXTRA_XFER_USER = "zinure.archive.xfer_user"
+        const val EXTRA_XFER_PATH = "zinure.archive.xfer_path"
         private const val PEEK_BYTES = 256 * 1024
 
         /** Only files in shared storage of a user, never app-private data. */
         fun isSharedStoragePath(p: String) =
             Regex("^/(storage/emulated|data/media)/\\d+/.+").matches(p) && p.split('/').none { it == ".." }
+
+        /** A file path inside a profile's shared storage for the bridge: "Download/a.zip", no "..". */
+        fun isRelativePath(p: String) =
+            p.isNotEmpty() && !p.contains('\u0000') && p.split('/').none { it.isEmpty() || it == "." || it == ".." }
     }
 }

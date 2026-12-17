@@ -118,11 +118,7 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     protected suspend fun shellOrExplain(): PrivShell? = try {
         withContext(Dispatchers.IO) { PrivShell.obtain() }.also { modeView.text = describe(it) }
     } catch (e: PrivShell.Unavailable) {
-        log(getString(when (e.reason) {
-            PrivShell.Reason.SHIZUKU_PERMISSION_REQUESTED -> R.string.zinure_shizuku_requested
-            PrivShell.Reason.SHIZUKU_PERMISSION_DENIED -> R.string.zinure_shizuku_denied
-            PrivShell.Reason.NOTHING_AVAILABLE -> R.string.zinure_no_priv
-        }))
+        PrivShell.explain(this@ZinureToolActivity, e).forEach { log(it) }
         null
     }
 

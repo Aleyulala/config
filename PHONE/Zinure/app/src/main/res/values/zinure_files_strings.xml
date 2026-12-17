@@ -2,7 +2,7 @@
 <resources>
     <!-- Zinure: files across profiles -->
     <string name="zinure_files_title">Files across profiles</string>
-    <string name="zinure_files_hint">Browse the storage of another profile (Island work profile, other users) with root or Shizuku. Tap a folder to open it; tap or long-press a file for copy and archive actions. Copies go to Download/Zinure of the chosen profile.</string>
+    <string name="zinure_files_hint">Browse the storage of another profile (Island work profile, other users) with root or Shizuku. Tap a folder to open it; tap or long-press a file for copy and archive actions. Copies go to Download/Zinure of the chosen profile. Without root, the Zinure bridge (a copy of Zinure inside the other profile, set up with one button) reaches every file of shared storage there (not Android/data and Android/obb).</string>
     <string name="zinure_files_up">Up</string>
     <string name="zinure_files_send">Send a file here</string>
     <string name="zinure_files_this_profile">(this profile)</string>
@@ -64,4 +64,30 @@
     <string name="zinure_archive_save_failed">Saving failed (%1$s); the original file was not changed or a .bak copy is next to it.</string>
     <string name="zinure_archive_needs_o">The archive screen needs Android 8.0 or newer.</string>
     <string name="zinure_archive_saved_new">Saved as a new file: %1$s (the original is unchanged)</string>
+    <!-- Zinure bridge: a second Zinure inside the other profile reads and writes its files -->
+    <string name="zinure_xfer_setup_button">Set up Zinure bridge for this profile</string>
+    <string name="zinure_xfer_path">user %1$d (Zinure bridge): /%2$s</string>
+    <string name="zinure_xfer_mode">User %1$d is opened through the Zinure copy inside that profile (Zinure bridge): files and folders of shared storage, hidden ones too, can be read, copied both ways and edited. Android/data and Android/obb stay closed: Android does not open them even to \"All files access\".</string>
+    <string name="zinure_xfer_missing">There is no Zinure in user %1$d yet (or it is frozen there).</string>
+    <string name="zinure_xfer_no_access">Zinure is in user %1$d, but it has no "All files access" there yet.</string>
+    <string name="zinure_xfer_paused">User %1$d is paused (work apps are turned off). Turn work apps on and try again.</string>
+    <string name="zinure_xfer_denied">Android refused the Zinure bridge in user %1$d: %2$s</string>
+    <string name="zinure_xfer_other">The Zinure bridge did not answer: %1$s</string>
+    <string name="zinure_xfer_offer_title">Zinure bridge</string>
+    <string name="zinure_xfer_offer">To read and write the files of user %1$d (shared storage, hidden files too), Zinure can put a copy of itself into that profile with Shizuku (the way Island\'s "Clone" and InstallerX do it) and give that copy "All files access" there. Nothing is downloaded: the APK that is already on this phone is used.\n\nSet it up now?</string>
+    <string name="zinure_xfer_offer_yes">Set up</string>
+    <string name="zinure_xfer_offer_no">Not now</string>
+    <string name="zinure_xfer_setup_start">Setting up the Zinure bridge in user %1$d…</string>
+    <string name="zinure_xfer_step_install">1) Putting Zinure into that profile (pm install-existing):</string>
+    <string name="zinure_xfer_step_access">2) All files access there (appops / pm grant):</string>
+    <string name="zinure_xfer_step_restart">3) Restarting that copy (am force-stop):</string>
+    <string name="zinure_xfer_ready">Zinure bridge is ready for user %1$d.</string>
+    <string name="zinure_xfer_manual">If it still does not work, do it by hand once: in Island, tap Zinure and choose "Clone" (or unfreeze it); open Zinure inside the work profile, allow "All files access" there; then come back here and tap "Set up Zinure bridge" again.</string>
+    <string name="zinure_xfer_failed">The folder could not be read through the Zinure bridge: %1$s</string>
+    <string name="zinure_xfer_put_failed">%1$s could not be written there: %2$s</string>
+    <string name="zinure_xfer_read_failed">%1$s could not be read: %2$s</string>
+    <string name="zinure_xfer_progress">%1$d / %2$d files…</string>
+    <string name="zinure_xfer_folder_done">Folder copied to %3$s: %1$d files done, %2$d failed.</string>
+    <string name="zinure_xfer_tree_limit">The folder has more than %1$d entries; only the first %1$d are copied.</string>
+    <string name="zinure_xfer_bad_name">Skipped an entry with an unsafe name: %1$s</string>
 </resources>
