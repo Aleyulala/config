@@ -13,7 +13,6 @@ import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.CompressionLevel
 import net.lingala.zip4j.model.enums.CompressionMethod
 import java.io.File
-import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -51,35 +50,13 @@ class DataBackupEngine(
 
     private fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
 
-    /** The same folder as the privileged shell must name it. Root may not see the FUSE path. */
-    private fun privPathFor(appDir: File): String {
-        val candidates = mutableListOf(appDir.absolutePath)
-        Regex("^/storage/emulated/(\\d+)/(.*)$").find(appDir.absolutePath)?.let {
-            candidates.add("/data/media/${it.groupValues[1]}/${it.groupValues[2]}")
-        }
-        for (c in candidates) {
-            val ok = shell.run(BackupCommands.canWrite(c)).output?.contains("OK") == true
-            val probe = File(appDir, ".zinure-probe")
-            if (ok && probe.exists() && probe.canRead()) {
-                probe.delete()
-                return c
-            }
-        }
+    private fun privPathFor(appDir: File): String = try {
+        ZinureStage.privPathFor(shell, appDir)
+    } catch (e: ZinureStage.StageException) {
         throw BackupException(str(R.string.zinure_err_stage))
     }
 
-    private fun sha256(file: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(1 shl 16)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                md.update(buf, 0, n)
-            }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(file: File) = ZinureStage.sha256(file)
 
     fun backup(pkg: String, user: Int): Result {
         if (!BackupCommands.isValidPackageName(pkg)) throw BackupException(str(R.string.zinure_err_package, pkg))

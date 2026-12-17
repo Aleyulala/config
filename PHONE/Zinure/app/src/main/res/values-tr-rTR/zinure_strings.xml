@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Zinure: verisiyle yedekleme -->
 <resources>
-    <string name="zinure_backup_title">Verisiyle yedekle</string>
+    <string name="zinure_backup_title">Verisiyle yedekle / geri yükle</string>
     <string name="zinure_backup_hint">APK dosyalarını ve uygulamanın verisini tek bir ZIP olarak Dahili depolama/Zinure/Backups klasörüne kaydeder. Önce uygulama durdurulur.</string>
     <string name="zinure_user">Kullanıcı: %1$d %2$s</string>
     <string name="zinure_app">Uygulama: %1$s</string>

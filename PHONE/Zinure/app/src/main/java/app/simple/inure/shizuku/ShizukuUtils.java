@@ -255,61 +255,100 @@ public class ShizukuUtils {
         }
     }
     
-    public static void copyRishFiles(Context context) {
+    /**
+     * Zinure: copy rish and its dex to $HOME only when they are missing or
+     * different. The old code deleted and rewrote both files on every screen
+     * start, on a background thread, so a terminal window that was starting
+     * rish at the same moment could find a missing or half-written dex. Now a
+     * changed file is written next to the target, made read-only (needed on
+     * Android 14+) and then renamed over the old one in a single step.
+     */
+    public static synchronized void copyRishFiles(Context context) {
         AssetManager assetManager = context.getAssets();
-        String[] files = {"rish/rish", "rish/rish_shizuku.dex"};
+        String[] files = {"rish/rish", "rish/rish_shizuku.dex", "rish/zinure-rish"};
+        String home = ShellPreferences.INSTANCE.getHomePath();
+        
+        if (home == null || home.isEmpty()) {
+            Log.e("Shizuku", "Terminal home path is not set, rish files not copied");
+            return;
+        }
         
         for (String filename : files) {
-            InputStream in = null;
-            OutputStream out = null;
+            File outFile = new File(home, filename.substring(filename.lastIndexOf('/') + 1));
+            File tmpFile = new File(home, "." + outFile.getName() + ".zinure-tmp");
+            
             try {
-                in = assetManager.open(filename);
-                File outFile = new File(ShellPreferences.INSTANCE.getHomePath(),
-                        filename.substring(filename.lastIndexOf('/') + 1));
-                if (outFile.exists()) {
-                    //noinspection ResultOfMethodCallIgnored
-                    outFile.setWritable(true); // Ensure it's writable
-                    //noinspection ResultOfMethodCallIgnored
-                    outFile.delete();          // Delete old file
+                byte[] data;
+                try (InputStream in = assetManager.open(filename)) {
+                    data = readAll(in);
                 }
-                out = new FileOutputStream(outFile, false); // Create new file
-                copyFile(in, out);
+                
+                if (outFile.isFile() && sameContent(outFile, data)) {
+                    if (outFile.canWrite() && !outFile.setReadOnly()) {
+                        Log.w("Shizuku", "Failed to set read only: " + outFile.getAbsolutePath());
+                    }
+                    continue;
+                }
+                
+                if (tmpFile.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.setWritable(true);
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                }
+                
+                try (OutputStream out = new FileOutputStream(tmpFile, false)) {
+                    out.write(data);
+                }
                 
                 //noinspection ResultOfMethodCallIgnored
-                outFile.setExecutable(true);
-                if (outFile.setReadOnly()) {
-                    Log.i("Shizuku", "Set read only: " + outFile.getAbsolutePath());
-                } else {
-                    Log.e("Shizuku", "Failed to set read only: " + outFile.getAbsolutePath());
+                tmpFile.setExecutable(true);
+                if (!tmpFile.setReadOnly()) {
+                    Log.e("Shizuku", "Failed to set read only: " + tmpFile.getAbsolutePath());
                 }
+                
+                if (!tmpFile.renameTo(outFile)) {
+                    throw new IOException("rename failed: " + tmpFile + " -> " + outFile);
+                }
+                
+                Log.i("Shizuku", "Updated " + outFile.getAbsolutePath());
             } catch (IOException e) {
                 Log.e("Shizuku", "Failed to copy asset file: " + filename, e);
-            } finally {
-                if (in != null) {
-                    try {
-                        in.close();
-                    } catch (IOException ignored) {
-                    }
-                }
-                if (out != null) {
-                    try {
-                        out.close();
-                    } catch (IOException ignored) {
-                    }
-                }
+                //noinspection ResultOfMethodCallIgnored
+                tmpFile.delete();
             }
         }
     }
     
-    public static String getRishCommand() {
-        return "clear && cd $HOME && clear && sh rish";
-    }
-    
-    private static void copyFile(InputStream in, OutputStream out) throws IOException {
-        byte[] buffer = new byte[1024];
+    private static byte[] readAll(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
         int read;
         while ((read = in.read(buffer)) != -1) {
-            out.write(buffer, 0, read);
+            bos.write(buffer, 0, read);
+        }
+        return bos.toByteArray();
+    }
+    
+    private static boolean sameContent(File file, byte[] data) {
+        if (file.length() != data.length) {
+            return false;
+        }
+        
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            byte[] current = readAll(in);
+            return java.util.Arrays.equals(current, data);
+        } catch (IOException e) {
+            return false;
         }
     }
+    
+    /**
+     * Zinure: zinure-rish runs rish and, when it fails at once, prints the
+     * usual causes and falls back to root (su) or the normal shell.
+     */
+    public static String getRishCommand() {
+        return "clear && cd $HOME && clear && sh zinure-rish";
+    }
+    
 }

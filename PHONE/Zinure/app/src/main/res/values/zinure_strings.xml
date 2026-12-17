@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Zinure: data backup -->
 <resources>
-    <string name="zinure_backup_title">Back up with data</string>
+    <string name="zinure_backup_title">Back up / restore with data</string>
     <string name="zinure_backup_hint">Saves the APK files and the app\'s data into one ZIP in Internal storage/Zinure/Backups. The app is stopped first.</string>
     <string name="zinure_user">User: %1$d %2$s</string>
     <string name="zinure_app">App: %1$s</string>

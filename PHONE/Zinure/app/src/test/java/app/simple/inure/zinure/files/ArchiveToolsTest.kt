@@ -1,0 +1,224 @@
+package app.simple.inure.zinure.files
+
+import app.simple.inure.zinure.backup.BackupCommands
+import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.model.ZipParameters
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.io.OutputStream
+import java.nio.file.Files
+
+class ArchiveToolsTest {
+
+    private fun sh(script: String): String {
+        val pb = ProcessBuilder("sh", "-c", script).redirectErrorStream(true)
+        System.getenv("ZINURE_TEST_PATH")?.let { extra ->
+            pb.environment()["PATH"] = extra + File.pathSeparator + (System.getenv("PATH") ?: "")
+            pb.command(File(extra, "sh").path, "-c", script)
+        }
+        val p = pb.start()
+        val out = p.inputStream.readBytes().decodeToString()
+        p.waitFor()
+        return out
+    }
+
+    private fun tmp(prefix: String) = Files.createTempDirectory(prefix).toFile()
+
+    private fun tar(out: OutputStream, vararg files: Pair<String, String>) {
+        TarArchiveOutputStream(out).use { t ->
+            for ((name, text) in files) {
+                val data = text.toByteArray()
+                t.putArchiveEntry(TarArchiveEntry(name).apply { size = data.size.toLong() })
+                t.write(data)
+                t.closeArchiveEntry()
+            }
+        }
+    }
+
+    @Test
+    fun detectsListsAndExtractsEveryKind() {
+        val root = tmp("zinure-arch")
+        try {
+            val zip = File(root, "a.zip")
+            val txt = File(root, "hello.txt").apply { writeText("merhaba dünya") }
+            ZipFile(zip).use { it.addFile(txt, ZipParameters().apply { fileNameInZip = "docs/hello.txt" }) }
+            val tgz = File(root, "b.tar.gz")
+            tar(GzipCompressorOutputStream(tgz.outputStream()), "x/1.txt" to "bir", "x/2.txt" to "iki")
+            val txz = File(root, "renamed.bin")   // a tar.xz with an unhelpful name
+            tar(XZCompressorOutputStream(txz.outputStream()), "y.txt" to "xz")
+            val gz = File(root, "single.log.gz")
+            GzipCompressorOutputStream(gz.outputStream()).use { it.write("log line".toByteArray()) }
+            val seven = File(root, "c.7z")
+            SevenZOutputFile(seven).use { s ->
+                val e = s.createArchiveEntry(txt, "seven/hello.txt")
+                s.putArchiveEntry(e); s.write(txt.readBytes()); s.closeArchiveEntry()
+            }
+            val rar = File(root, "d.rar").apply { writeBytes(byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00)) }
+
+            assertEquals(ArchiveFormat.Kind.ZIP, ArchiveFormat.detect(zip))
+            assertEquals(ArchiveFormat.Kind.TAR_GZ, ArchiveFormat.detect(tgz))
+            assertEquals(ArchiveFormat.Kind.TAR_XZ, ArchiveFormat.detect(txz))
+            assertEquals(ArchiveFormat.Kind.GZ, ArchiveFormat.detect(gz))
+            assertEquals(ArchiveFormat.Kind.SEVEN_Z, ArchiveFormat.detect(seven))
+            assertEquals(ArchiveFormat.Kind.RAR, ArchiveFormat.detect(rar))
+
+            assertEquals(listOf("docs/hello.txt"), ArchiveFormat.list(zip).map { it.name })
+            assertEquals(listOf("x/1.txt", "x/2.txt"), ArchiveFormat.list(tgz).map { it.name })
+            assertEquals(listOf("seven/hello.txt"), ArchiveFormat.list(seven).map { it.name })
+            assertEquals("single.log", ArchiveFormat.list(gz).single().name)
+
+            assertEquals("iki", String(ArchiveFormat.peek(tgz, "x/2.txt", 100)))
+            assertEquals("merhaba dünya", String(ArchiveFormat.peek(seven, "seven/hello.txt", 100)))
+            assertTrue(ArchiveFormat.looksLikeText(ArchiveFormat.peek(zip, "docs/hello.txt", 9)))
+            assertFalse(ArchiveFormat.looksLikeText(byteArrayOf(1, 0, 2)))
+
+            val out = File(root, "out")
+            assertEquals(2 to 0, ArchiveFormat.extract(tgz, File(out, "t")))
+            assertEquals("bir", File(out, "t/x/1.txt").readText())
+            assertEquals(1 to 0, ArchiveFormat.extract(tgz, File(out, "one"), setOf("x/2.txt")))
+            assertFalse(File(out, "one/x/1.txt").exists())
+            assertEquals(1 to 0, ArchiveFormat.extract(txz, File(out, "xz")))
+            assertEquals(1 to 0, ArchiveFormat.extract(gz, File(out, "gz")))
+            assertEquals("log line", File(out, "gz/single.log").readText())
+            assertEquals(1 to 0, ArchiveFormat.extract(seven, File(out, "7z")))
+            assertEquals("merhaba dünya", File(out, "7z/seven/hello.txt").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun refusesPathsOutsideTheTarget() {
+        val root = tmp("zinure-slip")
+        try {
+            val evil = File(root, "evil.tar")
+            tar(evil.outputStream(), "../escape.txt" to "no", "ok/fine.txt" to "yes")
+            val (written, skipped) = ArchiveFormat.extract(evil, File(root, "out"))
+            assertEquals(1, written)
+            assertEquals(1, skipped)
+            assertFalse(File(root, "escape.txt").exists())
+            assertNull(ArchiveFormat.safeTarget(File(root, "out"), "a/../../b"))
+            assertEquals(File(root, "out/a/b").canonicalPath, ArchiveFormat.safeTarget(File(root, "out"), "/a/b")!!.canonicalPath)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun editsAZipSafely() {
+        val root = tmp("zinure-zipedit")
+        try {
+            val a = File(root, "a.txt").apply { writeText("A") }
+            val b = File(root, "b.txt").apply { writeText("B") }
+            val target = File(root, "box.zip")
+            ZipFile(target).use { z ->
+                z.addFile(a, ZipParameters().apply { fileNameInZip = "a.txt" })
+                z.addFile(b, ZipParameters().apply { fileNameInZip = "dir/b.txt" })
+            }
+            val editor = ZipEditor(target, File(root, "work"))
+            val newA = File(root, "a2.txt").apply { writeText("A2") }
+            editor.put(newA, "a.txt")
+            editor.put(b, "added/b.txt")
+            editor.delete("dir/")
+            assertTrue(editor.changed)
+            // The original is untouched until saving.
+            assertEquals(setOf("a.txt", "dir/b.txt"), ArchiveFormat.list(target).map { it.name }.toSet())
+            assertTrue(editor.verify())
+            val bak = editor.saveTo(target)
+            assertEquals(setOf("a.txt", "added/b.txt"), ArchiveFormat.list(target).map { it.name }.toSet())
+            assertEquals("A2", String(ArchiveFormat.peek(target, "a.txt", 10)))
+            assertEquals(setOf("a.txt", "dir/b.txt"), ArchiveFormat.list(bak).map { it.name }.toSet())
+            assertFalse(File(root, "box.zip.zinure-part").exists())
+
+            var refused = false
+            try {
+                editor.put(a, "../x.txt")
+            } catch (e: java.io.IOException) {
+                refused = true
+            }
+            assertTrue(refused)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun brokenZipIsNotSaved() {
+        val root = tmp("zinure-zipbad")
+        try {
+            val a = File(root, "a.txt").apply { writeText("A".repeat(5000)) }
+            val target = File(root, "box.zip")
+            ZipFile(target).use { it.addFile(a, ZipParameters().apply { fileNameInZip = "a.txt" }) }
+            val original = target.readBytes()
+            val editor = ZipEditor(target, File(root, "work"))
+            // Damage the working copy's data area.
+            val bytes = editor.work.readBytes()
+            bytes[60] = (bytes[60] + 1).toByte()
+            bytes[61] = (bytes[61] + 1).toByte()
+            editor.work.writeBytes(bytes)
+            assertFalse(editor.verify())
+            var failed = false
+            try {
+                editor.saveTo(target)
+            } catch (e: java.io.IOException) {
+                failed = true
+            }
+            assertTrue(failed)
+            assertTrue(original.contentEquals(target.readBytes()))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun profileFileScripts() {
+        assumeTrue(File("/bin/sh").exists())
+        val root = tmp("zinure-files")
+        try {
+            val home = File(root, "emulated/10").apply { mkdirs() }
+            File(home, "Download").mkdirs()
+            File(home, "Download/oyun yedek.zip").writeText("zip")
+            File(home, ".hidden").writeText("h")
+            val listing = File(root, "list.txt")
+            assertEquals("DONE", BackupCommands.parseKeyValues(sh(FileCommands.listDir(home.path, listing.path)))["RESULT"])
+            val items = FileCommands.parseListing(listing.readText())
+            assertEquals(listOf("Download", ".hidden"), items.map { it.name })
+            assertTrue(items[0].isDir)
+            assertEquals(1L, items[1].size)
+
+            val dl = File(home, "Download")
+            sh(FileCommands.listDir(dl.path, listing.path))
+            assertEquals("oyun yedek.zip", FileCommands.parseListing(listing.readText()).single().name)
+
+            // Copy to the other profile twice: the second copy gets a new name.
+            val other = File(root, "emulated/0/Download/Zinure")
+            val src = File(dl, "oyun yedek.zip").path
+            val first = BackupCommands.parseKeyValues(sh(FileCommands.copyInto(src, other.path, "oyun yedek.zip")))
+            val second = BackupCommands.parseKeyValues(sh(FileCommands.copyInto(src, other.path, "oyun yedek.zip")))
+            assertEquals("DONE", first["RESULT"])
+            assertTrue(first["TARGET"]!!.endsWith("/oyun yedek.zip"))
+            assertTrue(second["TARGET"]!!.endsWith("/oyun yedek (1).zip"))
+            assertEquals("zip", File(other, "oyun yedek (1).zip").readText())
+
+            // Save back keeps a .bak and replaces in one step.
+            val work = File(root, "work.zip").apply { writeText("new zip") }
+            val saved = BackupCommands.parseKeyValues(sh(FileCommands.saveBack(work.path, src)))
+            assertEquals("DONE", saved["RESULT"])
+            assertEquals("new zip", File(src).readText())
+            assertEquals("zip", File("$src.bak").readText())
+            assertEquals(64, saved["SHA256"]!!.length)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

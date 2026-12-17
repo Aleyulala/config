@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: XAPK araçları -->
+<resources>
+    <string name="zinure_xapk_section">XAPK (uygulama + OBB tek dosyada)</string>
+    <string name="zinure_xapk_hint">XAPK, APK dosyalarını ve OBB dosyalarını (Android/obb) taşır. Android/data bu biçimde yer almaz; onun için yukarıdaki yedeği kullanın.</string>
+    <string name="zinure_xapk_export">Seçili uygulamayı XAPK olarak dışa aktar</string>
+    <string name="zinure_xapk_convert">.apks ↔ .xapk dönüştür</string>
+    <string name="zinure_xapk_install">.xapk / .apks kur (OBB dahil)</string>
+    <string name="zinure_xapk_log_apks">%1$d APK dosyası kopyalandı</string>
+    <string name="zinure_xapk_log_obb">OBB: %1$d dosya, %2$s</string>
+    <string name="zinure_xapk_log_no_obb">OBB: yok</string>
+    <string name="zinure_xapk_log_data_note">Not: Android/data XAPK\'te yok; o veri yedekte bulunur.</string>
+    <string name="zinure_xapk_log_obb_folder">%1$d OBB dosyası .apks içine giremez; %2$s klasörüne kaydedildi</string>
+    <string name="zinure_xapk_log_obb_failed">OBB %1$s kopyalanamadı: %2$s</string>
+    <string name="zinure_xapk_log_obb_placed">%2$d OBB dosyasından %1$d tanesi %3$s klasörüne kopyalandı</string>
+    <string name="zinure_xapk_log_install_done">Bitti: %1$s kullanıcı %2$d için kuruldu.</string>
+    <string name="zinure_xapk_err_not_zip">%1$s ZIP tabanlı bir .apks ya da .xapk dosyası değil.</string>
+    <string name="zinure_xapk_err_base">Ana APK okunamadı (%1$s).</string>
+</resources>

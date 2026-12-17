@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Zinure: files across profiles -->
+    <string name="zinure_files_title">Files across profiles</string>
+    <string name="zinure_files_hint">Browse the storage of another profile (Island work profile, other users) with root or Shizuku. Tap a folder to open it; tap or long-press a file for copy and archive actions. Copies go to Download/Zinure of the chosen profile.</string>
+    <string name="zinure_files_up">Up</string>
+    <string name="zinure_files_send">Send a file here</string>
+    <string name="zinure_files_this_profile">(this profile)</string>
+    <string name="zinure_files_no_access">The storage of user %1$d cannot be read with this access. With Shizuku (no root) some phones do not allow reading other profiles.</string>
+    <string name="zinure_files_cannot_list">Cannot list %1$s</string>
+    <string name="zinure_files_copy_here">Copy to this profile</string>
+    <string name="zinure_files_copy_other">Copy to another profile…</string>
+    <string name="zinure_files_open_archive">Open as archive</string>
+    <string name="zinure_files_no_other">No other profile found.</string>
+    <string name="zinure_files_copying">Copying %1$s to %2$s…</string>
+    <string name="zinure_files_copied">Copied: %1$s</string>
+    <string name="zinure_files_copy_failed">Copy failed: %1$s</string>
+    <string name="zinure_files_need_access">Zinure needs \"All files access\" for this screen. Grant it in settings and open this screen again.</string>
+
+    <!-- Zinure: archive viewer / ZIP editor -->
+    <string name="zinure_archive_title">Archives</string>
+    <string name="zinure_archive_hint">Open zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz and 7z files. ZIP files can be edited: add, replace and delete files. RAR and ISO are not supported.</string>
+    <string name="zinure_archive_open">Open file</string>
+    <string name="zinure_archive_extract_all">Extract all</string>
+    <string name="zinure_archive_add">Add file</string>
+    <string name="zinure_archive_save">Save</string>
+    <string name="zinure_archive_none">No archive open</string>
+    <string name="zinure_archive_info_zip">ZIP · %1$d entries · editable</string>
+    <string name="zinure_archive_info_ro">%1$s · %2$d entries · read only</string>
+    <string name="zinure_archive_discarded">Unsaved changes of the previous archive were dropped.</string>
+    <string name="zinure_archive_rar">RAR is not supported: the RAR decoders\' licences do not fit Zinure\'s GPL licence.</string>
+    <string name="zinure_archive_iso">ISO disc images are not supported yet.</string>
+    <string name="zinure_archive_unknown">%1$s is not an archive Zinure can open.</string>
+    <string name="zinure_archive_view">View</string>
+    <string name="zinure_archive_extract">Extract</string>
+    <string name="zinure_archive_replace">Replace with a file…</string>
+    <string name="zinure_archive_delete">Delete</string>
+    <string name="zinure_archive_delete_confirm">Delete this entry from the archive? Nothing changes on disk until you press Save.</string>
+    <string name="zinure_archive_binary">Not text (%1$s). Extract it to open it with another app.</string>
+    <string name="zinure_archive_extracted">%1$d files written to %2$s</string>
+    <string name="zinure_archive_skipped">%1$d entries skipped (links, devices or paths leaving the folder).</string>
+    <string name="zinure_archive_added">Added: %1$s (not saved yet)</string>
+    <string name="zinure_archive_replaced">Replaced: %1$s (not saved yet)</string>
+    <string name="zinure_archive_deleted">Deleted: %1$s (not saved yet)</string>
+    <string name="zinure_archive_verify_failed">The edited archive did not pass the check; nothing was saved.</string>
+    <string name="zinure_archive_saved_back">Saved to %1$s (the old file is kept as .bak)</string>
+    <string name="zinure_archive_save_failed">Saving failed (%1$s); the original file was not changed or a .bak copy is next to it.</string>
+    <string name="zinure_archive_needs_o">The archive screen needs Android 8.0 or newer.</string>
+    <string name="zinure_archive_saved_new">Saved as a new file: %1$s (the original is unchanged)</string>
+</resources>

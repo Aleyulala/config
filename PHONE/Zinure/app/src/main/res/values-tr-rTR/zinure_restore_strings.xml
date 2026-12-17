@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: verisiyle geri yükleme -->
+<resources>
+    <string name="zinure_restore_start">Yedeği geri yükle</string>
+    <string name="zinure_restore_choose">Yedek seçin</string>
+    <string name="zinure_restore_none">Dahili depolama/Zinure/Backups klasöründe yedek yok.</string>
+    <string name="zinure_restore_confirm_title">%1$s geri yüklensin mi?</string>
+    <string name="zinure_restore_confirm">Sürüm %1$s, %2$s tarihinde kullanıcı %3$d için alınmış.\n\nKullanıcı %4$d için geri yüklenecek. Gerekirse uygulama kurulur ve durdurulur; şu klasörlerde şu an olan veri silinip yedektekiyle değiştirilir:\n%5$s</string>
+    <string name="zinure_restore_confirm_no_root">\n\nRoot olmadan uygulamanın iç verisine (/data/user…) yazılamaz; yalnızca Android/data ve Android/obb geri yüklenir.</string>
+    <string name="zinure_restore_go">Geri yükle</string>
+    <string name="zinure_restore_err_manifest">Bu ZIP\'te manifest.json yok, yani Zinure yedeği değil.</string>
+    <string name="zinure_restore_err_read">Yedek okunamadı: %1$s</string>
+    <string name="zinure_restore_err_missing">Yedekte %1$s yok.</string>
+    <string name="zinure_restore_err_sha">%1$s bozuk (SHA-256 tutmuyor). Hiçbir şey değiştirilmedi.</string>
+    <string name="zinure_restore_err_no_apk">Yedekteki .apks dosyasında APK yok.</string>
+    <string name="zinure_restore_err_install">Kurulum başarısız: %1$s</string>
+    <string name="zinure_restore_log_plan">Yedek: %1$s %2$s (kullanıcı %3$d) → kullanıcı %4$d</string>
+    <string name="zinure_restore_log_keep_installed">Bu kullanıcıda aynı ya da daha yeni sürüm (%1$s) zaten kurulu; o bırakılıyor.</string>
+    <string name="zinure_restore_log_existing">Kurulu uygulama kullanıcı %1$d için de açıldı.</string>
+    <string name="zinure_restore_log_installing">%1$d APK dosyası kullanıcı %2$d için kuruluyor…</string>
+    <string name="zinure_restore_log_installed">✓ Uygulama kuruldu.</string>
+    <string name="zinure_restore_log_install_kept">Yedekteki APK kurulamadı (%1$s); kurulu sürüm bırakılıyor ve veri geri yükleniyor.</string>
+    <string name="zinure_restore_log_no_data">Yedekte veri yok, yalnızca uygulama var.</string>
+    <string name="zinure_restore_log_not_in_backup">– %1$s: yedekte yok (%2$s)</string>
+    <string name="zinure_restore_log_area_root">– %1$s: atlandı, iç veriye yazmak root gerektirir</string>
+    <string name="zinure_restore_log_area_bad">– %1$s: atlandı, yedekteki dosyası eksik ya da bozuk</string>
+    <string name="zinure_restore_log_area_nodir">– %1$s: atlandı, %2$s bulunamadı</string>
+    <string name="zinure_restore_log_area_ok">✓ %1$s  %2$s  (%3$d öğe)</string>
+    <string name="zinure_restore_log_area_partial">! %1$s  %2$s  hatalarla geri yüklendi: %3$s</string>
+    <string name="zinure_restore_log_area_created">! %1$s: klasör yoktu, Zinure oluşturdu. Uygulama bu veriyi göremezse uygulamayı bir kez açın (kendi klasörünü oluştursun) ve tekrar geri yükleyin.</string>
+    <string name="zinure_restore_log_area_foreign">! %1$s: geri yüklemeden sonra %2$d dosyanın sahibi uygulama değil; root olmadan uygulamaya verilemez. Uygulama sorun çıkarırsa bir kez açıp tekrar geri yükleyin.</string>
+    <string name="zinure_restore_log_area_unsafe">– %1$s: atlandı, tar dosyasında güvenli olmayan yollar var</string>
+    <string name="zinure_restore_log_area_failed">– %1$s  %2$s  başarısız (%3$s)</string>
+    <string name="zinure_restore_log_done">Bitti: %1$s, kullanıcı %2$d. Geri yüklenen: %3$d, atlanan: %4$d.</string>
+</resources>

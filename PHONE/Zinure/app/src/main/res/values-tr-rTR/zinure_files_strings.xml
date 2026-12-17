@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Zinure: profiller arası dosyalar -->
+    <string name="zinure_files_title">Profiller arası dosyalar</string>
+    <string name="zinure_files_hint">Root veya Shizuku ile başka bir profilin (Island iş profili, diğer kullanıcılar) depolamasını gezin. Klasörü açmak için dokunun; dosyaya dokunun ya da basılı tutun: kopyalama ve arşiv seçenekleri. Kopyalar seçilen profilin Download/Zinure klasörüne gider.</string>
+    <string name="zinure_files_up">Yukarı</string>
+    <string name="zinure_files_send">Buraya dosya gönder</string>
+    <string name="zinure_files_this_profile">(bu profil)</string>
+    <string name="zinure_files_no_access">%1$d numaralı kullanıcının depolaması bu erişimle okunamıyor. Shizuku ile (root yok) bazı telefonlar başka profillerin okunmasına izin vermez.</string>
+    <string name="zinure_files_cannot_list">%1$s listelenemedi</string>
+    <string name="zinure_files_copy_here">Bu profile kopyala</string>
+    <string name="zinure_files_copy_other">Başka profile kopyala…</string>
+    <string name="zinure_files_open_archive">Arşiv olarak aç</string>
+    <string name="zinure_files_no_other">Başka profil bulunamadı.</string>
+    <string name="zinure_files_copying">%1$s, %2$s klasörüne kopyalanıyor…</string>
+    <string name="zinure_files_copied">Kopyalandı: %1$s</string>
+    <string name="zinure_files_copy_failed">Kopyalanamadı: %1$s</string>
+    <string name="zinure_files_need_access">Bu ekran için Zinure\'a \"Tüm dosyalara erişim\" izni verin, sonra ekranı yeniden açın.</string>
+
+    <!-- Zinure: arşiv görüntüleyici / ZIP düzenleyici -->
+    <string name="zinure_archive_title">Arşivler</string>
+    <string name="zinure_archive_hint">zip, tar, tar.gz, tar.bz2, tar.xz, gz, bz2, xz ve 7z dosyalarını açar. ZIP dosyaları düzenlenebilir: dosya ekle, değiştir, sil. RAR ve ISO desteklenmez.</string>
+    <string name="zinure_archive_open">Dosya aç</string>
+    <string name="zinure_archive_extract_all">Tümünü çıkar</string>
+    <string name="zinure_archive_add">Dosya ekle</string>
+    <string name="zinure_archive_save">Kaydet</string>
+    <string name="zinure_archive_none">Açık arşiv yok</string>
+    <string name="zinure_archive_info_zip">ZIP · %1$d öğe · düzenlenebilir</string>
+    <string name="zinure_archive_info_ro">%1$s · %2$d öğe · yalnız okunur</string>
+    <string name="zinure_archive_discarded">Önceki arşivin kaydedilmemiş değişiklikleri bırakıldı.</string>
+    <string name="zinure_archive_rar">RAR desteklenmiyor: RAR çözücülerinin lisansı Zinure\'un GPL lisansıyla uyumlu değil.</string>
+    <string name="zinure_archive_iso">ISO disk kalıpları henüz desteklenmiyor.</string>
+    <string name="zinure_archive_unknown">%1$s, Zinure\'un açabildiği bir arşiv değil.</string>
+    <string name="zinure_archive_view">Görüntüle</string>
+    <string name="zinure_archive_extract">Çıkar</string>
+    <string name="zinure_archive_replace">Bir dosyayla değiştir…</string>
+    <string name="zinure_archive_delete">Sil</string>
+    <string name="zinure_archive_delete_confirm">Bu öğe arşivden silinsin mi? Kaydet\'e basana kadar diskte hiçbir şey değişmez.</string>
+    <string name="zinure_archive_binary">Metin değil (%1$s). Başka uygulamayla açmak için çıkarın.</string>
+    <string name="zinure_archive_extracted">%1$d dosya şuraya yazıldı: %2$s</string>
+    <string name="zinure_archive_skipped">%1$d öğe atlandı (bağlantılar, aygıtlar veya klasör dışına çıkan yollar).</string>
+    <string name="zinure_archive_added">Eklendi: %1$s (henüz kaydedilmedi)</string>
+    <string name="zinure_archive_replaced">Değiştirildi: %1$s (henüz kaydedilmedi)</string>
+    <string name="zinure_archive_deleted">Silindi: %1$s (henüz kaydedilmedi)</string>
+    <string name="zinure_archive_verify_failed">Düzenlenen arşiv denetimden geçmedi; hiçbir şey kaydedilmedi.</string>
+    <string name="zinure_archive_saved_back">Şuraya kaydedildi: %1$s (eski dosya .bak olarak duruyor)</string>
+    <string name="zinure_archive_save_failed">Kaydedilemedi (%1$s); asıl dosya değişmedi ya da yanında .bak kopyası var.</string>
+    <string name="zinure_archive_needs_o">Arşiv ekranı Android 8.0 veya daha yenisini gerektirir.</string>
+    <string name="zinure_archive_saved_new">Yeni dosya olarak kaydedildi: %1$s (asıl dosya değişmedi)</string>
+</resources>

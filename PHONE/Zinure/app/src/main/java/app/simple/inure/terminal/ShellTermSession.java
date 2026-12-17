@@ -148,12 +148,15 @@ public class ShellTermSession extends GenericTermSession {
             path = checkPath(path);
         }
         
-        String[] env = new String[4];
+        String[] env = new String[6];
         env[0] = "TERM=" + ShellPreferences.INSTANCE.getTerminalType();
         env[1] = "PATH=" + path;
         env[2] = "HOME=" + ShellPreferences.INSTANCE.getHomePath();
         // rish asks Shizuku for permission in the name of this package
         env[3] = "RISH_APPLICATION_ID=" + BuildConfig.APPLICATION_ID;
+        // Zinure: read by $HOME/zinure-rish for its help text and root fallback
+        env[4] = "ZINURE_LANG=" + ("tr".equals(java.util.Locale.getDefault().getLanguage()) ? "tr" : "en");
+        env[5] = "ZINURE_SU=" + (suPath != null ? suPath : "");
         
         processId = createSubprocess(ShellPreferences.INSTANCE.getCommandLine(), env);
     }
@@ -190,8 +193,8 @@ public class ShellTermSession extends GenericTermSession {
         
         switch (shellMode) {
             case RISH:
-                write(ShizukuUtils.getRishCommand()
-                        + " || { echo \"[Zinure] rish failed, trying root (su)\"; " + rootStep + "; }" + '\r');
+                // zinure-rish explains a failure and falls back to su by itself
+                write(ShizukuUtils.getRishCommand() + '\r');
                 break;
             case ROOT:
                 write("clear && " + rootStep + '\r');
@@ -287,7 +290,8 @@ public class ShellTermSession extends GenericTermSession {
         String home = ShellPreferences.INSTANCE.getHomePath();
         return home != null
                 && new File(home, "rish").isFile()
-                && new File(home, "rish_shizuku.dex").isFile();
+                && new File(home, "rish_shizuku.dex").isFile()
+                && new File(home, "zinure-rish").isFile();
     }
     
     private static String findSu() {

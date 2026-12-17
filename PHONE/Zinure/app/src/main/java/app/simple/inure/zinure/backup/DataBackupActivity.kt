@@ -46,6 +46,14 @@ class DataBackupActivity : AppCompatActivity() {
     private lateinit var appButton: MaterialButton
     private lateinit var startButton: MaterialButton
     private lateinit var grantButton: MaterialButton
+    private lateinit var restoreButton: MaterialButton
+    private lateinit var xapkButtons: List<MaterialButton>
+    private var pickAction: ((android.net.Uri, String) -> Unit)? = null
+    private val picker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val action = pickAction
+        pickAction = null
+        if (uri != null && action != null) action(uri, displayName(uri))
+    }
     private lateinit var logView: TextView
     private lateinit var scroll: ScrollView
 
@@ -96,6 +104,16 @@ class DataBackupActivity : AppCompatActivity() {
         appButton = button(R.string.zinure_choose_app, true).also { column.addView(it) }
         grantButton = button(R.string.zinure_grant_files, true).also { column.addView(it) }
         startButton = button(R.string.zinure_start_backup, false).also { column.addView(it) }
+        restoreButton = button(R.string.zinure_restore_start, true).also { column.addView(it) }
+        column.addView(text(18f, true).apply { setText(R.string.zinure_xapk_section); setPadding(0, dp(20), 0, dp(4)) })
+        column.addView(text(14f).apply { setText(R.string.zinure_xapk_hint); alpha = 0.8f })
+        val exportButton = button(R.string.zinure_xapk_export, true).also { column.addView(it) }
+        val convertButton = button(R.string.zinure_xapk_convert, true).also { column.addView(it) }
+        val installButton = button(R.string.zinure_xapk_install, true).also { column.addView(it) }
+        xapkButtons = listOf(exportButton, convertButton, installButton)
+        exportButton.setOnClickListener { exportXapk() }
+        convertButton.setOnClickListener { pickFile { uri, name -> runXapk { it.convert(name, copier(uri)) } } }
+        installButton.setOnClickListener { pickFile { uri, name -> runXapk { it.install(name, user, copier(uri)) } } }
         logView = text(13f).apply {
             typeface = Typeface.MONOSPACE
             setTextIsSelectable(true)
@@ -115,6 +133,7 @@ class DataBackupActivity : AppCompatActivity() {
         appButton.setOnClickListener { chooseApp() }
         grantButton.setOnClickListener { requestFilesAccess() }
         startButton.setOnClickListener { startBackup() }
+        restoreButton.setOnClickListener { chooseBackup() }
     }
 
     override fun onResume() {
@@ -129,6 +148,11 @@ class DataBackupActivity : AppCompatActivity() {
         startButton.isEnabled = !busy && targetPackage != null
         userButton.isEnabled = !busy
         appButton.isEnabled = !busy
+        if (::restoreButton.isInitialized) restoreButton.isEnabled = !busy
+        if (::xapkButtons.isInitialized) {
+            xapkButtons.forEach { it.isEnabled = !busy }
+            xapkButtons[0].isEnabled = !busy && targetPackage != null
+        }
     }
 
     private fun log(line: String) {
@@ -235,6 +259,120 @@ class DataBackupActivity : AppCompatActivity() {
                     DataBackupEngine(this@DataBackupActivity, shell, ::log).backup(pkg, user)
                 }
                 log(getString(R.string.zinure_log_done, result.zip.absolutePath))
+            } catch (e: Exception) {
+                log(getString(R.string.zinure_log_failed, e.message ?: e.javaClass.simpleName))
+            } finally {
+                busy = false
+                window.decorView.keepScreenOn = false
+                refreshLabels()
+            }
+        }
+    }
+
+    /** Restore: pick a backup from Zinure/Backups, confirm, then restore it for the chosen user. */
+    private fun chooseBackup() {
+        if (!areStoragePermissionsGranted()) {
+            log(getString(R.string.zinure_need_files))
+            return
+        }
+        lifecycleScope.launch {
+            val shell = shellOrExplain() ?: return@launch
+            val engine = DataRestoreEngine(this@DataBackupActivity, shell) {}
+            val backups = withContext(Dispatchers.IO) { engine.listBackups() }
+            if (backups.isEmpty()) {
+                log(getString(R.string.zinure_restore_none))
+                return@launch
+            }
+            AlertDialog.Builder(this@DataBackupActivity)
+                .setTitle(R.string.zinure_restore_choose)
+                .setItems(backups.map { it.name }.toTypedArray()) { _, which -> confirmRestore(shell, backups[which]) }
+                .show()
+        }
+    }
+
+    private fun confirmRestore(shell: PrivShell, zip: java.io.File) {
+        lifecycleScope.launch {
+            val plan = try {
+                withContext(Dispatchers.IO) { DataRestoreEngine(this@DataBackupActivity, shell) {}.readPlan(zip) }
+            } catch (e: Exception) {
+                log(getString(R.string.zinure_log_failed, e.message ?: e.javaClass.simpleName))
+                return@launch
+            }
+            val areas = RestoreCommands.restorable(plan).joinToString("\n") { a ->
+                val path = BackupCommands.areas(plan.packageName, user).first { it.key == a.key }.candidates.first()
+                "• $path"
+            }.ifEmpty { "–" }
+            var message = getString(R.string.zinure_restore_confirm, plan.versionName.ifEmpty { "?" },
+                                    plan.created.ifEmpty { "?" }, plan.user, user, areas)
+            if (!shell.hasRoot) message += getString(R.string.zinure_restore_confirm_no_root)
+            AlertDialog.Builder(this@DataBackupActivity)
+                .setTitle(getString(R.string.zinure_restore_confirm_title, plan.packageName))
+                .setMessage(message)
+                .setPositiveButton(R.string.zinure_restore_go) { _, _ -> startRestore(shell, zip) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun startRestore(shell: PrivShell, zip: java.io.File) {
+        lifecycleScope.launch {
+            busy = true
+            refreshLabels()
+            window.decorView.keepScreenOn = true
+            log(getString(R.string.zinure_working))
+            try {
+                withContext(Dispatchers.IO) {
+                    DataRestoreEngine(this@DataBackupActivity, shell, ::log).restore(zip, user)
+                }
+            } catch (e: Exception) {
+                log(getString(R.string.zinure_log_failed, e.message ?: e.javaClass.simpleName))
+            } finally {
+                busy = false
+                window.decorView.keepScreenOn = false
+                refreshLabels()
+            }
+        }
+    }
+
+    private fun displayName(uri: android.net.Uri): String =
+        runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment ?: "file"
+
+    private fun copier(uri: android.net.Uri) = app.simple.inure.zinure.xapk.XapkEngine.Source { file ->
+        val input = contentResolver.openInputStream(uri) ?: throw java.io.IOException(uri.toString())
+        input.use { i -> file.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }
+    }
+
+    private fun pickFile(action: (android.net.Uri, String) -> Unit) {
+        pickAction = action
+        runCatching { picker.launch(arrayOf("*/*")) }.onFailure {
+            pickAction = null
+            log(getString(R.string.zinure_log_failed, it.message ?: it.javaClass.simpleName))
+        }
+    }
+
+    private fun exportXapk() {
+        val pkg = targetPackage ?: return
+        runXapk { it.exportInstalled(pkg, user) }
+    }
+
+    /** Runs an XAPK job with the privileged shell, keeping the screen on and logging errors. */
+    private fun runXapk(job: (app.simple.inure.zinure.xapk.XapkEngine) -> Unit) {
+        if (!areStoragePermissionsGranted()) {
+            log(getString(R.string.zinure_need_files))
+            return
+        }
+        lifecycleScope.launch {
+            val shell = shellOrExplain() ?: return@launch
+            busy = true
+            refreshLabels()
+            window.decorView.keepScreenOn = true
+            log(getString(R.string.zinure_working))
+            try {
+                withContext(Dispatchers.IO) { job(app.simple.inure.zinure.xapk.XapkEngine(this@DataBackupActivity, shell, ::log)) }
             } catch (e: Exception) {
                 log(getString(R.string.zinure_log_failed, e.message ?: e.javaClass.simpleName))
             } finally {

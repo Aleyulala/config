@@ -101,6 +101,14 @@ class Home : ScopedFragment() {
                             startActivity(Intent(requireActivity(), app.simple.inure.zinure.backup.DataBackupActivity::class.java))
                         }
 
+                        R.string.zinure_files_title -> {
+                            startActivity(Intent(requireActivity(), app.simple.inure.zinure.files.ProfileFilesActivity::class.java))
+                        }
+
+                        R.string.zinure_archive_title -> {
+                            startActivity(Intent(requireActivity(), app.simple.inure.zinure.files.ArchiveActivity::class.java))
+                        }
+
                         R.string.terminal -> {
                             val intent = Intent(requireActivity(), Term::class.java)
                             if (BehaviourPreferences.isArcAnimationOn()) {

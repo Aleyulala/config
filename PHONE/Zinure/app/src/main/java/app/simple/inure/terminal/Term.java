@@ -796,7 +796,8 @@ public class Term extends BaseActivity implements UpdateCallback,
         // Zinure: make sure rish and its dex are in $HOME before the window picks its shell
         if (ShellPreferences.INSTANCE.isUsingRISH()) {
             String home = ShellPreferences.INSTANCE.getHomePath();
-            if (home == null || !new java.io.File(home, "rish").isFile() || !new java.io.File(home, "rish_shizuku.dex").isFile()) {
+            if (home == null || !new java.io.File(home, "rish").isFile() || !new java.io.File(home, "rish_shizuku.dex").isFile()
+                    || !new java.io.File(home, "zinure-rish").isFile()) {
                 ShizukuUtils.copyRishFiles(context.getApplicationContext());
             }
         }

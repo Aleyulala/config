@@ -256,6 +256,8 @@ class HomeViewModel(application: Application) :
             }
 
             list.add(Pair(R.drawable.ic_archive, R.string.zinure_backup_title)) // Zinure
+            list.add(Pair(R.drawable.ic_people, R.string.zinure_files_title)) // Zinure
+            list.add(Pair(R.drawable.ic_compress, R.string.zinure_archive_title)) // Zinure
 
             if (HomePreferences.isPanelVisible(HomePreferences.IS_USAGE_STATISTICS_VISIBLE)) {
                 list.add(Pair(R.drawable.ic_stats, R.string.usage_statistics))
