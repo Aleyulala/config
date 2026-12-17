@@ -1,0 +1,563 @@
+package app.simple.inure.extensions.activities
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.hardware.SensorManager
+import android.os.Build
+import android.os.Bundle
+import android.os.StrictMode
+import android.transition.Fade
+import android.util.Log
+import android.view.MotionEvent
+import android.view.OrientationEventListener
+import android.view.Surface
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.os.BuildCompat
+import androidx.core.os.ConfigurationCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsAnimationCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.fragment.app.PredictiveBackControl
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import app.simple.inure.R
+import app.simple.inure.constants.Misc
+import app.simple.inure.database.instances.StackTraceDatabase
+import app.simple.inure.decorations.ime.HeightDeferringInsetsAnimationCallback
+import app.simple.inure.decorations.ime.RootViewDeferringInsetsCallback
+import app.simple.inure.decorations.ime.TranslateDeferringInsetsAnimationCallback
+import app.simple.inure.decorations.transitions.compat.DetailsTransitionArc
+import app.simple.inure.dialogs.app.Sure.Companion.newSureInstance
+import app.simple.inure.dialogs.miscellaneous.Error.Companion.showError
+import app.simple.inure.dialogs.miscellaneous.Loader
+import app.simple.inure.dialogs.miscellaneous.Warning.Companion.showWarning
+import app.simple.inure.interfaces.fragments.SureCallbacks
+import app.simple.inure.preferences.ApkBrowserPreferences
+import app.simple.inure.preferences.AppearancePreferences
+import app.simple.inure.preferences.BehaviourPreferences
+import app.simple.inure.preferences.ConfigurationPreferences
+import app.simple.inure.preferences.DevelopmentPreferences
+import app.simple.inure.preferences.SharedPreferences
+import app.simple.inure.preferences.SharedPreferences.registerEncryptedSharedPreferencesListener
+import app.simple.inure.preferences.SharedPreferences.registerSharedPreferencesListener
+import app.simple.inure.preferences.SharedPreferences.unregisterEncryptedSharedPreferencesListener
+import app.simple.inure.preferences.SharedPreferences.unregisterListener
+import app.simple.inure.preferences.ShellPreferences
+import app.simple.inure.preferences.ShellPreferences.getHomePath
+import app.simple.inure.shizuku.ShizukuUtils
+import app.simple.inure.themes.data.MaterialYou
+import app.simple.inure.themes.data.MaterialYou.presetMaterialYouDynamicColors
+import app.simple.inure.themes.interfaces.ThemeChangedListener
+import app.simple.inure.themes.manager.ThemeManager
+import app.simple.inure.themes.manager.ThemeUtils
+import app.simple.inure.themes.manager.ThemeUtils.setTheme
+import app.simple.inure.util.ConditionUtils.invert
+import app.simple.inure.util.ContextUtils
+import app.simple.inure.util.LocaleUtils
+import app.simple.inure.util.NullSafety.isNull
+import app.simple.inure.util.SDCard
+import app.simple.inure.util.ViewUtils.defaultPadding
+import app.simple.inure.util.ViewUtils.setPaddingLeft
+import app.simple.inure.util.ViewUtils.setPaddingRight
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.lsposed.hiddenapibypass.HiddenApiBypass
+
+@SuppressLint("Registered") // This activity should not be registered in the manifest
+open class BaseActivity : AppCompatActivity(),
+                          ThemeChangedListener,
+                          android.content.SharedPreferences.OnSharedPreferenceChangeListener {
+
+    /**
+     * Fragments own loader instance
+     */
+    private var loader: Loader? = null
+
+    private var cutoutDepth = 0
+
+    override fun attachBaseContext(newBaseContext: Context) {
+        SharedPreferences.init(newBaseContext)
+        SharedPreferences.initEncrypted(newBaseContext)
+        registerSharedPreferencesListener(this)
+        registerEncryptedSharedPreferencesListener(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            HiddenApiBypass.addHiddenApiExemptions("L")
+        }
+        super.attachBaseContext(ContextUtils.updateLocale(newBaseContext, ConfigurationPreferences.getAppLanguage()!!))
+    }
+
+    @OptIn(BuildCompat.PrereleaseSdkCheck::class, PredictiveBackControl::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AppearancePreferences.migrateMaterialYouTheme()
+            presetMaterialYouDynamicColors()
+
+            if (AppearancePreferences.isMaterialYouAccent()) {
+                AppearancePreferences.setAccentColor(ContextCompat.getColor(baseContext, MaterialYou.MATERIAL_YOU_ACCENT_RES_ID))
+            }
+        }
+
+        // Disable splash screen
+        ThemeUtils.setAppTheme(baseContext.resources)
+
+        // File(Environment.getExternalStorageDirectory().absolutePath + "/" + ConfigurationPreferences.getAppPath()).deleteRecursively()
+
+        with(window) {
+            requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
+            setBackgroundDrawable(ThemeManager.theme.viewGroupTheme.background.toDrawable())
+            sharedElementsUseOverlay = true
+            sharedElementEnterTransition = DetailsTransitionArc()
+            sharedElementReturnTransition = DetailsTransitionArc()
+            exitTransition = Fade()
+            enterTransition = Fade()
+            reenterTransition = Fade()
+        }
+
+        super.onCreate(savedInstanceState)
+
+        AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
+
+        //        /**
+        //         * Workaround for webview dark page issue
+        //         */
+        //        if(ThemeUtils.isFollowSystem()) {
+        //            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        //        } else {
+        //            if(ThemeUtils.isNightMode(resources)) {
+        //                Log.d("BaseActivity", "Night mode enabled")
+        //                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+        //            } else {
+        //                Log.d("BaseActivity", "Night mode disabled")
+        //                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+        //            }
+        //        }
+
+        AppearancePreferences.maxIconSize = resources.getDimensionPixelSize(R.dimen.app_icon_dimension) / 4
+        setTheme()
+        setContentView(R.layout.activity_main)
+
+        StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder()
+                                   .detectAll()
+                                   .build())
+
+        /**
+         * Sets window flags for keeping the screen on
+         */
+        if (ConfigurationPreferences.isKeepScreenOn()) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+
+        if (!DevelopmentPreferences.get(DevelopmentPreferences.DISABLE_TRANSPARENT_STATUS)) {
+            makeAppFullScreen()
+        }
+
+        fixNavigationBarOverlap()
+        enableNotchArea()
+
+        /**
+         * Keeps the instance of current locale of the app
+         */
+        LocaleUtils.setAppLocale(ConfigurationCompat.getLocales(resources.configuration)[0]!!)
+
+        ThemeUtils.setBarColors(resources, window)
+        setNavColor()
+
+        // Terminal home path
+        val defValue = getDir("HOME", MODE_PRIVATE).absolutePath
+        val homePath = getHomePath(defValue)
+        ShellPreferences.setHomePath(homePath!!)
+
+        /**
+         * Create a global database instance maybe?
+         */
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                withContext(Dispatchers.IO) {
+                    StackTraceDatabase.init(applicationContext)
+
+                    if (SDCard.findSdCardPath(applicationContext).isNull()) {
+                        ApkBrowserPreferences.setExternalStorage(false)
+                        ConfigurationPreferences.setExternalStorage(false)
+
+                        Log.d("BaseActivity", "No external storage found")
+                    } else {
+                        Log.d("BaseActivity", "External storage found")
+                    }
+                }
+            }
+        }
+
+        updateRishFiles()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (DevelopmentPreferences.get(DevelopmentPreferences.IS_NOTCH_AREA_ENABLED)) {
+            if (orientationListener.canDetectOrientation()) {
+                orientationListener.enable()
+            }
+        }
+
+        if (ThemeUtils.isDayNight()) {
+            ThemeUtils.setAppTheme(resources)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun makeAppFullScreen() {
+        if (DevelopmentPreferences.get(DevelopmentPreferences.DISABLE_TRANSPARENT_STATUS)) {
+            window.statusBarColor = ThemeManager.theme.viewGroupTheme.background
+            WindowCompat.setDecorFitsSystemWindows(window, true)
+        } else {
+            window.statusBarColor = Color.TRANSPARENT
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (DevelopmentPreferences.get(DevelopmentPreferences.DIVIDER_ON_NAVIGATION_BAR)) {
+                window.navigationBarDividerColor = Color.TRANSPARENT
+            } else {
+                window.navigationBarDividerColor = ThemeManager.theme.viewGroupTheme.dividerBackground
+            }
+        }
+    }
+
+    /**
+     * Making the Navigation system bar not overlapping with the activity
+     */
+    fun fixNavigationBarOverlap() {
+        /**
+         * Root ViewGroup of this activity
+         */
+        val root = findViewById<CoordinatorLayout>(R.id.app_container)
+
+        if (DevelopmentPreferences.get(DevelopmentPreferences.DISABLE_TRANSPARENT_STATUS)) {
+            root.layoutParams = (root.layoutParams as FrameLayout.LayoutParams).apply {
+                leftMargin = 0
+                bottomMargin = 0
+                rightMargin = 0
+            }
+            root.requestLayout()
+        } else {
+            ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+                val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+                // val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
+                // val imeHeight = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+
+                /**
+                 * Apply the insets as a margin to the view. Here the system is setting
+                 * only the bottom, left, and right dimensions, but apply whichever insets are
+                 * appropriate to your layout. You can also update the view padding
+                 * if that's more appropriate.
+                 */
+                view.layoutParams = (view.layoutParams as FrameLayout.LayoutParams).apply {
+                    leftMargin = insets.left
+                    bottomMargin = insets.bottom
+                    rightMargin = insets.right
+                }
+                /**
+                 * Return CONSUMED if you don't want the window insets to keep being
+                 * passed down to descendant views.
+                 */
+                WindowInsetsCompat.CONSUMED
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setNavColor(accent: Boolean = false) {
+        val startColor: Int
+        val endColor: Int
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+
+        if (accent) {
+            if (AppearancePreferences.isAccentOnNavigationBar()) {
+                startColor = window.navigationBarColor
+                endColor = AppearancePreferences.getAccentColor()
+            } else {
+                startColor = ThemeManager.theme.viewGroupTheme.background
+                endColor = ThemeManager.theme.viewGroupTheme.background
+            }
+        } else {
+            if (AppearancePreferences.isAccentOnNavigationBar()) {
+                startColor = ThemeManager.theme.viewGroupTheme.background
+                endColor = AppearancePreferences.getAccentColor()
+            } else {
+                startColor = AppearancePreferences.getAccentColor()
+                endColor = ThemeManager.theme.viewGroupTheme.background
+            }
+        }
+
+        // Animate color
+        val valueAnimator = ValueAnimator.ofArgb(/* ...values = */ startColor, endColor)
+        valueAnimator.duration = resources.getInteger(R.integer.animation_duration).toLong()
+        valueAnimator.addUpdateListener { animation ->
+            window.navigationBarColor = animation.animatedValue as Int
+        }
+        valueAnimator.start()
+
+        ThemeUtils.updateNavAndStatusColors(resources, window)
+    }
+
+    private fun enableNotchArea() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (DevelopmentPreferences.get(DevelopmentPreferences.IS_NOTCH_AREA_ENABLED)) {
+                window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            } else {
+                window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            }
+
+            /**
+             * If the notch area is enabled, we need to add padding to the left side of the app
+             * to avoid the notch area overlapping the app content and the app content overlapping
+             * the notch area.
+             */
+            if (DevelopmentPreferences.get(DevelopmentPreferences.IS_NOTCH_AREA_ENABLED)) {
+                val root = findViewById<ViewGroup>(R.id.app_container)
+
+                ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
+                    val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+                    cutoutDepth = insets.top
+                    WindowInsetsCompat.CONSUMED
+                }
+            }
+        }
+    }
+
+    private val orientationListener by lazy {
+        object : OrientationEventListener(applicationContext, SensorManager.SENSOR_DELAY_NORMAL) {
+            override fun onOrientationChanged(orientation: Int) {
+                try {
+                    if (DevelopmentPreferences.get(DevelopmentPreferences.IS_NOTCH_AREA_ENABLED).invert()) {
+                        return
+                    }
+
+                    if (orientation == ORIENTATION_UNKNOWN) {
+                        return
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        with(findViewById<ViewGroup>(R.id.app_container)) {
+                            when (display?.rotation) {
+                                Surface.ROTATION_0 -> {
+                                    // Bottom - reset the padding in portrait
+                                    defaultPadding()
+                                }
+
+                                Surface.ROTATION_90 -> {
+                                    // Left
+                                    setPaddingLeft(cutoutDepth)
+                                }
+
+                                Surface.ROTATION_180 -> {
+                                    // Top - reset the padding if upside down
+                                    defaultPadding()
+                                }
+
+                                Surface.ROTATION_270 -> {
+                                    // Right
+                                    setPaddingRight(cutoutDepth)
+                                }
+                            }
+                        }
+                    } else {
+                        with(findViewById<ViewGroup>(R.id.app_container)) {
+                            @Suppress("DEPRECATION")
+                            when ((getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation) {
+                                Surface.ROTATION_0 -> {
+                                    // Bottom - reset the padding in portrait
+                                    defaultPadding()
+                                }
+
+                                Surface.ROTATION_90 -> {
+                                    // Left
+                                    setPaddingLeft(cutoutDepth)
+                                }
+
+                                Surface.ROTATION_180 -> {
+                                    // Top - reset the padding if upside down
+                                    defaultPadding()
+                                }
+
+                                Surface.ROTATION_270 -> {
+                                    // Right
+                                    setPaddingRight(cutoutDepth)
+                                }
+                            }
+                        }
+                    }
+                } catch (_: NullPointerException) {
+                    /* no-op */
+                }
+            }
+        }
+    }
+
+    protected fun showError(error: String) {
+        try {
+            supportFragmentManager.showError(error).setOnErrorCallbackListener {
+                onBackPressedDispatcher.onBackPressed()
+            }
+        } catch (e: IllegalStateException) {
+            e.printStackTrace()
+        }
+    }
+
+    open fun showWarning(warning: String, goBack: Boolean = true) {
+        supportFragmentManager.showWarning(warning).setOnWarningCallbackListener {
+            if (goBack) {
+                onBackPressedDispatcher.onBackPressed()
+            }
+        }
+    }
+
+    open fun showWarning(@StringRes warning: Int, goBack: Boolean = true) {
+        supportFragmentManager.showWarning(warning).setOnWarningCallbackListener {
+            if (goBack) {
+                onBackPressedDispatcher.onBackPressed()
+            }
+        }
+    }
+
+    open fun showLoader() {
+        loader = Loader.newInstance()
+        loader?.show(supportFragmentManager, "loader")
+    }
+
+    open fun hideLoader() {
+        loader?.dismiss()
+    }
+
+    protected fun onSure(onSure: () -> Unit) {
+        supportFragmentManager.newSureInstance().setOnSureCallbackListener(object : SureCallbacks {
+            override fun onSure() {
+                onSure()
+            }
+        })
+    }
+
+    private fun updateRishFiles() {
+        if (ShellPreferences.isUsingRISH()) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                ShizukuUtils.copyRishFiles(applicationContext)
+            }
+        }
+    }
+
+    /**
+     * Call this function on the root view of your layout to enable the keyboard height being
+     * intercepted by touch (swipe up/down) and the keyboard height being animated when the
+     * keyboard is shown/hidden.
+     */
+    protected fun View.addHeightKeyboardCallbacks() {
+        /**
+         * Since our Activity has declared `window.setDecorFitsSystemWindows(false)`, we need to
+         * handle any [WindowInsetsCompat] as appropriate.
+         *
+         * Our [RootViewDeferringInsetsCallback] will update our attached view's padding to match
+         * the combination of the [WindowInsetsCompat.Type.systemBars], and selectively apply the
+         * [WindowInsetsCompat.Type.ime] insets, depending on any ongoing WindowInsetAnimations
+         * (see that class for more information).
+         */
+        @Suppress("UNUSED_VARIABLE") val deferringInsetsListener = RootViewDeferringInsetsCallback(
+                persistentInsetTypes = WindowInsetsCompat.Type.systemBars(),
+                deferredInsetTypes = WindowInsetsCompat.Type.ime()
+        )
+
+        /**
+         * The second step is reacting to any animations which run. This can be system driven,
+         * such as the user focusing on an EditText and on-screen keyboard (IME) coming on screen,
+         * or app driven (more on that in step 3).
+         *
+         * To react to animations, we set an [android.view.WindowInsetsAnimation.Callback] on any
+         * views which we wish to react to inset animations. In this example, we want our
+         * EditText holder view, and the conversation RecyclerView to react.
+         *
+         * We use our [TranslateDeferringInsetsAnimationCallback] class, bundled in this sample,
+         * which will automatically move each view as the IME animates.
+         *
+         * Note about [TranslateDeferringInsetsAnimationCallback], it relies on the behavior of
+         * [RootViewDeferringInsetsCallback] on the layout's root view.
+         */
+        ViewCompat.setWindowInsetsAnimationCallback(this, HeightDeferringInsetsAnimationCallback(
+                view = this,
+                persistentInsetTypes = WindowInsetsCompat.Type.systemBars(),
+                deferredInsetTypes = WindowInsetsCompat.Type.ime(),
+                // We explicitly allow dispatch to continue down to binding.messageHolder's
+                // child views, so that step 2.5 below receives the call
+                dispatchMode = WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE
+        ))
+
+        ViewCompat.setWindowInsetsAnimationCallback(this, HeightDeferringInsetsAnimationCallback(
+                view = this,
+                persistentInsetTypes = WindowInsetsCompat.Type.systemBars(),
+                deferredInsetTypes = WindowInsetsCompat.Type.ime()
+        ))
+    }
+
+    override fun onSharedPreferenceChanged(sharedPreferences: android.content.SharedPreferences?, key: String?) {
+        when (key) {
+            DevelopmentPreferences.DISABLE_TRANSPARENT_STATUS,
+            DevelopmentPreferences.DIVIDER_ON_NAVIGATION_BAR -> {
+                makeAppFullScreen()
+                fixNavigationBarOverlap()
+            }
+
+            AppearancePreferences.ACCENT_COLOR,
+            AppearancePreferences.ACCENT_ON_NAV -> {
+                Log.d("BaseActivity", "Accent color changed")
+                setNavColor()
+            }
+
+            BehaviourPreferences.ARC_TYPE -> {
+                // setArc()
+            }
+
+            BehaviourPreferences.TRANSITION_TYPE -> {
+                // setTransitions()
+            }
+
+            DevelopmentPreferences.IS_NOTCH_AREA_ENABLED -> {
+                enableNotchArea()
+            }
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        /**
+         * Store the touch coordinates
+         */
+        if (ev.action == MotionEvent.ACTION_DOWN) {
+            Misc.xOffset = ev.x
+            Misc.yOffset = ev.y
+        }
+
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        orientationListener.disable()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        unregisterListener(this)
+        unregisterEncryptedSharedPreferencesListener(this)
+    }
+}
