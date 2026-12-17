@@ -6,18 +6,15 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.text.format.Formatter
-import android.widget.ArrayAdapter
-import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import app.simple.inure.R
 import app.simple.inure.util.PermissionUtils.areStoragePermissionsGranted
 import app.simple.inure.zinure.backup.BackupCommands
 import app.simple.inure.zinure.backup.ZinureStage
 import app.simple.inure.zinure.priv.PrivShell
-import com.google.android.material.button.MaterialButton
+import app.simple.inure.zinure.ui.ZinureUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -36,17 +33,15 @@ import java.util.Locale
  */
 class ArchiveActivity : ZinureToolActivity() {
 
-    private lateinit var nameView: TextView
-    private lateinit var infoView: TextView
-    private lateinit var openButton: MaterialButton
-    private lateinit var extractButton: MaterialButton
-    private lateinit var addButton: MaterialButton
-    private lateinit var saveButton: MaterialButton
-    private lateinit var adapter: ArrayAdapter<String>
+    private lateinit var archiveInfo: ZinureUi.Info
+    private lateinit var adapter: ZinureUi.RowAdapter
 
     private var local: File? = null
     private var kind = ArchiveFormat.Kind.UNKNOWN
     private var entries = listOf<ArchiveFormat.Entry>()
+
+    /** The rows on screen: [entries] that pass the search. */
+    private var shownEntries = listOf<ArchiveFormat.Entry>()
     private var editor: ZipEditor? = null
     private var sourceName = ""
     private var supported = true
@@ -90,36 +85,23 @@ class ArchiveActivity : ZinureToolActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
-        val list = ListView(this).apply { adapter = this@ArchiveActivity.adapter }
-        screen({
-            addView(text(22f, true).apply { setText(R.string.zinure_archive_title) })
-            addView(text(13f).apply { setText(R.string.zinure_archive_hint); alpha = 0.8f })
-            modeView = text(12f).apply { alpha = 0.7f }.also { addView(it) }
-            nameView = text(15f, true).also { addView(it) }
-            infoView = text(13f).also { addView(it) }
-            openButton = button(R.string.zinure_archive_open)
-            extractButton = button(R.string.zinure_archive_extract_all)
-            addView(row(openButton, extractButton))
-            addButton = button(R.string.zinure_archive_add)
-            saveButton = button(R.string.zinure_archive_save, outlined = false)
-            addView(row(addButton, saveButton))
-        }, list)
+        adapter = ui.RowAdapter()
+        val list = ui.list().apply { adapter = this@ArchiveActivity.adapter }
+        screen(R.string.zinure_archive_title, R.string.zinure_archive_hint, list, R.string.zinure_ui_no_archive) {
+            archiveInfo = info(R.string.zinure_ui_archive, accent = true).apply { onClick { if (!busy && supported) chooseSource() } }
+            section(R.string.zinure_ui_contents)
+        }
 
-        openButton.setOnClickListener { chooseSource() }
-        extractButton.setOnClickListener { extract(null) }
-        addButton.setOnClickListener { addFile() }
-        saveButton.setOnClickListener { save() }
-        list.setOnItemClickListener { _, _, pos, _ -> entryActions(entries[pos]) }
-        refreshLabels()
+        list.setOnItemClickListener { _, _, pos, _ -> shownEntries.getOrNull(list.row(pos))?.let { entryActions(it) } }
 
         // commons-compress needs java.nio.file, which Android has from 8.0 (API 26).
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             log(getString(R.string.zinure_archive_needs_o))
-            openButton.isEnabled = false
             supported = false
+            refreshLabels()
             return
         }
+        refreshLabels()
 
         // A privileged path is only taken from our own screens: the exported alias
         // (ArchiveOpen) that other apps use cannot pass one.
@@ -148,9 +130,9 @@ class ArchiveActivity : ZinureToolActivity() {
 
     /** "Open file": this profile through Android's picker, or another profile through the profile file browser. */
     private fun chooseSource() {
-        AlertDialog.Builder(this)
+        dialog()
             .setTitle(R.string.zinure_archive_open_from)
-            .setItems(arrayOf(getString(R.string.zinure_archive_open_here), getString(R.string.zinure_archive_open_other))) { _, which ->
+            .setAdapter(ui.items(arrayOf(getString(R.string.zinure_archive_open_here), getString(R.string.zinure_archive_open_other)))) { _, which ->
                 if (which == 0) {
                     pickFile { uri, name -> loadUri(uri, name) }
                 } else {
@@ -177,16 +159,21 @@ class ArchiveActivity : ZinureToolActivity() {
 
     private fun refreshLabels() {
         val ed = editor
-        nameView.text = if (sourceName.isEmpty()) getString(R.string.zinure_archive_none) else sourceName + if (ed?.changed == true) "  •" else ""
-        infoView.text = when {
-            local == null -> ""
+        val name = if (sourceName.isEmpty()) getString(R.string.zinure_archive_none) else sourceName + if (ed?.changed == true) "  •" else ""
+        val detail = when {
+            local == null -> null
             kind == ArchiveFormat.Kind.ZIP -> getString(R.string.zinure_archive_info_zip, entries.size)
             else -> getString(R.string.zinure_archive_info_ro, kindLabel(), entries.size)
         }
-        openButton.isEnabled = !busy && supported
-        extractButton.isEnabled = !busy && local != null && entries.isNotEmpty()
-        addButton.isEnabled = !busy && ed != null
-        saveButton.isEnabled = !busy && ed?.changed == true
+        archiveInfo.text = if (detail == null) name else "$name\n$detail"
+        archiveInfo.enabled = !busy && supported
+        // Inure's floating menu: what can be done with the open archive now.
+        val menu = ArrayList<MenuItem>()
+        if (supported) menu.add(MenuItem(R.drawable.ic_archive, R.string.zinure_ui_m_open) { chooseSource() })
+        if (ed != null) menu.add(MenuItem(R.drawable.ic_add, R.string.zinure_ui_m_add) { addFile() })
+        if (local != null && entries.isNotEmpty()) menu.add(MenuItem(R.drawable.ic_unarchive, R.string.zinure_ui_m_extract) { extract(null) })
+        if (ed?.changed == true) menu.add(MenuItem(R.drawable.ic_save, R.string.zinure_archive_save) { save() })
+        setMenu(menu)
     }
 
     private fun kindLabel() = when (kind) {
@@ -422,12 +409,30 @@ class ArchiveActivity : ZinureToolActivity() {
     }
 
     private fun showEntries() {
-        adapter.clear()
-        adapter.addAll(entries.map {
-            if (it.isDirectory) "▸ ${it.name}" else "   ${it.name}" + if (it.size >= 0) "  ·  ${Formatter.formatShortFileSize(this, it.size)}" else ""
+        shownEntries = entries.filter { matches(it.name) }
+        adapter.submit(shownEntries.map {
+            if (it.isDirectory) ZinureUi.Row(R.drawable.zinure_ic_folder, it.name.trimEnd('/'), getString(R.string.zinure_ui_folder), accent = true)
+            else ZinureUi.Row(R.drawable.ic_description, it.name, if (it.size >= 0) Formatter.formatShortFileSize(this, it.size) else null)
         })
         refreshLabels()
     }
+
+    override fun onSearch() = showEntries()
+
+    // Yenile: the open archive read again (a ZIP keeps its unsaved changes).
+    override fun onRefresh() {
+        if (busy) return
+        val ed = editor
+        val file = local
+        when {
+            ed != null -> work { reloadZip() }
+            file != null -> work { open(file, sourceName) }
+            else -> super.onRefresh()
+        }
+    }
+
+    override fun preferences(): List<Pair<Int, () -> Unit>> =
+        if (supported) listOf(R.string.zinure_archive_open to { if (!busy) chooseSource() }) else emptyList()
 
     private suspend fun reloadZip() {
         val ed = editor ?: return
@@ -443,9 +448,9 @@ class ArchiveActivity : ZinureToolActivity() {
             if (!e.isDirectory) actions.add(R.string.zinure_archive_replace to { replace(e.name) })
             actions.add(R.string.zinure_archive_delete to { delete(e.name) })
         }
-        AlertDialog.Builder(this)
+        dialog()
             .setTitle(e.name)
-            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, which -> actions[which].second() }
+            .setAdapter(ui.items(actions.map { getString(it.first) }.toTypedArray())) { _, which -> actions[which].second() }
             .show()
     }
 
@@ -458,13 +463,13 @@ class ArchiveActivity : ZinureToolActivity() {
             } else {
                 getString(R.string.zinure_archive_binary, Formatter.formatShortFileSize(this, e.size))
             }
-            val tv = TextView(this).apply {
+            val tv = ui.text(12f, ui.c.primary).apply {
                 text = body
                 typeface = android.graphics.Typeface.MONOSPACE
                 setTextIsSelectable(true)
                 setPadding(dp(16), dp(8), dp(16), dp(8))
             }
-            AlertDialog.Builder(this)
+            dialog()
                 .setTitle(e.name.substringAfterLast('/'))
                 .setView(ScrollView(this).apply { addView(tv) })
                 .setPositiveButton(android.R.string.ok, null)
@@ -518,7 +523,7 @@ class ArchiveActivity : ZinureToolActivity() {
 
     private fun delete(entry: String) {
         val ed = editor ?: return
-        AlertDialog.Builder(this)
+        dialog()
             .setTitle(entry)
             .setMessage(R.string.zinure_archive_delete_confirm)
             .setPositiveButton(R.string.zinure_archive_delete) { _, _ ->

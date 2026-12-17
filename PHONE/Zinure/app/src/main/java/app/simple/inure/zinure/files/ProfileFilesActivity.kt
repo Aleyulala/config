@@ -6,16 +6,15 @@ import android.os.Bundle
 import android.os.Environment
 import android.text.format.Formatter
 import android.view.View
-import android.widget.ArrayAdapter
-import android.widget.ListView
+
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import app.simple.inure.R
 import app.simple.inure.util.PermissionUtils.areStoragePermissionsGranted
 import app.simple.inure.zinure.backup.BackupCommands
 import app.simple.inure.zinure.backup.ZinureStage
 import app.simple.inure.zinure.priv.PrivShell
-import com.google.android.material.button.MaterialButton
+import app.simple.inure.zinure.ui.ZinureUi
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -42,12 +41,9 @@ import java.util.Locale
  */
 class ProfileFilesActivity : ZinureToolActivity() {
 
-    private lateinit var userButton: MaterialButton
-    private lateinit var bridgeButton: MaterialButton
-    private lateinit var pathView: TextView
-    private lateinit var upButton: MaterialButton
-    private lateinit var sendButton: MaterialButton
-    private lateinit var adapter: ArrayAdapter<String>
+    private lateinit var userInfo: ZinureUi.Info
+    private lateinit var placeInfo: ZinureUi.Info
+    private lateinit var adapter: ZinureUi.RowAdapter
 
     private var shell: PrivShell? = null
     private var stage: File? = null
@@ -65,6 +61,9 @@ class ProfileFilesActivity : ZinureToolActivity() {
     private var route = Route.FOLDER
     private val media get() = route == Route.MEDIA
     private val items = mutableListOf<FileCommands.Item>()
+
+    /** The rows on screen: [items] that pass the search. */
+    private val shown = mutableListOf<FileCommands.Item>()
     private var mediaIds = mapOf<String, Long>()
     private val roots = HashMap<Int, String>()
     private val mediaUsers = HashSet<Int>()
@@ -79,29 +78,19 @@ class ProfileFilesActivity : ZinureToolActivity() {
         super.onCreate(savedInstanceState)
         user = myUser()
         pickMode = intent.getBooleanExtra(EXTRA_PICK_ARCHIVE, false)
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
-        val list = ListView(this).apply { adapter = this@ProfileFilesActivity.adapter }
-        screen({
-            addView(text(22f, true).apply { setText(R.string.zinure_files_title) })
-            addView(text(13f).apply { setText(R.string.zinure_files_hint); alpha = 0.8f })
-            modeView = text(13f).also { addView(it) }
-            userButton = button(R.string.zinure_choose_user).also { addView(it) }
-            bridgeButton = button(R.string.zinure_xfer_setup_button).also { addView(it) }
-            pathView = text(13f).apply { typeface = android.graphics.Typeface.MONOSPACE }.also { addView(it) }
-            upButton = button(R.string.zinure_files_up)
-            sendButton = button(R.string.zinure_files_send)
-            addView(row(upButton, sendButton))
-        }, list)
-
-        userButton.setOnClickListener { chooseUser() }
-        bridgeButton.setOnClickListener { work { if (prepare()) setupXfer(user) } }
-        upButton.setOnClickListener { goUp() }
-        sendButton.setOnClickListener { sendHere() }
-        list.setOnItemClickListener { _, _, pos, _ -> onItem(items[pos]) }
-        list.setOnItemLongClickListener { _, _, pos, _ ->
-            itemActions(items[pos]); true
+        adapter = ui.RowAdapter()
+        val list = ui.list().apply { adapter = this@ProfileFilesActivity.adapter }
+        screen(R.string.zinure_files_title, R.string.zinure_files_hint, list, R.string.zinure_ui_empty_folder) {
+            userInfo = info(R.string.zinure_ui_user, accent = true).apply { onClick { if (!busy) chooseUser() } }
+            placeInfo = info(R.string.zinure_ui_place)
+            section(R.string.zinure_ui_files)
         }
-        modeView.text = getString(R.string.zinure_mode_line, getString(R.string.zinure_mode_unknown))
+
+        list.setOnItemClickListener { _, _, pos, _ -> shown.getOrNull(list.row(pos))?.let { onItem(it) } }
+        list.setOnItemLongClickListener { _, _, pos, _ ->
+            shown.getOrNull(list.row(pos))?.let { itemActions(it) }
+            true
+        }
         refreshLabels()
 
         if (!areStoragePermissionsGranted()) {
@@ -137,18 +126,21 @@ class ProfileFilesActivity : ZinureToolActivity() {
     override fun onBusyChanged() = refreshLabels()
 
     private fun refreshLabels() {
-        userButton.text = getString(R.string.zinure_user, user, if (user == myUser()) getString(R.string.zinure_files_this_profile) else "")
-        pathView.text = when {
-            path == null -> "–"
+        userInfo.text = if (user == myUser()) "$user ${getString(R.string.zinure_files_this_profile)}" else user.toString()
+        placeInfo.visible = path != null
+        placeInfo.text = when {
+            path == null -> ""
             route == Route.MEDIA -> getString(R.string.zinure_files_media_path, user, path)
             route == Route.XFER -> getString(R.string.zinure_xfer_path, user, path)
-            else -> path
+            else -> path!!
         }
-        userButton.isEnabled = !busy
-        bridgeButton.visibility = if (user != myUser()) View.VISIBLE else View.GONE
-        bridgeButton.isEnabled = !busy
-        upButton.isEnabled = !busy && path != null && path != root
-        sendButton.isEnabled = !busy && path != null
+        userInfo.enabled = !busy
+        // Inure's floating menu: what can be done here now.
+        val menu = ArrayList<MenuItem>()
+        if (path != null && path != root) menu.add(MenuItem(R.drawable.ic_folder_up, R.string.zinure_files_up) { goUp() })
+        if (path != null) menu.add(MenuItem(R.drawable.ic_send, R.string.zinure_ui_m_send) { sendHere() })
+        if (user != myUser()) menu.add(MenuItem(R.drawable.ic_link, R.string.zinure_ui_m_bridge) { work { if (prepare()) setupXfer(user) } })
+        setMenu(menu)
     }
 
     private suspend fun prepare(): Boolean {
@@ -252,7 +244,8 @@ class ProfileFilesActivity : ZinureToolActivity() {
             path = null
             route = Route.FOLDER
             items.clear()
-            adapter.clear()
+            shown.clear()
+            adapter.submit(emptyList())
             refreshLabels()
             log(getString(R.string.zinure_files_no_access, u))
         }
@@ -293,7 +286,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
     private fun offerXfer(u: Int, p: XferCommands.Ping) {
         if (p.state != XferCommands.State.MISSING && p.state != XferCommands.State.NO_ACCESS) return
         if (!offered.add(u)) return
-        AlertDialog.Builder(this)
+        dialog()
             .setTitle(R.string.zinure_xfer_offer_title)
             .setMessage(getString(R.string.zinure_xfer_offer, u))
             .setPositiveButton(R.string.zinure_xfer_offer_yes) { _, _ -> work { setupXfer(u) } }
@@ -350,11 +343,38 @@ class ProfileFilesActivity : ZinureToolActivity() {
         }
         items.clear()
         items.addAll(list)
-        adapter.clear()
-        adapter.addAll(list.map {
-            if (it.isDir) "▸ ${it.name}/" else "   ${it.name}  ·  ${Formatter.formatShortFileSize(this, it.size)}"
+        showRows()
+    }
+
+    private fun showRows() {
+        shown.clear()
+        shown.addAll(items.filter { matches(it.name) })
+        adapter.submit(shown.map {
+            if (it.isDir) ZinureUi.Row(R.drawable.zinure_ic_folder, it.name, getString(R.string.zinure_ui_folder), accent = true)
+            else ZinureUi.Row(R.drawable.ic_description, it.name, Formatter.formatShortFileSize(this, it.size))
         })
         refreshLabels()
+    }
+
+    override fun onSearch() = showRows()
+
+    // Yenile: the folder (or the profile) read again.
+    override fun onRefresh() {
+        if (busy) return
+        if (!areStoragePermissionsGranted()) {
+            log(getString(R.string.zinure_files_need_access))
+            return
+        }
+        work {
+            if (!prepare()) return@work
+            if (path != null) show() else openUser(user)
+        }
+    }
+
+    override fun preferences(): List<Pair<Int, () -> Unit>> {
+        val p = mutableListOf<Pair<Int, () -> Unit>>(R.string.zinure_choose_user to { chooseUser() })
+        if (user != myUser()) p += R.string.zinure_xfer_setup_button to { work { if (prepare()) setupXfer(user) } }
+        return p
     }
 
     private fun goUp() {
@@ -375,9 +395,9 @@ class ProfileFilesActivity : ZinureToolActivity() {
             if (!prepare()) return@work
             val users = withContext(Dispatchers.IO) { BackupCommands.parseUsers(shell!!.run(BackupCommands.listUsers()).output) }
                 .ifEmpty { listOf(BackupCommands.UserEntry(0, "")) }
-            AlertDialog.Builder(this)
+            dialog()
                 .setTitle(R.string.zinure_choose_user)
-                .setItems(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray()) { _, which -> work { openUser(users[which].id) } }
+                .setAdapter(ui.items(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray())) { _, which -> work { openUser(users[which].id) } }
                 .show()
         }
     }
@@ -420,9 +440,9 @@ class ProfileFilesActivity : ZinureToolActivity() {
             actions.firstOrNull { it.first == R.string.zinure_files_open_archive }?.second?.invoke()
             return
         }
-        AlertDialog.Builder(this)
+        dialog()
             .setTitle(item.name)
-            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, which -> actions[which].second() }
+            .setAdapter(ui.items(actions.map { getString(it.first) }.toTypedArray())) { _, which -> actions[which].second() }
             .show()
     }
 
@@ -434,9 +454,9 @@ class ProfileFilesActivity : ZinureToolActivity() {
                 log(getString(R.string.zinure_files_no_other))
                 return@work
             }
-            AlertDialog.Builder(this)
+            dialog()
                 .setTitle(R.string.zinure_files_copy_other)
-                .setItems(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray()) { _, which -> copyTo(src, name, users[which].id, isDir) }
+                .setAdapter(ui.items(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray())) { _, which -> copyTo(src, name, users[which].id, isDir) }
                 .show()
         }
     }
