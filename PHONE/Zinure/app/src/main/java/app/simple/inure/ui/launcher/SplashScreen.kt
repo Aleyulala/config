@@ -1,0 +1,388 @@
+package app.simple.inure.ui.launcher
+
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.ServiceConnection
+import android.os.Bundle
+import android.os.IBinder
+import android.util.Log
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.AnimationUtils
+import android.widget.ImageView
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import app.simple.inure.BuildConfig
+import app.simple.inure.R
+import app.simple.inure.constants.BundleConstants
+import app.simple.inure.crash.CrashReport
+import app.simple.inure.decorations.views.LoaderImageView
+import app.simple.inure.extensions.fragments.ScopedFragment
+import app.simple.inure.preferences.AccessibilityPreferences
+import app.simple.inure.preferences.AppearancePreferences
+import app.simple.inure.preferences.BehaviourPreferences
+import app.simple.inure.preferences.ConfigurationPreferences
+import app.simple.inure.preferences.DevelopmentPreferences
+import app.simple.inure.preferences.MainPreferences
+import app.simple.inure.preferences.SetupPreferences
+import app.simple.inure.services.DataLoaderService
+import app.simple.inure.ui.panels.Home
+import app.simple.inure.util.ConditionUtils.invert
+import app.simple.inure.util.PermissionUtils.checkRequiredPermissions
+import app.simple.inure.util.ViewUtils.gone
+import app.simple.inure.viewmodels.panels.ApkBrowserViewModel
+import app.simple.inure.viewmodels.panels.AppsViewModel
+import app.simple.inure.viewmodels.panels.BatchViewModel
+import app.simple.inure.viewmodels.panels.BatteryOptimizationViewModel
+import app.simple.inure.viewmodels.panels.BootManagerViewModel
+import app.simple.inure.viewmodels.panels.DebloatViewModel
+import app.simple.inure.viewmodels.panels.HomeViewModel
+import app.simple.inure.viewmodels.panels.NotesViewModel
+import app.simple.inure.viewmodels.panels.TagsViewModel
+import app.simple.inure.viewmodels.panels.UsageStatsViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@SuppressLint("CustomSplashScreen")
+class SplashScreen : ScopedFragment() {
+
+    private lateinit var icon: ImageView
+    private lateinit var loaderImageView: LoaderImageView
+
+    private var isAppDataLoaded = false
+    private var isBatchLoaded = false
+    private var isUsageDataLoaded = false
+    private var isNotesLoaded = false
+    private var isUninstalledPackagesLoaded = false
+    private var isDisabledPackagesLoaded = false
+    private var isRecentlyInstalledLoaded = false
+    private var isRecentlyUpdatedLoaded = false
+    private var isFrequentlyUsedLoaded = false
+    private var isBatteryOptimizationLoaded = false
+    private var isBootManagerLoaded = false
+    private var isTagsLoaded = false
+    private var isDebloatLoaded = false
+
+    private var serviceConnection: ServiceConnection? = null
+    private var dataLoaderService: DataLoaderService? = null
+    private var broadcastReceiver: BroadcastReceiver? = null
+
+    private var intentFilter: IntentFilter = IntentFilter()
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+        return inflater.inflate(R.layout.fragment_splash_screen, container, false)
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        startPostponedEnterTransition()
+
+        intentFilter.addAction(DataLoaderService.APPS_LOADED)
+        intentFilter.addAction(DataLoaderService.UNINSTALLED_APPS_LOADED)
+        intentFilter.addAction(DataLoaderService.INSTALLED_APPS_LOADED)
+
+        broadcastReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == DataLoaderService.APPS_LOADED) {
+                    proceed()
+                }
+            }
+        }
+
+        serviceConnection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                dataLoaderService = (service as DataLoaderService.LoaderBinder).getService()
+                if (dataLoaderService?.hasDataLoaded() == true) {
+                    proceed()
+                } else {
+                    dataLoaderService?.startLoading()
+                }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                dataLoaderService = null
+            }
+        }
+
+        icon = view.findViewById(R.id.imageView)
+        loaderImageView = view.findViewById(R.id.loader)
+
+
+        if (AccessibilityPreferences.isAnimationReduced().invert()) {
+            icon.startAnimation(AnimationUtils.loadAnimation(requireContext(), R.anim.app_icon_animation))
+        }
+
+        if (BehaviourPreferences.isSkipLoading()) {
+            loaderImageView.alpha = 0F
+        }
+
+        if (AppearancePreferences.isCustomColor()) {
+            icon.imageTintList = AppearancePreferences.getAccentColorStateList()
+        }
+
+        // (icon.drawable as AnimatedVectorDrawable).start()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (BehaviourPreferences.isSkipLoading()) {
+                delay(250L)
+            }
+
+            // Initialize native crash handler
+            if (DevelopmentPreferences.get(DevelopmentPreferences.CRASH_HANDLER).invert()) {
+                if (BuildConfig.DEBUG.invert()) {
+                    CrashReport(requireContext()).initialize()
+                }
+            }
+
+            when {
+                MainPreferences.isDisclaimerAgreed().invert() -> { // First check if disclaimer is agreed
+                    openFragmentSlide(Disclaimer.newInstance())
+                }
+
+                requireArguments().getBoolean(BundleConstants.SKIP) -> { // Second check if setup is skipped
+                    startLoaderService()
+                }
+
+                !requireContext().checkRequiredPermissions() -> {
+                    if (SetupPreferences.isDontShowAgain()) { // If setup not skipped open setup
+                        startLoaderService()
+                    } else {
+                        openFragmentSlide(Setup.newInstance())
+                    }
+                }
+
+                else -> { // Load all data
+                    startLoaderService()
+                }
+            }
+        }
+    }
+
+    private fun startLoaderService() {
+        val intent = Intent(requireContext(), DataLoaderService::class.java)
+        requireContext().bindService(intent, serviceConnection!!, Context.BIND_AUTO_CREATE)
+
+        if (BehaviourPreferences.isSkipLoading()) {
+            proceed()
+        }
+
+        postDelayed(MAX_LOADING_TIME) { // Give the service 7 seconds to load
+            /**
+             * If the user device takes longer to load just skip the loading screen
+             * for any subsequent launches
+             */
+            BehaviourPreferences.setSkipLoadingMainScreenState(boolean = true)
+            Log.i(TAG, "proceeding to the next screen after loading timeout")
+            launchHome()
+        }
+    }
+
+    private fun proceed() {
+        Log.d(TAG, "Registering observers in proceed()")
+
+        val appsViewModel = ViewModelProvider(requireActivity())[AppsViewModel::class.java]
+        val usageStatsData = ViewModelProvider(requireActivity())[UsageStatsViewModel::class.java]
+        val homeViewModel = ViewModelProvider(requireActivity())[HomeViewModel::class.java]
+        val batchViewModel = ViewModelProvider(requireActivity())[BatchViewModel::class.java]
+        val notesViewModel = ViewModelProvider(requireActivity())[NotesViewModel::class.java]
+        val apkBrowserViewModel = ViewModelProvider(requireActivity())[ApkBrowserViewModel::class.java]
+        val tagsViewModel = ViewModelProvider(requireActivity())[TagsViewModel::class.java]
+
+        val batteryOptimizationViewModel = if (ConfigurationPreferences.isUsingRoot() || ConfigurationPreferences.isUsingShizuku()) {
+            ViewModelProvider(requireActivity())[BatteryOptimizationViewModel::class.java]
+        } else {
+            isBatteryOptimizationLoaded = true
+            null
+        }
+
+        val bootManagerViewModel = if (ConfigurationPreferences.isUsingRoot()) {
+            ViewModelProvider(requireActivity())[BootManagerViewModel::class.java]
+        } else {
+            isBootManagerLoaded = true
+            null
+        }
+
+        val debloatViewModel = if (ConfigurationPreferences.isUsingRoot() || ConfigurationPreferences.isUsingShizuku()) {
+            ViewModelProvider(requireActivity())[DebloatViewModel::class.java]
+        } else {
+            isDebloatLoaded = true
+            null
+        }
+
+        val startTime = System.currentTimeMillis()
+
+        appsViewModel.getAppData().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Apps loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isAppDataLoaded = true
+            openApp()
+        }
+
+        batchViewModel.getBatchData().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Batch loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isBatchLoaded = true
+            openApp()
+        }
+
+        usageStatsData.usageData.observe(viewLifecycleOwner) {
+            Log.d(TAG, "Usage stats loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isUsageDataLoaded = true
+            openApp()
+        }
+
+        homeViewModel.getRecentlyInstalled().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Recently installed data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isRecentlyInstalledLoaded = true
+            openApp()
+        }
+
+        homeViewModel.getRecentlyUpdated().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Recently updated data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isRecentlyUpdatedLoaded = true
+            openApp()
+        }
+
+        homeViewModel.getMostUsed().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Most used data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isFrequentlyUsedLoaded = true
+            openApp()
+        }
+
+        homeViewModel.getDisabledApps().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Disabled apps data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isDisabledPackagesLoaded = true
+            openApp()
+        }
+
+        homeViewModel.getUninstalledPackages().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Uninstalled packages data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isUninstalledPackagesLoaded = true
+            openApp()
+        }
+
+        batteryOptimizationViewModel?.getBatteryOptimizationData()?.observe(viewLifecycleOwner) {
+            Log.d(TAG, "Battery optimization data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isBatteryOptimizationLoaded = true
+            openApp()
+        }
+
+        notesViewModel.getNotesData().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Notes data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isNotesLoaded = true
+            openApp()
+        }
+
+        tagsViewModel.getTags().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Tags data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isTagsLoaded = true
+            openApp()
+        }
+
+        /**
+         * One shell warning is enough, I guess!!
+         * Skip the boot manager ones if the user has already seen the warning
+         */
+        batteryOptimizationViewModel?.warning?.observe(viewLifecycleOwner) {
+            showWarning(it, goBack = false)
+
+            if (ConfigurationPreferences.isUsingShizuku()) {
+                isBatteryOptimizationLoaded = true
+                openApp()
+            }
+        }
+
+        bootManagerViewModel?.getBootComponentData()?.observe(viewLifecycleOwner) {
+            Log.d(TAG, "Boot manager data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isBootManagerLoaded = true
+            openApp()
+        }
+
+        /**
+         * We'll only trigger the APKs loading if the user has enabled the feature
+         */
+        apkBrowserViewModel.getApkFiles().observe(viewLifecycleOwner) {
+            Log.d(TAG, "Apk files loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+        }
+
+        debloatViewModel?.getBloatList()?.observe(viewLifecycleOwner) {
+            Log.d(TAG, "Debloat data loaded in ${(System.currentTimeMillis() - startTime) / 1000} seconds")
+            isDebloatLoaded = true
+            openApp()
+        }
+
+        if (BehaviourPreferences.isSkipLoading()) {
+            openApp()
+        }
+    }
+
+    private fun openApp() {
+        if (BehaviourPreferences.isSkipLoading()) {
+            launchHome()
+        } else {
+            if (isEverythingLoaded()) {
+                Log.d(TAG, "Everything is loaded, proceeding to the next screen")
+                launchHome()
+            }
+        }
+    }
+
+    private fun launchHome() {
+        openFragmentArc(Home.newInstance(), icon)
+    }
+
+    private fun isEverythingLoaded(): Boolean {
+        return isAppDataLoaded &&
+                isUsageDataLoaded &&
+                isUninstalledPackagesLoaded &&
+                isDisabledPackagesLoaded &&
+                isFrequentlyUsedLoaded &&
+                isRecentlyUpdatedLoaded &&
+                isRecentlyInstalledLoaded &&
+                isBatteryOptimizationLoaded &&
+                isBatchLoaded &&
+                isBootManagerLoaded &&
+                isNotesLoaded &&
+                isTagsLoaded
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LocalBroadcastManager.getInstance(requireContext()).registerReceiver(broadcastReceiver!!, intentFilter)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            if (serviceConnection != null) {
+                requireContext().unbindService(serviceConnection!!)
+            }
+        } catch (e: java.lang.IllegalArgumentException) {
+            e.printStackTrace() // Should crash if moving to another [Setup] fragment
+        }
+
+        if (broadcastReceiver != null) {
+            LocalBroadcastManager.getInstance(requireContext()).unregisterReceiver(broadcastReceiver!!)
+        }
+
+        handler.removeCallbacksAndMessages(null)
+    }
+
+    companion object {
+        fun newInstance(skip: Boolean): SplashScreen {
+            val args = Bundle()
+            args.putBoolean(BundleConstants.SKIP, skip)
+            val fragment = SplashScreen()
+            fragment.arguments = args
+            return fragment
+        }
+
+        const val TAG = "Splash Screen"
+
+        private const val MAX_LOADING_TIME = 7_000L // 7 seconds
+    }
+}

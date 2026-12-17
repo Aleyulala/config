@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Zinure</string>
+    <string name="app_name_full" translatable="false">Zinure App Manager</string>
+    <string name="mini_player_name" translatable="false">Zinure Mini Player</string>
+    <string name="dex_classes" translatable="false">Dex Classes</string>
+    <string name="public_identifier" translatable="false">Public</string>
+    <string name="private_identifier" translatable="false">Private</string>
+    <string name="protected_identifier" translatable="false">Protected</string>
+    <string name="default_identifier" translatable="false">Default</string>
+    <string name="annotation_identifier" translatable="false">Annotation</string>
+    <string name="interface_identifier" translatable="false">Interface</string>
+    <string name="enum_identifier" translatable="false">Enum</string>
+    <string name="static_identifier" translatable="false">Static</string>
+    <string name="time_placeholder" translatable="false">--:--</string>
+    <string name="audio_file_info" translatable="false">%1$s | %2$s | %3$s</string>
+    <string name="play_store" translatable="false">Play Store</string>
+    <string name="px" translatable="false">%1$s px</string>
+    <string name="amoled" translatable="false">AMOLED</string>
+    <string name="shell" translatable="false">Shell</string>
+    <string name="text" translatable="false">Text</string>
+    <string name="over_scroll_behavior" translatable="false">app.simple.inure.decorations.behaviors.OverScrollBehavior</string>
+    <string name="github" translatable="false">GitHub</string>
+    <string name="exodus" translatable="false">εxodus</string>
+    <string name="progress" translatable="false">%d%%</string>
+    <string name="x_509" translatable="false">X.509</string>
+    <string name="hide_preferences_indicators" translatable="false">Hide Preferences Indicators</string>
+    <string name="use_webview_xml_viewer" translatable="false"><strike>Use WebView Xml Viewer</strike></string>
+    <string name="material" translatable="false">Material</string>
+    <string name="android" translatable="false">Android</string>
+    <string name="wifi" translatable="false">Wi-Fi</string>
+    <string name="system_excidle" translatable="false">System-Excidle</string>
+    <string name="help_url" translatable="false">http://jackpal.github.com/Android-Terminal-Emulator/help/index.html</string>
+
+    <!-- AddShortcut.java -->
+    <string name="addshortcut_example_hint" translatable="false">--example=\""a\"</string>
+
+    <!-- ColorValue.java -->
+    <string name="colorvalue_letter_alpha" translatable="false">α</string>
+    <string name="colorvalue_letter_red" translatable="false">R</string>
+    <string name="colorvalue_letter_green" translatable="false">G</string>
+    <string name="colorvalue_letter_blue" translatable="false">B</string>
+    <string name="markdown" translatable="false">.MD</string>
+    <string name="html" translatable="false">.HTML</string>
+    <string name="txt" translatable="false">.TXT</string>
+    <string name="xml" translatable="false">.XML</string>
+    <string name="json" translatable="false">.JSON</string>
+    <string name="csv" translatable="false">.CSV</string>
+    <string name="shizuku" translatable="false">Shizuku</string>
+    <string name="github_profile_link" translatable="false">https://github.com/Hamza417</string>
+    <string name="play_profile_link" translatable="false">https://play.google.com/store/apps/dev?id=9002962740272949113</string>
+    <string name="hamza_rizwan" translatable="false">Hamza Rizwan</string>
+    <string name="sample" translatable="false">sample</string>
+    <string name="apk" translatable="false">APK</string>
+    <string name="apks" translatable="false">APKS</string>
+    <string name="apkm" translatable="false">APKM</string>
+    <string name="xapk" translatable="false">XAPK</string>
+    <!--suppress CheckTagEmptyBody -->
+    <string name="empty" translatable="false"></string>
+    <string name="telegram" translatable="false">Telegram</string>
+    <string name="nomedia" translatable="false">.nomedia</string>
+    <string name="foss" translatable="false">FOSS</string>
+    <string name="aosp" translatable="false">AOSP</string>
+    <string name="click_to_participate" translatable="false">Click to participate in the translation on Crowdin.</string>
+    <string name="and" translatable="false">AND</string>
+    <string name="or" translatable="false">OR</string>
+    <string name="not" translatable="false">NOT</string>
+    <string name="xor" translatable="false">XOR</string>
+    <string name="etip" translatable="false">ETIP</string>
+    <string name="virustotal_api" translatable="false">VirusTotal API</string>
+    <string name="virustotal" translatable="false">VirusTotal</string>
+    <string name="virustotal_disc" translatable="false">VirusTotal API is and its logos are trademark of Chronicle LLC. This app is not affiliated with VirusTotal in any way. The API key is used to access the VirusTotal API and is not stored or shared with any third party. By using this app, you agree to the terms and conditions of VirusTotal.</string>
+    <string name="sha256" translatable="false">SHA256</string>
+    <string name="sha1" translatable="false">SHA1</string>
+    <string name="md5" translatable="false">MD5</string>
+    <string name="appops" translatable="false">AppOps</string>
+    <string name="policy_fixed" translatable="false">Policy Fixed</string>
+    <string name="user_fixed" translatable="false">User Fixed</string>
+    <string name="revoke_on_upgrade" translatable="false">Revoke on Upgrade</string>
+    <string name="system_fixed" translatable="false">System Fixed</string>
+    <string name="felicity" translatable="false">Felicity Music Player</string>
+    <string name="felicity_music_player_summary" translatable="false">A premium music player with native DSP, visualizer, equalizer and Hi-Res output support. Currently, in active preview.</string>
+    <string name="peristyle" translatable="false">Peristyle</string>
+    <string name="peristyle_summary" translatable="false">Advance wallpaper manager app for Android with cool glassmorphic UI, tags, auto wallpaper, custom effects and multiple folder support and a native live wallpaper picker.</string>
+    <string name="positional" translatable="false">Positional</string>
+    <string name="positional_summary" translatable="false">An elegant and colorful location information app for Android with Compass, Clock, Level, Sun, Moon, Trail Marker and many other features.</string>
+    <string name="uid" translatable="false">UID</string>
+    <string name="oem" translatable="false">OEM</string>
+    <string name="apex" translatable="false">Apex</string>
+    <string name="shared_prefs" translatable="false">Shared Preferences</string>
+    <!-- Zinure fork notice (GPL-3.0 section 5a). Keep the credit to the original author. -->
+    <string name="zinure_fork_title" translatable="false">Based on Inure by Hamza Rizwan</string>
+    <string name="zinure_fork_desc" translatable="false">Zinure is a modified version of Inure App Manager, Copyright © 2023 Hamza Rizwan (github.com/Hamza417/Inure), released under the GNU General Public License v3. Zinure changes (December 2026): all trial, purchase and licence code removed; new name, application id and icon; the terminal tries Shizuku (rish), then root (su), then the normal shell and shows the mode in its title. Zinure is distributed under the same GPL v3 licence, without any warranty.</string>
+    <string name="zinure_upstream_url" translatable="false">https://github.com/Hamza417/Inure</string>
+</resources>

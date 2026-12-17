@@ -1,0 +1,40 @@
+name: Build Zinure debug APK
+
+on:
+    push:
+        branches:
+            - zinure
+            - main
+            - master
+    pull_request:
+    workflow_dispatch:
+
+jobs:
+    build:
+        name: assembleGithubDebug
+        runs-on: ubuntu-latest
+
+        steps:
+            -   name: Checkout code
+                uses: actions/checkout@v4
+
+            -   name: Set up JDK 17
+                uses: actions/setup-java@v4
+                with:
+                    distribution: 'temurin'
+                    java-version: '17'
+                    cache: 'gradle'
+
+            -   name: Accept Android SDK licences
+                run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+
+            -   name: Build debug APK
+                run: |
+                    chmod +x ./gradlew
+                    ./gradlew --no-daemon assembleGithubDebug
+
+            -   name: Upload debug APK
+                uses: actions/upload-artifact@v4
+                with:
+                    name: zinure-debug-apk
+                    path: app/build/outputs/apk/github/debug/*.apk
