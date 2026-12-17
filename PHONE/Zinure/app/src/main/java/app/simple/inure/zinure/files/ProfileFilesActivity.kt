@@ -72,9 +72,13 @@ class ProfileFilesActivity : ZinureToolActivity() {
     private val offered = HashSet<Int>()
     private val auth get() = "$packageName.xfer"
 
+    /** Started by the archive screen to pick an archive of another profile: a tap on a file answers with it. */
+    private var pickMode = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         user = myUser()
+        pickMode = intent.getBooleanExtra(EXTRA_PICK_ARCHIVE, false)
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         val list = ListView(this).apply { adapter = this@ProfileFilesActivity.adapter }
         screen({
@@ -104,7 +108,20 @@ class ProfileFilesActivity : ZinureToolActivity() {
             log(getString(R.string.zinure_files_need_access))
             return
         }
-        work { if (prepare()) openUser(user) }
+        if (pickMode) log(getString(R.string.zinure_files_pick_hint))
+        work {
+            if (!prepare()) return@work
+            if (!pickMode) {
+                openUser(user)
+                return@work
+            }
+            // Picking for the archive screen: straight to the other profile when there is one.
+            val others = withContext(Dispatchers.IO) { BackupCommands.parseUsers(shell!!.run(BackupCommands.listUsers()).output) }
+                .filter { it.id != myUser() }
+            val target = others.firstOrNull { it.isWorkProfile } ?: others.singleOrNull()
+            openUser(target?.id ?: user)
+            if (target == null && others.size > 1) chooseUser()
+        }
     }
 
     override fun onDestroy() {
@@ -360,7 +377,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
                 .ifEmpty { listOf(BackupCommands.UserEntry(0, "")) }
             AlertDialog.Builder(this)
                 .setTitle(R.string.zinure_choose_user)
-                .setItems(users.map { "${it.id}  ${it.name}" }.toTypedArray()) { _, which -> work { openUser(users[which].id) } }
+                .setItems(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray()) { _, which -> work { openUser(users[which].id) } }
                 .show()
         }
     }
@@ -399,6 +416,10 @@ class ProfileFilesActivity : ZinureToolActivity() {
             actions.add(R.string.zinure_files_copy_other to { chooseTarget(src, item.name, item.isDir) })
             if (!item.isDir) actions.add(R.string.zinure_files_open_archive to { openArchive(src) })
         }
+        if (pickMode) {
+            actions.firstOrNull { it.first == R.string.zinure_files_open_archive }?.second?.invoke()
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle(item.name)
             .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, which -> actions[which].second() }
@@ -415,7 +436,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
             }
             AlertDialog.Builder(this)
                 .setTitle(R.string.zinure_files_copy_other)
-                .setItems(users.map { "${it.id}  ${it.name}" }.toTypedArray()) { _, which -> copyTo(src, name, users[which].id, isDir) }
+                .setItems(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray()) { _, which -> copyTo(src, name, users[which].id, isDir) }
                 .show()
         }
     }
@@ -535,21 +556,31 @@ class ProfileFilesActivity : ZinureToolActivity() {
     }
 
     private fun openArchive(src: String) {
-        startActivity(Intent(this, ArchiveActivity::class.java).putExtra(ArchiveActivity.EXTRA_ORIGIN, src))
+        deliverArchive(Intent(this, ArchiveActivity::class.java).putExtra(ArchiveActivity.EXTRA_ORIGIN, src))
     }
 
     private fun openMediaArchive(id: Long, name: String) {
-        startActivity(Intent(this, ArchiveActivity::class.java)
-                          .putExtra(ArchiveActivity.EXTRA_MEDIA_USER, user)
-                          .putExtra(ArchiveActivity.EXTRA_MEDIA_ID, id)
-                          .putExtra(ArchiveActivity.EXTRA_MEDIA_NAME, name)
-                          .putExtra(ArchiveActivity.EXTRA_MEDIA_FOLDER, path ?: ""))
+        deliverArchive(Intent(this, ArchiveActivity::class.java)
+                           .putExtra(ArchiveActivity.EXTRA_MEDIA_USER, user)
+                           .putExtra(ArchiveActivity.EXTRA_MEDIA_ID, id)
+                           .putExtra(ArchiveActivity.EXTRA_MEDIA_NAME, name)
+                           .putExtra(ArchiveActivity.EXTRA_MEDIA_FOLDER, path ?: ""))
     }
 
     private fun openXferArchive(u: Int, rel: String) {
-        startActivity(Intent(this, ArchiveActivity::class.java)
-                          .putExtra(ArchiveActivity.EXTRA_XFER_USER, u)
-                          .putExtra(ArchiveActivity.EXTRA_XFER_PATH, rel))
+        deliverArchive(Intent(this, ArchiveActivity::class.java)
+                           .putExtra(ArchiveActivity.EXTRA_XFER_USER, u)
+                           .putExtra(ArchiveActivity.EXTRA_XFER_PATH, rel))
+    }
+
+    /** Opens the archive screen, or answers the archive screen that asked for a file. */
+    private fun deliverArchive(i: Intent) {
+        if (pickMode) {
+            setResult(RESULT_OK, i)
+            finish()
+        } else {
+            startActivity(i)
+        }
     }
 
     /** Why a shell copy failed, for the log: the tool's own message, else the result word. */
@@ -741,5 +772,9 @@ class ProfileFilesActivity : ZinureToolActivity() {
             }
             log(getString(R.string.zinure_xfer_folder_done, files.size - failed, failed, target.absolutePath))
         }
+    }
+
+    companion object {
+        const val EXTRA_PICK_ARCHIVE = "zinure.files.pick_archive"
     }
 }

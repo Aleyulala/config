@@ -182,7 +182,7 @@ class DataBackupActivity : AppCompatActivity() {
             val users = withContext(Dispatchers.IO) { DataBackupEngine(this@DataBackupActivity, shell) {}.listUsers() }
             AlertDialog.Builder(this@DataBackupActivity)
                 .setTitle(R.string.zinure_choose_user)
-                .setItems(users.map { "${it.id}  ${it.name}" }.toTypedArray()) { _, which ->
+                .setItems(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray()) { _, which ->
                     user = users[which].id
                     userName = users[which].name
                     refreshLabels()
