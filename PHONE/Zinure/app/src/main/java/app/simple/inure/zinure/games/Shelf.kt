@@ -26,16 +26,18 @@ enum class Shelf(
         @StringRes val needShell: Int,
         /** Whether "add" lists games first and marks them. */
         val gamesFirst: Boolean,
+        /** Said under the empty shelf of tiles. */
+        @StringRes val empty: Int,
 ) {
     GAMES("zinure_games", R.string.zinure_games_title, R.drawable.zinure_ic_games, R.string.zinure_games_total,
           R.string.zinure_games_hint, R.string.zinure_games_add, R.string.zinure_games_pick_title,
           R.string.zinure_games_play, R.string.zinure_games_hide_now, R.string.zinure_games_remove,
-          R.string.zinure_games_need_shell, gamesFirst = true),
+          R.string.zinure_games_need_shell, gamesFirst = true, empty = R.string.zinure_games_empty),
 
     HIDER("zinure_hider", R.string.zinure_hider_title, R.drawable.ic_visibility_off, R.string.zinure_hider_total,
           R.string.zinure_hider_hint, R.string.zinure_hider_add, R.string.zinure_hider_pick_title,
           R.string.zinure_hider_open, R.string.zinure_hider_hide_now, R.string.zinure_hider_remove,
-          R.string.zinure_hider_need_shell, gamesFirst = false);
+          R.string.zinure_hider_need_shell, gamesFirst = false, empty = R.string.zinure_hider_empty);
 
     /** The fragment tag of the panel. */
     val tag get() = key

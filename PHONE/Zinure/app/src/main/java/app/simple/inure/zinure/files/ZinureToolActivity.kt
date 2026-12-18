@@ -2,6 +2,7 @@ package app.simple.inure.zinure.files
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -39,6 +40,8 @@ import app.simple.inure.preferences.SharedPreferences
 import app.simple.inure.themes.manager.ThemeUtils
 import app.simple.inure.decorations.views.FloatingMenuRecyclerView
 import app.simple.inure.util.ContextUtils
+import app.simple.inure.zinure.panel.ShelfPage
+import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.priv.PrivShell
 import app.simple.inure.zinure.ui.ZinureUi
 import kotlinx.coroutines.Dispatchers
@@ -150,18 +153,21 @@ abstract class ZinureToolActivity : AppCompatActivity() {
      * A file line as Inure's app rows: the icon and colour of its kind, the name, its kind
      * ("Image · JPG"), then size | date in the accent. [mtime] is in seconds; 0 = unknown.
      */
-    protected fun fileRow(name: String, size: Long, mtime: Long, tag: Any?) =
-        kindRow(name, details(if (size >= 0) Formatter.formatShortFileSize(this, size) else null, mtime), tag)
+    protected fun fileRow(name: String, size: Long, mtime: Long, tag: Any?): ZinureUi.Row {
+        val bytes = if (size >= 0) Formatter.formatShortFileSize(this, size) else null
+        // On a tile only the size fits under the name; the date is in "Ayrıntılar".
+        return kindRow(name, details(bytes, mtime), tag, caption = bytes)
+    }
 
     /** A file line with [sub] (in the accent) under the name and its kind, drawn by the kind of [name]. */
-    protected fun kindRow(name: String, sub: CharSequence?, tag: Any?, title: CharSequence = name): ZinureUi.Row {
+    protected fun kindRow(name: String, sub: CharSequence?, tag: Any?, title: CharSequence = name, caption: CharSequence? = null): ZinureUi.Row {
         val kind = ZinureUi.Kind.of(name, ArchiveFormat.isArchiveName(name))
         // "notlar.tar.gz" is a TAR.GZ, not a GZ.
         val tar = name.lowercase(Locale.ROOT).lastIndexOf(".tar.")
         val dot = if (tar > 0) tar else name.lastIndexOf('.')
         val ext = if (dot > 0 && name.length - dot in 2..9) name.substring(dot + 1).uppercase(Locale.ROOT) else null
         val label = getString(kind.label).let { if (ext != null) "$it · $ext" else it }
-        return ZinureUi.Row(kind.icon, title, sub, tag = tag, color = kind.color, kind = label)
+        return ZinureUi.Row(kind.icon, title, sub, tag = tag, color = kind.color, kind = label, caption = caption)
     }
 
     protected fun folderRow(name: String, tag: Any?, mtime: Long = 0L) =
@@ -261,6 +267,9 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     private var searchField: EditText? = null
     private var screenList: ListView? = null
 
+    /** The page of a screen whose files are a shelf of tiles ([fileScreen]); null for a list. */
+    private var screenPage: ShelfPage? = null
+
     /** Whether [name] passes the search. */
     protected fun matches(name: String) = query.isEmpty() || name.contains(query, ignoreCase = true)
 
@@ -321,6 +330,7 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         }
         f.visibility = View.VISIBLE
         screenList?.setSelection(0)
+        screenPage?.scrollTo(0, 0)
         f.requestFocus()
         f.post { ime?.showSoftInput(f, InputMethodManager.SHOW_IMPLICIT) }
     }
@@ -363,6 +373,43 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     }
 
     /**
+     * A screen of files and folders: [screen] with the lines of [rows] shown as the home screen
+     * shows its menu, one shelf of tiles that slides sideways ([TileShelf]); with "Eski görünüm"
+     * in Development ([ShelfPage.wanted] false) as Inure's list. A tap or a long press calls
+     * [onRow] with what the line or tile stands for ([ZinureUi.Row.tag]), never with its place.
+     */
+    protected fun fileScreen(
+            iconRes: Int, titleRes: Int, hintRes: Int?, rows: ZinureUi.RowAdapter, emptyRes: Int,
+            onRow: (tag: Any?, long: Boolean) -> Unit, content: LinearLayout.() -> Unit,
+    ) {
+        if (!ShelfPage.wanted()) {
+            val list = ui.list().apply { adapter = rows }
+            screen(iconRes, titleRes, hintRes, list, emptyRes, content = content)
+            list.setOnItemClickListener { _, _, pos, _ -> onRow(list.tagAt(pos), false) }
+            list.setOnItemLongClickListener { _, _, pos, _ ->
+                onRow(list.tagAt(pos), true)
+                true
+            }
+            return
+        }
+        val shelf = TileShelf(this, ui, captions = true)
+        shelf.onTap = { row, long, _ -> onRow(row.tag, long) }
+        screen(iconRes, titleRes, hintRes, shelf = shelf, emptyRes = emptyRes, content = content)
+        val page = screenPage ?: return
+        val fixed = getString(emptyRes)
+        fun sync() {
+            shelf.submit(rows.rows)
+            // The ".." tile does not count: a folder with only it is empty (the tile stays, to go back).
+            val empty = rows.rows.none { it.tag !== ZinureUi.PARENT }
+            page.showNote(if (!empty) null else if (query.isNotEmpty()) getString(R.string.zinure_ui_no_match) else emptyText() ?: fixed)
+        }
+        rows.registerDataSetObserver(object : android.database.DataSetObserver() {
+            override fun onChanged() = sync()
+        })
+        sync()
+    }
+
+    /**
      * The screen, laid out as Inure's own: the screen's icon and title with the log's
      * last line under it (a tap shows the whole log), then what [content] adds. [hintRes]
      * and the access mode are behind "Yardım" in the floating menu. With a [list] the
@@ -373,7 +420,7 @@ abstract class ZinureToolActivity : AppCompatActivity() {
      */
     protected fun screen(
             iconRes: Int, titleRes: Int, hintRes: Int?, list: ListView? = null, emptyRes: Int? = null,
-            logInline: Boolean = false, showAccess: Boolean = true, content: LinearLayout.() -> Unit,
+            logInline: Boolean = false, showAccess: Boolean = true, shelf: TileShelf? = null, content: LinearLayout.() -> Unit,
     ) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.zinure_screen)
@@ -415,7 +462,7 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, dp(10))
         }
-        if (list != null) {
+        if (list != null || shelf != null) {
             // "Ara": a search field above everything, shown from the floating menu.
             searchField = ui.search(R.string.zinure_search).apply {
                 visibility = View.GONE
@@ -435,6 +482,14 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         modeView = ui.text(15f, ui.c.secondary).apply { text = getString(R.string.zinure_mode_unknown) }
         helpShowsAccess = showAccess
         column.content()
+        if (shelf != null) {
+            // Above a shelf the title sits closer to it: held sideways, a phone has to fit the
+            // title, the shelf and the floating menu one above the other.
+            column.setPadding(0, dp(4), 0, 0)
+            (column.findViewById<View>(R.id.zinure_section_title)?.parent as? View)?.let { line ->
+                (line.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin = dp(8)
+            }
+        }
         if (logInline) {
             column.section(R.string.zinure_ui_log)
             column.addView(logView, LinearLayout.LayoutParams(-1, -2).apply {
@@ -447,7 +502,13 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         val body = findViewById<FrameLayout>(R.id.zinure_body)
         // Room under the content for the floating menu.
         val menuRoom = dp(120)
-        val scrolling: View = if (list != null) {
+        val scrolling: View = if (shelf != null) {
+            // The files as the home screen shows its menu: the title, then one shelf of tiles.
+            ShelfPage(this, ui, shelf, menuRoom, insets = false).also {
+                it.setTop(column)
+                screenPage = it
+            }
+        } else if (list != null) {
             list.addHeaderView(column, null, false)
             val empty = ui.paragraph(getString(emptyRes ?: R.string.zinure_ui_empty_folder), collapsed = false).apply {
                 gravity = Gravity.CENTER
@@ -483,6 +544,28 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
+        }
+        fitHeader()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitHeader()
+    }
+
+    /**
+     * On a short window (a phone held sideways) the title row of a screen with a shelf gets
+     * smaller, so that the shelf fits above the floating menu. These screens turn without being
+     * made again, so this follows every turn.
+     */
+    private fun fitHeader() {
+        if (screenPage == null) return
+        val short = resources.configuration.screenHeightDp in 1 until SHORT_DP
+        val header = findViewById<View>(R.id.zinure_header) ?: return
+        header.setPadding(header.paddingLeft, dp(if (short) 8 else 20), header.paddingRight, dp(if (short) 6 else 16))
+        findViewById<TextView>(R.id.zinure_title)?.let { t ->
+            t.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.header_font_size) * if (short) 0.75f else 1f)
+            t.doOnLayout { fitTitle(t) }
         }
     }
 
@@ -637,5 +720,10 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         XferCommands.link(bridgeAuth, b, legacyAuth, l, BuildConfig.VERSION_CODE.toLong()).also {
             if (it.auth != null) xferAuths[u] = it.auth else xferAuths.remove(u)
         }
+    }
+
+    companion object {
+        /** Window height (dp) under which a shelf screen's title row gets smaller ([fitHeader]). */
+        const val SHORT_DP = 480
     }
 }

@@ -47,12 +47,7 @@ class AdapterGames(private val shelf: Shelf) : RecyclerView.Adapter<VerticalList
             holder.icon.loadAppIcon(pkg, true)
             holder.name.text = labels[pkg] ?: pkg
             holder.packageId.text = pkg
-            val ctx = holder.itemView.context
-            holder.date.text = when {
-                !app.safeApplicationInfo.enabled -> ctx.getString(R.string.zinure_games_hidden)
-                pkg in opened -> ctx.getString(R.string.zinure_games_opened)
-                else -> ctx.getString(R.string.zinure_games_visible)
-            }
+            holder.date.text = state(holder.itemView.context, app)
             holder.container.setOnClickListener { adapterCallbacks?.onAppClicked(app, holder.icon) }
             holder.container.setOnLongClickListener {
                 adapterCallbacks?.onAppLongPressed(app, holder.icon)
@@ -67,6 +62,13 @@ class AdapterGames(private val shelf: Shelf) : RecyclerView.Adapter<VerticalList
             holder.total.text = ctx.getString(shelf.total, apps.size)
         }
     }
+
+    /** Hidden, opened by Zinure or in the drawer: said under the name of [app]; [short] for a tile. */
+    fun state(ctx: android.content.Context, app: PackageInfo, short: Boolean = false): String = ctx.getString(when {
+        !app.safeApplicationInfo.enabled -> if (short) R.string.zinure_games_tile_hidden else R.string.zinure_games_hidden
+        app.packageName in opened -> if (short) R.string.zinure_games_tile_opened else R.string.zinure_games_opened
+        else -> if (short) R.string.zinure_games_tile_visible else R.string.zinure_games_visible
+    })
 
     override fun onViewRecycled(holder: VerticalListViewHolder) {
         super.onViewRecycled(holder)

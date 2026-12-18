@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Zinure: the home screen, upright and sideways (and on TVs and PCs), laid out like a TV
-     launcher (ZinurePanelView). "Classic home screen" in Development brings back
+     launcher (ZinurePanelView). "Classic look" in Development brings back
      fragment_home. -->
 <app.simple.inure.decorations.padding.PaddingAwareLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

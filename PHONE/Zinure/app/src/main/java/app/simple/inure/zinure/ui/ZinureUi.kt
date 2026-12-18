@@ -165,11 +165,12 @@ class ZinureUi(private val ctx: Context) {
     /**
      * One line of a file list: icon ([accent] for folders), bold name, details in the accent.
      * [tag] is what the line stands for (a file, an entry, or [PARENT]): taps are resolved
-     * through it, never through a position.
+     * through it, never through a position. On a shelf of tiles ([app.simple.inure.zinure.panel.TileShelf])
+     * the line is a tile and [caption] its short line under the name (a file's size).
      */
     data class Row(val icon: Int, val title: CharSequence, val sub: CharSequence? = null, val accent: Boolean = false,
                    val dim: Boolean = false, val tag: Any? = null, val color: Int? = null,
-                   val kind: CharSequence? = null)
+                   val kind: CharSequence? = null, val caption: CharSequence? = null)
 
     /** Kinds of files, each with its icon and the colour of its rounded square. */
     enum class Kind(val icon: Int, val color: Int, val label: Int) {
@@ -207,7 +208,9 @@ class ZinureUi(private val ctx: Context) {
 
     /** List adapter of [Row]s, drawn as Inure's app list rows. */
     inner class RowAdapter : BaseAdapter() {
-        private var rows: List<Row> = emptyList()
+        /** The lines shown now (a shelf of tiles draws them from here). */
+        var rows: List<Row> = emptyList()
+            private set
         fun submit(list: List<Row>) {
             rows = list
             notifyDataSetChanged()

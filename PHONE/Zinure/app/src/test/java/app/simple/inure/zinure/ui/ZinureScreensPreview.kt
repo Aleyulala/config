@@ -63,9 +63,9 @@ class ZinureScreensPreview {
         assertTrue(f.length() > 0)
     }
 
-    private fun firstList(v: View): android.widget.ListView? {
-        if (v is android.widget.ListView) return v
-        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstList(v.getChildAt(i))?.let { return it }
+    private fun firstShelf(v: View): app.simple.inure.zinure.panel.TileShelf? {
+        if (v is app.simple.inure.zinure.panel.TileShelf) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstShelf(v.getChildAt(i))?.let { return it }
         return null
     }
 
@@ -195,8 +195,8 @@ class ZinureScreensPreview {
             ))
             call(a, ar, "showRows")
             shoot(a, "$prefix-archive-browse")
-            // The files further down: each kind with its own colour, kind line and size | date.
-            firstList(a.window.decorView)!!.setSelection(3)
+            // The files further along the shelf: each kind with its own colour and its size.
+            firstShelf(a.window.decorView)!!.scrollToPosition(11)
             shoot(a, "$prefix-archive-files")
             callWith(a, ar, "localActions", zipEntry, File("/storage/emulated/0/Download/oyun-yedek.zip"))
             shootDialog("$prefix-archive-menu", a)

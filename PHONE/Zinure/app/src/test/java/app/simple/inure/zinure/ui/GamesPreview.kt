@@ -15,6 +15,7 @@ import app.simple.inure.preferences.SharedPreferences as InurePrefs
 import app.simple.inure.themes.manager.ThemeUtils
 import app.simple.inure.zinure.games.Shelf
 import app.simple.inure.zinure.games.Games
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,6 +105,9 @@ class GamesPreview {
         val ctx = RuntimeEnvironment.getApplication()
         InurePrefs.init(ctx)
         Shadows.shadowOf(ctx.packageManager).setPackagesForUid(ctx.applicationInfo.uid, ctx.packageName)
+        // Inure keeps one settings object for the whole run, so a test before this one may have
+        // changed it: every picture starts from the app's own defaults.
+        defaults()
         AppearancePreferences.setTheme(theme)
         // Inure's lists bind to its loader service; hand them the real one.
         val svc = Robolectric.buildService(app.simple.inure.services.DataLoaderService::class.java).create().get()
@@ -179,9 +183,21 @@ class GamesPreview {
     @Test
     fun hiderDark() = shoot("hider-koyu", ThemeConstants.DARK_THEME) { Games.newInstance(Shelf.HIDER) }
 
+    private fun defaults() {
+        app.simple.inure.preferences.AccessibilityPreferences.setReduceAnimations(false)
+        app.simple.inure.preferences.DevelopmentPreferences.set(app.simple.inure.preferences.DevelopmentPreferences.CLASSIC_HOME, false)
+        app.simple.inure.preferences.BehaviourPreferences.setMarquee(true)
+    }
+
+    @After
+    fun tearDown() = defaults()
+
     /** Inure's classic home list (the TV-style home has its own pictures in HomePanelTest). */
     private fun classicHome(): androidx.fragment.app.Fragment {
         app.simple.inure.preferences.DevelopmentPreferences.set(app.simple.inure.preferences.DevelopmentPreferences.CLASSIC_HOME, true)
+        // Its title scrolls for ever; the test's frame clock then never rests and the run hangs.
+        // A still picture loses nothing with the scrolling off.
+        app.simple.inure.preferences.BehaviourPreferences.setMarquee(false)
         return app.simple.inure.ui.panels.Home.newInstance()
     }
 

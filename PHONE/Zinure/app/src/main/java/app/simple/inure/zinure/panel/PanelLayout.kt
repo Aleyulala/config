@@ -50,6 +50,15 @@ object PanelLayout {
         return out
     }
 
+    /**
+     * True when the clock stands big above the shelf instead of in the title row: on a screen
+     * held upright ([heightDp] more than [widthDp]) that is tall enough to give it room.
+     */
+    fun bigClock(widthDp: Int, heightDp: Int) = heightDp > widthDp && heightDp >= TALL
+
+    /** Height (dp) from which an upright screen has room for the big clock above the shelf. */
+    const val TALL = 560
+
     /** Margin at the left and right of the screen, in dp: smaller on a phone held upright. */
     fun side(screenDp: Int) = if (screenDp < NARROW) 20 else 40
 

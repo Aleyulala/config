@@ -86,16 +86,11 @@ class ProfileFilesActivity : ZinureToolActivity() {
         user = myUser()
         pickMode = intent.getBooleanExtra(EXTRA_PICK_ARCHIVE, false)
         adapter = ui.RowAdapter()
-        val list = ui.list().apply { adapter = this@ProfileFilesActivity.adapter }
-        screen(R.drawable.ic_people, R.string.zinure_files_title, R.string.zinure_files_hint, list, R.string.zinure_ui_empty_folder) {
+        // A shelf of tiles as the home screen (Inure's list with "Eski görünüm"); taps go through
+        // what the tile stands for, never through its position.
+        fileScreen(R.drawable.ic_people, R.string.zinure_files_title, R.string.zinure_files_hint, adapter,
+                   R.string.zinure_ui_empty_folder, ::tapped) {
             placeTitle = section(R.string.zinure_ui_files)
-        }
-
-        // Taps go through what the line stands for, never through its position.
-        list.setOnItemClickListener { _, _, pos, _ -> tapped(list.tagAt(pos), long = false) }
-        list.setOnItemLongClickListener { _, _, pos, _ ->
-            tapped(list.tagAt(pos), long = true)
-            true
         }
         refreshLabels()
 

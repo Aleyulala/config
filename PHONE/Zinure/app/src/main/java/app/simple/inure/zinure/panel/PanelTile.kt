@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -37,6 +38,9 @@ class PanelTile(context: Context, private val ui: ZinureUi) : LinearLayout(conte
     val icon = ImageView(context)
     val label = TextView(context)
 
+    /** A short line under the name (a file's size, a game's state); only on shelves that ask for it ([roomForCaption]). */
+    val caption = TextView(context)
+
     /** Row and place of this card, for moving the focus between rows. */
     var row = 0
     var index = 0
@@ -62,6 +66,8 @@ class PanelTile(context: Context, private val ui: ZinureUi) : LinearLayout(conte
         orientation = VERTICAL
         isFocusable = true
         isClickable = true
+        // The card draws its own ring; without this Android also lays a grey box over it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) defaultFocusHighlightEnabled = false
         clipChildren = false
         clipToPadding = false
         shape.cornerRadius = radius
@@ -83,26 +89,84 @@ class PanelTile(context: Context, private val ui: ZinureUi) : LinearLayout(conte
         label.setLineSpacing(0f, 0.92f)
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(label, 9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+        caption.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        caption.ellipsize = TextUtils.TruncateAt.END
+        caption.typeface = ui.font(ZinureUi.REGULAR)
+        caption.gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+        caption.maxLines = 1
+        caption.includeFontPadding = false
+        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+        caption.visibility = GONE
         addView(art, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         addView(label, LayoutParams(LayoutParams.MATCH_PARENT, ui.dpi(LABEL)).apply {
             topMargin = ui.dpi(GAP)
         })
+        addView(caption, LayoutParams(LayoutParams.MATCH_PARENT, ui.dpi(CAPTION)))
+    }
+
+    /**
+     * For a shelf with captions: the picture keeps [artHeight], the name takes one or two lines
+     * and the caption follows right under it (not under the room of a second line).
+     */
+    fun nameThenCaption(artHeight: Int) {
+        val a = art.layoutParams as LayoutParams
+        if (a.height == artHeight && a.weight == 0f) return
+        a.height = artHeight
+        a.weight = 0f
+        art.layoutParams = a
+        label.layoutParams = (label.layoutParams as LayoutParams).apply { height = LayoutParams.WRAP_CONTENT }
+        caption.layoutParams = (caption.layoutParams as LayoutParams).apply {
+            height = LayoutParams.WRAP_CONTENT
+            topMargin = ui.dpi(1)
+        }
+        // Self-sizing text needs a fixed height; here the name is 12sp, cut after two lines.
+        TextViewCompat.setAutoSizeTextTypeWithDefaults(label, TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE)
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+    }
+
+    /**
+     * Keeps room under the name for [caption] (every tile of such a shelf is as tall, with a
+     * caption or without one) and shows [text] there.
+     */
+    fun roomForCaption(text: CharSequence?) {
+        caption.text = text
+        caption.setTextColor(ui.c.secondary)
+        caption.visibility = if (text.isNullOrEmpty()) INVISIBLE else VISIBLE
     }
 
     /** Shows [text] in [tint]: a menu entry gets its icon in that colour; an app ([appIcon] true) shows its own icon. */
     fun paint(text: CharSequence, tint: ZinurePalette.Tint, appIcon: Boolean) {
+        val c = ui.c
+        fill(text, if (tint == ZinurePalette.Tint.ACCENT) c.accent else tint.rgb, if (appIcon) null else c.tint(tint))
+    }
+
+    /**
+     * Shows [text] in any colour [rgb] (a kind of file, a folder in the accent): the icon gets
+     * that colour, made light or dark enough to be seen on the square; an app ([appIcon] true)
+     * shows its own icon.
+     */
+    fun paintColour(text: CharSequence, rgb: Int, appIcon: Boolean) {
+        fill(text, rgb, if (appIcon) null else ZinurePalette.readable(rgb, square(rgb), ui.c.heading, ZinurePalette.ICON_CONTRAST))
+    }
+
+    /** The square under the icon: dark (or, on light themes, white) touched with the card's colour [rgb]. */
+    fun square(rgb: Int): Int = if (ui.c.dark) {
+        ZinurePalette.blend(0xFF0B0D12.toInt(), rgb, 0.06)
+    } else {
+        ZinurePalette.blend(0xFFFFFFFF.toInt(), rgb, 0.16)
+    }
+
+    private fun fill(text: CharSequence, rgb: Int, iconColour: Int?) {
         label.text = text
         contentDescription = text
         val c = ui.c
-        val rgb = if (tint == ZinurePalette.Tint.ACCENT) c.accent else tint.rgb
         tintRgb = rgb
         ring = if (c.dark) 0xFFFFFFFF.toInt() else c.heading
         label.setTextColor(c.heading)
-        // A dark (or, on light themes, white) square touched with the card's colour.
-        shape.setColor(if (c.dark) ZinurePalette.blend(0xFF0B0D12.toInt(), rgb, 0.06) else ZinurePalette.blend(0xFFFFFFFF.toInt(), rgb, 0.16))
+        shape.setColor(square(rgb))
         // On a light backdrop a thin edge keeps the pale square apart from it.
         edge = if (c.dark) 0 else ZinurePalette.blend(c.border, rgb, 0.25)
-        icon.imageTintList = if (appIcon) null else ColorStateList.valueOf(c.tint(tint))
+        icon.imageTintList = iconColour?.let { ColorStateList.valueOf(it) }
         showState(force = true)
     }
 
@@ -143,6 +207,9 @@ class PanelTile(context: Context, private val ui: ZinureUi) : LinearLayout(conte
 
         /** Space between the picture and the name, in dp. */
         const val GAP = 6
+
+        /** Room for the short line under the name ([caption]), in dp. */
+        const val CAPTION = 15
     }
 }
 

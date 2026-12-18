@@ -2,6 +2,7 @@ package app.simple.inure.zinure.panel
 
 import app.simple.inure.zinure.panel.PanelLayout.Row
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,17 @@ class PanelLayoutTest {
         // Small and very big screens stay within reason.
         assertEquals(3, PanelLayout.tiles(200))
         assertEquals(9, PanelLayout.tiles(4000))
+    }
+
+    @Test
+    fun theClockStandsBigOnlyWhenUpright() {
+        // A phone held upright (393 × 852 dp, less the bars) has the big clock above the shelf.
+        assertTrue(PanelLayout.bigClock(393, 800))
+        // Held sideways, on a TV, or in a short upright window, the clock stays in the title row.
+        assertFalse(PanelLayout.bigClock(852, 393))
+        assertFalse(PanelLayout.bigClock(960, 540))
+        assertFalse(PanelLayout.bigClock(400, 500))
+        assertFalse(PanelLayout.bigClock(600, 600))
     }
 
     @Test

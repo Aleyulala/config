@@ -113,20 +113,15 @@ class ArchiveActivity : ZinureToolActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         adapter = ui.RowAdapter()
-        val list = ui.list().apply { adapter = this@ArchiveActivity.adapter }
-        screen(R.drawable.ic_compress, R.string.zinure_archive_title, R.string.zinure_archive_hint, list, R.string.zinure_ui_empty_folder) {
-            // The list's title says where it is: the folder, or the open archive.
+        // A shelf of tiles as the home screen (Inure's list with "Eski görünüm"); taps go through
+        // what the tile stands for, never through its position.
+        fileScreen(R.drawable.ic_compress, R.string.zinure_archive_title, R.string.zinure_archive_hint, adapter,
+                   R.string.zinure_ui_empty_folder, ::tapped) {
+            // The title says where it is: the folder, or the open archive.
             sectionTitle = section(R.string.zinure_ui_files)
         }
         // Folders are read with Zinure's own access here; the shell is only for other profiles.
         modeView.text = getString(if (areStoragePermissionsGranted()) R.string.zinure_archive_access_local else R.string.zinure_archive_access_none)
-
-        // Taps go through what the line stands for, never through its position.
-        list.setOnItemClickListener { _, _, pos, _ -> tapped(list.tagAt(pos), long = false) }
-        list.setOnItemLongClickListener { _, _, pos, _ ->
-            tapped(list.tagAt(pos), long = true)
-            true
-        }
 
         // commons-compress needs java.nio.file, which Android has from 8.0 (API 26).
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {

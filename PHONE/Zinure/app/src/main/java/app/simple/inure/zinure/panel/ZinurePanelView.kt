@@ -83,6 +83,16 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
     private var gap = ui.dpi(16)
     private lateinit var head: LinearLayout
 
+    /** The clock and the date: in the title row, or (held upright) big in the room above the shelf. */
+    private val time = LinearLayout(context)
+
+    /** The room above the shelf; held upright the big clock sits in its middle. */
+    private val clockRoom = FrameLayout(context)
+    private var bigClock: Boolean? = null
+
+    /** The title row (the clock and the round buttons, or only the buttons when the clock is big). */
+    val titleRow: View get() = head
+
     val scroll = NestedScrollView(context)
     private val column = LinearLayout(context)
     val clock = TextClock(context)
@@ -130,7 +140,7 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         rowsBox.clipToPadding = false
         // The free height under the clock is shared out above and below the shelf (the screen
         // fills the window, so the weights have room to share when the shelf fits).
-        column.addView(Space(context), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, PanelLayout.ABOVE))
+        column.addView(clockRoom, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, PanelLayout.ABOVE))
         column.addView(rowsBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         column.addView(Space(context), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f - PanelLayout.ABOVE))
 
@@ -153,7 +163,6 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         row.clipChildren = false
         row.clipToPadding = false
         padHead()
-        val time = LinearLayout(context)
         time.orientation = LinearLayout.VERTICAL
         val locale = Locale.getDefault()
         ui.font(ZinureUi.LIGHT)?.let { clock.typeface = it }
@@ -168,7 +177,9 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         val day = pattern(locale, "EEEdMMM")
         date.format12Hour = day
         date.format24Hour = day
-        time.addView(clock)
+        // As wide as its own text: a column stretches a "match parent" child only to the width of
+        // the others (the date), and the big upright clock would lose its minutes.
+        time.addView(clock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         time.addView(date, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = ui.dpi(4)
         })
@@ -221,10 +232,36 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
             side = newSide
             padHead()
         }
+        placeClock(PanelLayout.bigClock(screenDp, ((h - paddingTop - paddingBottom) / resources.displayMetrics.density).toInt()))
         val inner = w - paddingLeft - paddingRight - side * 2
         if (inner > 0 && inner != contentWidth) {
             contentWidth = inner
             post { show() }
+        }
+    }
+
+    /**
+     * Held upright the screen is tall and the shelf alone looks lost in it: the clock leaves the
+     * title row and stands big in the middle of the room above the shelf, as on a phone's lock
+     * screen. The shelf stays where it was. Held sideways the clock goes back into the title row.
+     */
+    private fun placeClock(big: Boolean) {
+        if (big == bigClock) return
+        bigClock = big
+        (time.parent as? ViewGroup)?.removeView(time)
+        if (big) {
+            time.gravity = Gravity.CENTER_HORIZONTAL
+            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 64f)
+            date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            clockRoom.addView(time, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            // Only the round buttons stay in the title row, at its end.
+            head.gravity = Gravity.TOP or Gravity.END
+        } else {
+            time.gravity = Gravity.START
+            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 38f)
+            date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            head.addView(time, 0, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            head.gravity = Gravity.TOP
         }
     }
 
@@ -477,7 +514,7 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
      * focus, a second one at the bottom right, and a shade at the bottom, as behind a TV
      * launcher's rows.
      */
-    private class Backdrop(private val base: Int, start: Int, private val other: Int, private val dark: Boolean) : Drawable() {
+    internal class Backdrop(private val base: Int, start: Int, private val other: Int, private val dark: Boolean) : Drawable() {
         private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
         private val glow2 = Paint(Paint.ANTI_ALIAS_FLAG)
         private val shade = Paint(Paint.ANTI_ALIAS_FLAG)

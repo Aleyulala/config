@@ -13,10 +13,12 @@ import app.simple.inure.R
 import app.simple.inure.constants.ThemeConstants
 import app.simple.inure.preferences.AccessibilityPreferences
 import app.simple.inure.preferences.AppearancePreferences
+import app.simple.inure.preferences.BehaviourPreferences
 import app.simple.inure.preferences.DevelopmentPreferences
 import app.simple.inure.zinure.input.FocusRing
 import app.simple.inure.zinure.input.ZinureInput
 import app.simple.inure.zinure.ui.GamesPreview
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -77,6 +79,9 @@ class HomePanelTest {
         AppearancePreferences.setTheme(theme)
         AccessibilityPreferences.setReduceAnimations(true)
         DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_HOME, classic)
+        // Inure's own screens (the classic list, an app's page) have titles that scroll for ever;
+        // the test's frame clock then runs for minutes. The shelf's names do not scroll.
+        BehaviourPreferences.setMarquee(false)
         val svc = Robolectric.buildService(app.simple.inure.services.DataLoaderService::class.java).create().get()
         Shadows.shadowOf(ctx).setComponentNameAndServiceForBindService(
                 android.content.ComponentName(ctx, app.simple.inure.services.DataLoaderService::class.java), svc.onBind(android.content.Intent()))
@@ -135,22 +140,52 @@ class HomePanelTest {
             }
         }
         assertTrue("the shelf shows tiles", seen > 0)
-        checkPlace(p)
+        checkPlace(p, bigClock = p.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT)
     }
 
-    /** The shelf is not stuck under the clock: it sits a little above the middle of the room left under it. */
-    private fun checkPlace(p: ZinurePanelView) {
-        val clockBottom = IntArray(2).also { p.date.getLocationInWindow(it) }[1] + p.date.height
+    /**
+     * The shelf is not stuck under the title row: it sits a little above the middle of the room
+     * left under it. Held upright the big clock stands in the room above the shelf, in the middle
+     * of the screen's width, clear of the title row and of the shelf.
+     */
+    private fun checkPlace(p: ZinurePanelView, bigClock: Boolean = false) {
+        fun top(v: View) = IntArray(2).also { v.getLocationInWindow(it) }[1]
+        val rowBottom = top(p.titleRow) + p.titleRow.height
         val list = p.tileAt(0, 0)!!.parent as View
-        val top = IntArray(2).also { list.getLocationInWindow(it) }[1]
-        val bottom = top + list.height
-        val end = IntArray(2).also { p.getLocationInWindow(it) }[1] + p.height - p.paddingBottom
-        val above = top - clockBottom
+        val shelfTop = top(list)
+        val bottom = shelfTop + list.height
+        val end = top(p) + p.height - p.paddingBottom
+        val above = shelfTop - rowBottom
         val below = end - bottom
         assertTrue("room above the shelf ($above px)", above > 0)
         assertTrue("the whole shelf is on screen ($bottom ≤ $end)", bottom <= end)
         assertTrue("more room below the shelf than above it ($above / $below)", above < below)
-        assertTrue("the shelf is not stuck under the clock ($above / $below)", above > (above + below) / 4)
+        assertTrue("the shelf is not stuck under the title row ($above / $below)", above > (above + below) / 4)
+        // The whole time shows on one line (the minutes are not cut off).
+        assertEquals("the time is on one line", 1, p.clock.lineCount)
+        assertTrue("the whole time fits (${p.clock.layout.getLineWidth(0)} ≤ ${p.clock.width})",
+                   p.clock.layout.getLineWidth(0) <= p.clock.width - p.clock.totalPaddingLeft - p.clock.totalPaddingRight + 1)
+        val clockTop = top(p.clock)
+        val dateBottom = top(p.date) + p.date.height
+        if (bigClock) {
+            assertTrue("the clock is not in the title row", p.clock.parent?.parent !== p.titleRow)
+            assertTrue("the big clock is under the title row ($clockTop ≥ $rowBottom)", clockTop >= rowBottom)
+            assertTrue("the big clock is above the shelf ($dateBottom ≤ $shelfTop)", dateBottom <= shelfTop)
+            val x = IntArray(2).also { p.clock.getLocationInWindow(it) }[0] + p.clock.width / 2
+            val middle = IntArray(2).also { p.getLocationInWindow(it) }[0] + p.width / 2
+            assertTrue("the big clock is in the middle ($x / $middle)", kotlin.math.abs(x - middle) <= p.width / 20)
+            assertTrue("the big clock is big (${p.clock.textSize} px)", p.clock.textSize >= 60 * p.resources.displayMetrics.scaledDensity)
+        } else {
+            assertTrue("the clock is in the title row", dateBottom <= rowBottom)
+        }
+    }
+
+    /** Inure keeps one settings object for the whole run: leave it as the next test expects it. */
+    @After
+    fun putSettingsBack() {
+        AccessibilityPreferences.setReduceAnimations(false)
+        DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_HOME, false)
+        BehaviourPreferences.setMarquee(true)
     }
 
     @Test
@@ -256,6 +291,53 @@ class HomePanelTest {
         assertTrue("the last tile is seen whole ($left..$right in $w)", left >= 0 && right <= w)
         assertTrue("the screen did not scroll up or down", p.scroll.scrollY == 0)
         shoot(a, "dikey-panel-sonu")
+    }
+
+    /** The latest dialog along the bottom, over the dimmed screen, as the phone shows it. */
+    private fun shootSheet(a: GamesPreview.Host, name: String) {
+        idle()
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()!!
+        val (w, h) = size(a)
+        lay(a)
+        settle(a.window.decorView)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        a.window.decorView.draw(canvas)
+        canvas.drawColor(0x99000000.toInt())
+        val view = d.window!!.decorView
+        settle(view)
+        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST))
+        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        canvas.translate(0f, (h - view.measuredHeight).toFloat())
+        view.draw(canvas)
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /**
+     * The gear opens Inure's home menu. "Menü düzeni" (list or grid) only shapes the classic
+     * home, so with the shelf it is not there; with "Eski görünüm" on it is back.
+     */
+    @Test
+    @Config(qualifiers = "tr-rTR-w393dp-h852dp-port-xxhdpi")
+    fun gearMenuHasNoLayoutChoiceForTheShelf() {
+        val a = open(ThemeConstants.DARK_THEME)
+        a.findViewById<View>(R.id.settings).performClick()
+        idle()
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()!!.window!!.decorView
+        assertEquals(View.GONE, sheet.findViewById<View>(R.id.dialog_interval_container).visibility)
+        assertEquals(View.VISIBLE, sheet.findViewById<View>(R.id.visibility).visibility)
+        assertEquals(View.VISIBLE, sheet.findViewById<View>(R.id.dialog_open_apps_settings).visibility)
+        shootSheet(a, "dikey-disli-menu")
+    }
+
+    @Test
+    @Config(qualifiers = "tr-rTR-w393dp-h852dp-port-xxhdpi")
+    fun gearMenuKeepsTheLayoutChoiceForTheClassicHome() {
+        val a = open(ThemeConstants.DARK_THEME, classic = true)
+        with(app.simple.inure.dialogs.home.HomeMenu) { a.supportFragmentManager.showHomeMenu() }
+        idle()
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog()!!.window!!.decorView
+        assertEquals(View.VISIBLE, sheet.findViewById<View>(R.id.dialog_interval_container).visibility)
     }
 
     @Test

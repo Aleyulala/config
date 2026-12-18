@@ -10,4 +10,5 @@
     <string name="zinure_hider_hide_now">Şimdi gizle (uygulamayı kapatır)</string>
     <string name="zinure_hider_remove">Gizleyici\'den çıkar (çekmeceye geri döner)</string>
     <string name="zinure_hider_need_shell">Uygulamaları gizlemek ve açmak için Shizuku ya da root gerekli.\n\n%1$s</string>
+    <string name="zinure_hider_empty">Henüz gizlenen uygulama yok. Alttaki + düğmesiyle ekleyin.</string>
 </resources>

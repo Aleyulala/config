@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -16,10 +17,15 @@ import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
 import app.simple.inure.R
 import app.simple.inure.decorations.overscroll.CustomVerticalRecyclerView
+import app.simple.inure.decorations.overscroll.VerticalListViewHolder
+import app.simple.inure.glide.util.ImageLoader.loadAppIcon
 import app.simple.inure.extensions.fragments.ScopedFragment
 import app.simple.inure.interfaces.adapters.AdapterCallbacks
 import app.simple.inure.ui.panels.Search
 import app.simple.inure.ui.panels.Preferences
+import app.simple.inure.util.RecyclerViewUtils
+import app.simple.inure.zinure.panel.ShelfPage
+import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.priv.PrivShell
 import app.simple.inure.zinure.ui.ZinureUi
 import kotlinx.coroutines.Dispatchers
@@ -33,10 +39,17 @@ import kotlinx.coroutines.withContext
  * Once it is no longer running, coming back to either panel hides it again (a running app is
  * never stopped for that; "Şimdi gizle" in its menu does it at once and closes it).
  * Only apps of this user (this profile) are handled.
+ * As the home screen, the apps are tiles of one shelf that slides sideways ([ShelfPage]), each
+ * saying under its name whether it is hidden; "Eski görünüm" in Development keeps Inure's list.
  */
 class Games : ScopedFragment() {
 
-    private lateinit var recyclerView: CustomVerticalRecyclerView
+    /** Inure's list ("Eski görünüm"), or null on the shelf of tiles. */
+    private var recyclerView: CustomVerticalRecyclerView? = null
+
+    /** The shelf of tiles and the head drawn above it, or null on Inure's list. */
+    private var page: ShelfPage? = null
+    private var header: VerticalListViewHolder? = null
     private val shelf: Shelf by lazy {
         runCatching { Shelf.valueOf(requireArguments().getString(SHELF)!!) }.getOrDefault(Shelf.GAMES)
     }
@@ -46,9 +59,52 @@ class Games : ScopedFragment() {
     private val user get() = android.os.Process.myUid() / 100000
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
-        val view = inflater.inflate(R.layout.zinure_fragment_games, container, false)
-        recyclerView = view.findViewById(R.id.zinure_games_recycler)
+        if (!ShelfPage.wanted()) {
+            val view = inflater.inflate(R.layout.zinure_fragment_games, container, false)
+            recyclerView = view.findViewById(R.id.zinure_games_recycler)
+            return view
+        }
+        val view = inflater.inflate(R.layout.zinure_fragment_shelf, container, false)
+        val ui = ZinureUi(requireContext())
+        val tiles = TileShelf(requireContext(), ui, captions = true)
+        val p = ShelfPage(requireContext(), ui, tiles, ui.dpi(MENU_ROOM), insets = true)
+        view.findViewById<FrameLayout>(R.id.zinure_shelf_host)
+            .addView(p, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // The same head as the list's: icon, title, what the panel does, how many apps.
+        val h = adapter.onCreateViewHolder(p, RecyclerViewUtils.TYPE_HEADER)
+        adapter.onBindViewHolder(h, 0)
+        p.setTop(h.itemView)
+        header = h
+        fitHeader()
+        tiles.loadIcon = { icon, row ->
+            val pkg = row.tag as String
+            icon.transitionName = pkg
+            icon.loadAppIcon(pkg, true)
+            true
+        }
+        // By what the tile stands for (the package), never by where it sits.
+        tiles.onTap = { row, long, tile ->
+            adapter.apps.firstOrNull { it.packageName == row.tag }?.let { app ->
+                if (long) gameMenu(app, tile.icon) else play(app.packageName)
+            }
+        }
+        page = p
         return view
+    }
+
+    /**
+     * On a short window (a phone held sideways) the long explanation under the title is left
+     * out, so that the shelf fits above the floating menu; it is back when there is room.
+     */
+    private fun fitHeader() {
+        val h = header ?: return
+        val short = resources.configuration.screenHeightDp < SHORT_DP
+        h.itemView.findViewById<View>(R.id.zinure_games_hint)?.visibility = if (short) View.GONE else View.VISIBLE
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitHeader()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -58,7 +114,7 @@ class Games : ScopedFragment() {
 
             override fun onAppLongPressed(packageInfo: PackageInfo, icon: ImageView) = gameMenu(packageInfo, icon)
         })
-        recyclerView.adapter = adapter
+        recyclerView?.adapter = adapter
         (view.parent as? ViewGroup)?.doOnPreDraw { startPostponedEnterTransition() }
 
         val menu = arrayListOf(
@@ -70,7 +126,7 @@ class Games : ScopedFragment() {
                 Pair(-1, -1),
                 Pair(R.drawable.ic_search, R.string.search),
         )
-        bottomRightCornerMenu?.initBottomMenuWithRecyclerView(menu, recyclerView) { id, _ ->
+        val onMenu = app.simple.inure.interfaces.menus.BottomMenuCallbacks { id, _ ->
             when (id) {
                 R.drawable.ic_add -> if (!busy) pickGames()
                 R.drawable.ic_refresh -> if (!busy) refresh(rehide = true)
@@ -78,6 +134,20 @@ class Games : ScopedFragment() {
                 R.drawable.ic_search -> openFragmentSlide(Search.newInstance(true), Search.TAG)
             }
         }
+        val list = recyclerView
+        if (list != null) {
+            bottomRightCornerMenu?.initBottomMenuWithRecyclerView(menu, list, onMenu)
+        } else {
+            // A shelf slides sideways: the menu stays, it is not hidden while scrolling.
+            bottomRightCornerMenu?.initBottomMenu(menu, onMenu)
+        }
+    }
+
+    override fun onDestroyView() {
+        page = null
+        header = null
+        recyclerView = null
+        super.onDestroyView()
     }
 
     override fun onResume() {
@@ -109,7 +179,22 @@ class Games : ScopedFragment() {
             adapter.apps = apps
             @Suppress("NotifyDataSetChanged")
             adapter.notifyDataSetChanged()
+            showTiles()
         }
+    }
+
+    /** The apps as tiles: name, and whether it is hidden under it. */
+    private fun showTiles() {
+        val p = page ?: return
+        header?.let { adapter.onBindViewHolder(it, 0) }
+        fitHeader()
+        val ctx = requireContext()
+        p.shelf.submit(adapter.apps.map { app ->
+            val pkg = app.packageName
+            ZinureUi.Row(0, adapter.labels[pkg] ?: pkg, accent = true, tag = pkg, sub = adapter.state(ctx, app),
+                         caption = adapter.state(ctx, app, short = true))
+        })
+        p.showNote(if (adapter.apps.isEmpty()) getString(shelf.empty) else null)
     }
 
     private fun packageInfo(pm: PackageManager, pkg: String): PackageInfo =
@@ -290,6 +375,12 @@ class Games : ScopedFragment() {
 
     companion object {
         private const val SHELF = "zinure_shelf"
+
+        /** Room kept free under the shelf for the floating menu, in dp. */
+        private const val MENU_ROOM = 120
+
+        /** Below this window height (dp) the explanation under the title is left out. */
+        private const val SHORT_DP = 480
 
         fun newInstance(shelf: Shelf = Shelf.GAMES): Games = Games().apply {
             arguments = Bundle().apply { putString(SHELF, shelf.name) }
