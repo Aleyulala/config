@@ -1,19 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="zinure_dev_device_admin">Cihaz yöneticisi</string>
-    <string name="zinure_dev_device_admin_desc">Zinure\'yi hiçbir kural kullanmayan bir cihaz yöneticisi yapar (hiçbir şey kilitlenmez, silinmez, izlenmez). Bazı telefonlar yöneticileri daha az kapatır; bu bir söz değildir. Açıkken Zinure kaldırılamaz: önce bunu kapatın.</string>
+    <string name="zinure_dev_device_admin_desc">Zinure\'yi cihaz yöneticisi yapar; hiçbir şeyi kilitlemez, silmez, izlemez. Bazı telefonlar yönetici uygulamaları arka planda daha az kapatır (bu bir söz değildir). Not: bu ayar açıkken Zinure kaldırılamaz; Zinure\'yi kaldırmak isterseniz önce bu ayarı kapatın.</string>
     <string name="zinure_dev_keep_adb_wifi">Kablosuz hata ayıklama daima açık</string>
-    <string name="zinure_dev_keep_adb_wifi_desc">Kablosuz hata ayıklama kapanınca Zinure onu yeniden açar (Android 11 ve üstü, Wi-Fi\'deyken). Geliştirici seçenekleri açık kalmalı; bu asla sessizce açılmaz (USB hata ayıklama gerekmez). Shizuku ya da root ile bir kez izin verilir.</string>
+    <string name="zinure_dev_keep_adb_wifi_desc">Kablosuz hata ayıklama kapanınca Zinure onu yeniden açar (Android 11 ve üstü, Wi-Fi\'deyken). Geliştirici seçenekleri açık kalmalı; Zinure onu hiçbir zaman kendisi açmaz (USB hata ayıklama gerekmez). Shizuku ya da root ile bir kez izin verilir.</string>
     <string name="zinure_dev_keep_accessibility">Erişilebilirlik izinleri sabit</string>
-    <string name="zinure_dev_keep_accessibility_desc">Şu an açık olan (ve sonra açtığınız) erişilebilirlik hizmetleri, Android ya da pil yöneticisi kapatınca geri açılır. Birini kalıcı kapatmak için önce bu ayarı kapatın. Shizuku ya da root ile bir kez izin verilir.</string>
+    <string name="zinure_dev_keep_accessibility_desc">Erişilebilirlik izni verdiğiniz uygulamaların izni Android ya da pil yöneticisi tarafından kapatılırsa Zinure izni geri açar; sonradan izin verdikleriniz de korunur. Başka hiçbir ayarı kapatmanız gerekmez. (Bir uygulamanın iznini kendiniz kalıcı olarak kaldırmak isterseniz, önce bu ayarı kapatın.) Shizuku ya da root ile bir kez izin verilir.</string>
+    <string name="zinure_dev_force_landscape">Uygulamaları zorla yatay aç</string>
+    <string name="zinure_dev_force_landscape_desc">Telefonu nasıl tutarsanız tutun bütün uygulamalar (dikey kilitli olanlar dahil) yatay açılır; telefonu iki yana da çevirebilirsiniz. Zinure bunun için ekranın köşesine görünmeyen 1 piksellik bir pencere koyar ve \"Diğer uygulamaların üzerinde göster\" iznini bir kez ister (Shizuku açıksa izni kendisi verir). Kapatınca her şey eskisi gibi olur. Kilit ekranı dikey kalabilir.</string>
 
+    <string name="zinure_guard_together">Gelişim\'deki Zinure ayarları birlikte açık kalabilir; birini açmak için diğerlerini kapatmanız gerekmez.</string>
     <string name="zinure_guard_admin_title">Cihaz yöneticisi</string>
-    <string name="zinure_guard_admin_explain">Zinure hiçbir yönetici kuralı kullanmaz: hiçbir şey kilitlenmez, silinmez, izlenmez. Yalnız Android\'den kendisini çalışır tutmasını ister. Zinure\'yi sonra kaldırmak için önce Zinure\'de bu ayarı kapatın.</string>
+    <string name="zinure_guard_admin_explain">Zinure hiçbir yönetici kuralı kullanmaz: hiçbir şey kilitlenmez, silinmez, izlenmez. Yalnız Android\'den kendisini çalışır tutmasını ister. İleride Zinure\'yi kaldırmak isterseniz önce Zinure\'de bu ayarı kapatın.</string>
     <string name="zinure_guard_adb_title">Kablosuz hata ayıklama</string>
     <string name="zinure_guard_adb_old">Kablosuz hata ayıklama yalnız Android 11 ve üstünde var.</string>
     <string name="zinure_guard_adb_on">Kablosuz hata ayıklama kapanınca yeniden açılacak.\n\n• Geliştirici seçenekleri açık olmalı (USB hata ayıklama gerekmez).\n• Android\'in henüz güvenmediği bir Wi-Fi ağında Android önce sorar; bir kez \"Bu ağda her zaman izin ver\" seçin.\n• Vivo\'da Zinure\'ye otomatik başlatma ve arka planda çalışma izni verin, yoksa telefon onu kapatabilir.</string>
-    <string name="zinure_guard_a11y_title">Erişilebilirlik hizmetleri</string>
-    <string name="zinure_guard_a11y_on">Şu an %1$d hizmet açık; kapatılırlarsa geri açılacak. Sonra açtığınız hizmetler de korunur.\n\nVivo\'da Zinure\'ye otomatik başlatma ve arka planda çalışma izni verin, yoksa telefon onu kapatabilir.</string>
+    <string name="zinure_guard_a11y_title">Erişilebilirlik izinleri</string>
+    <string name="zinure_guard_a11y_on">Şu an telefonunuzdaki uygulamalara verilmiş %1$d erişilebilirlik izni var. Bunlardan biri kapanırsa Zinure onu geri açacak; sonradan izin verdikleriniz de korunur. Sizin hiçbir şeyi kapatmanız gerekmez.\n\nVivo\'da Zinure\'ye otomatik başlatma ve arka planda çalışma izni verin, yoksa telefon onu kapatabilir.</string>
+    <string name="zinure_guard_landscape_title">Zorla yatay</string>
+    <string name="zinure_guard_landscape_on">Bütün uygulamalar yatay açılacak; telefonu iki yana da çevirebilirsiniz.\n\n• Yalnız dikey için yapılmış bazı uygulamalar yatayda sıkışık görünebilir; öyle olursa bu ayarı kapatın.\n• Vivo\'da Zinure\'ye otomatik başlatma ve arka planda çalışma izni verin, yoksa telefon onu kapatabilir ve ekran yeniden dikey döner.</string>
+    <string name="zinure_guard_landscape_permission">Zinure\'nin \"Diğer uygulamaların üzerinde göster\" iznine ihtiyacı var. Açılan ekranda Zinure için izni açıp geri dönün; ayar kendiliğinden açılır.</string>
+    <string name="zinure_guard_landscape_no_screen">İzin ekranı açılamadı. Ayarlar → Uygulamalar → Zinure → \"Diğer uygulamaların üzerinde göster\" bölümünden izni verin, sonra bu ayarı yeniden açın.</string>
     <string name="zinure_guard_permission_title">İzin gerekiyor</string>
     <string name="zinure_guard_permission_needed">Zinure\'nin bir kez WRITE_SECURE_SETTINGS iznine ihtiyacı var; Shizuku ya da root ile verilir. Verilemedi:\n%1$s\n\nBilgisayardan şu komutla verebilirsiniz:\n%2$s</string>
     <string name="zinure_guard_failed">Olmadı: %1$s</string>
@@ -23,6 +30,8 @@
     <string name="zinure_guard_n_adb_on">Kablosuz hata ayıklama: açık tutuluyor</string>
     <string name="zinure_guard_n_adb_wifi">Kablosuz hata ayıklama: Wi-Fi bekleniyor</string>
     <string name="zinure_guard_n_adb_dev">Kablosuz hata ayıklama: geliştirici seçeneklerini açın</string>
-    <string name="zinure_guard_n_a11y">Erişilebilirlik: %1$d hizmet korunuyor</string>
+    <string name="zinure_guard_n_a11y">Erişilebilirlik: %1$d izin korunuyor</string>
+    <string name="zinure_guard_n_landscape">Yatay: bütün uygulamalar yatay açılıyor</string>
+    <string name="zinure_guard_n_landscape_permission">Yatay: \"üstte göster\" izni yok</string>
     <string name="zinure_guard_n_permission">Ayar yazma izni yok</string>
 </resources>

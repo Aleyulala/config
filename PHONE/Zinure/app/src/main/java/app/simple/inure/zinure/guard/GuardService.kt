@@ -17,6 +17,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.view.View
+import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import app.simple.inure.R
@@ -24,8 +26,9 @@ import app.simple.inure.R
 /**
  * Zinure: watches what the user asked to keep on (Preferences → Development) and puts it
  * back: wireless debugging (Global adb_wifi_enabled, Android 11+) and the accessibility
- * services that were on (Secure enabled_accessibility_services). Runs only while one of
- * them is on, with a quiet notification; [GuardBootReceiver] starts it after a restart.
+ * services that were on (Secure enabled_accessibility_services). It also holds the
+ * one-pixel window that turns every app to landscape. Runs only while one of them is on,
+ * with a quiet notification; [GuardBootReceiver] starts it after a restart.
  */
 class GuardService : Service() {
 
@@ -36,6 +39,7 @@ class GuardService : Service() {
     private var a11yObserver: ContentObserver? = null
     private var wifiCallback: ConnectivityManager.NetworkCallback? = null
     private var adbState = GuardRules.Adb.NOTHING
+    private var landscapeView: View? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -57,11 +61,13 @@ class GuardService : Service() {
         watch()
         checkAdb()
         checkAccessibility()
+        checkLandscape()
         return START_STICKY
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        dropLandscape()
         adbObserver?.let { contentResolver.unregisterContentObserver(it) }
         a11yObserver?.let { contentResolver.unregisterContentObserver(it) }
         wifiCallback?.let { runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) } }
@@ -192,6 +198,25 @@ class GuardService : Service() {
         refresh()
     }
 
+    /** Puts up or takes down the window that turns every app to landscape. */
+    private fun checkLandscape() {
+        if (ZinureGuard.forceLandscape() && ZinureGuard.canOverlay(this)) {
+            if (landscapeView == null) {
+                val view = View(this)
+                runCatching { getSystemService(WindowManager::class.java)?.addView(view, ZinureGuard.landscapeParams()) }
+                    .onSuccess { landscapeView = view }
+            }
+        } else {
+            dropLandscape()
+        }
+        refresh()
+    }
+
+    private fun dropLandscape() {
+        landscapeView?.let { v -> runCatching { getSystemService(WindowManager::class.java)?.removeView(v) } }
+        landscapeView = null
+    }
+
     private fun refresh() {
         runCatching { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION, notification()) }
     }
@@ -206,7 +231,10 @@ class GuardService : Service() {
             })
         }
         if (ZinureGuard.keepAccessibility()) lines += getString(R.string.zinure_guard_n_a11y, ZinureGuard.wanted().size)
-        if (!ZinureGuard.canWriteSecure(this)) lines += getString(R.string.zinure_guard_n_permission)
+        if (ZinureGuard.forceLandscape()) {
+            lines += getString(if (landscapeView != null) R.string.zinure_guard_n_landscape else R.string.zinure_guard_n_landscape_permission)
+        }
+        if (ZinureGuard.needsSecure() && !ZinureGuard.canWriteSecure(this)) lines += getString(R.string.zinure_guard_n_permission)
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }

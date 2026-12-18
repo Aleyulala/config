@@ -1,0 +1,60 @@
+package app.simple.inure.zinure.panel
+
+import app.simple.inure.zinure.panel.PanelLayout.Row
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PanelLayoutTest {
+
+    private fun item(n: Int) = (100 + n) to (1000 + n)
+
+    @Test
+    fun theHomeMenuGroupsBecomeRows() {
+        // As HomeViewModel builds it: title, divider, groups split by dividers, a last divider.
+        val menu = listOf(1 to 1, 0 to 0, item(1), item(2), 0 to 0, item(3), 0 to 0, item(4), item(5), item(6), 0 to 0)
+        assertEquals(listOf(Row(1, listOf(item(1), item(2))), Row(2, listOf(item(3))), Row(3, listOf(item(4), item(5), item(6)))),
+                     PanelLayout.rows(menu))
+    }
+
+    @Test
+    fun aGroupHiddenByTheUserKeepsTheOthersNames() {
+        // Group 2 has nothing left: group 3 is still group 3 (its row keeps its name).
+        val menu = listOf(1 to 1, 0 to 0, item(1), 0 to 0, 0 to 0, item(4))
+        assertEquals(listOf(Row(1, listOf(item(1))), Row(3, listOf(item(4)))), PanelLayout.rows(menu))
+        assertEquals(emptyList<Row>(), PanelLayout.rows(emptyList()))
+        assertEquals(emptyList<Row>(), PanelLayout.rows(listOf(1 to 1, 0 to 0, 0 to 0)))
+    }
+
+    @Test
+    fun cardsSeenAtOnce() {
+        // A phone held sideways (852 dp, less the side margins) shows 8 tiles and 4 wide cards, as a TV.
+        assertEquals(8, PanelLayout.tiles(772))
+        assertEquals(4, PanelLayout.posters(772))
+        assertEquals(9, PanelLayout.tiles(880))
+        assertEquals(4, PanelLayout.posters(880))
+        // Small and very big screens stay within reason.
+        assertEquals(5, PanelLayout.tiles(200))
+        assertEquals(3, PanelLayout.posters(200))
+        assertEquals(9, PanelLayout.tiles(4000))
+        assertEquals(6, PanelLayout.posters(4000))
+    }
+
+    @Test
+    fun upAndDownKeepThePlace() {
+        val centers = listOf(100f, 300f, 500f, 700f)
+        assertEquals(0, PanelLayout.nearest(centers, 0f))
+        assertEquals(1, PanelLayout.nearest(centers, 350f))
+        assertEquals(3, PanelLayout.nearest(centers, 5000f))
+        assertEquals(-1, PanelLayout.nearest(emptyList(), 10f))
+    }
+
+    @Test
+    fun stepsStayInsideTheRow() {
+        assertEquals(1, PanelLayout.step(0, 1, 5))
+        assertEquals(4, PanelLayout.step(4, 1, 5))
+        assertEquals(0, PanelLayout.step(0, -1, 5))
+        assertEquals(4, PanelLayout.step(1, 8, 5))
+        assertEquals(0, PanelLayout.step(3, -8, 5))
+        assertEquals(-1, PanelLayout.step(0, 1, 0))
+    }
+}

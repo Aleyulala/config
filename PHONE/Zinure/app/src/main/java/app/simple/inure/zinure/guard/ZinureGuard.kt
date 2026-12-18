@@ -6,9 +6,14 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.PixelFormat
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
@@ -23,7 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Zinure: the three switches it adds to Preferences → Development.
+ * Zinure: the switches it adds to Preferences → Development.
  *
  *  - Device admin: Zinure as a device administrator with no policies at all. Some
  *    phones (Vivo among them) leave administrators running more often; it does not
@@ -31,6 +36,10 @@ import kotlinx.coroutines.withContext
  *  - Keep wireless debugging on (Android 11+): switched on again when it goes off.
  *  - Keep accessibility services on: the services that were on are put back when
  *    Android (or the phone's battery manager) switches them off.
+ *  - Force apps to landscape: a one-pixel window that asks for sensor landscape; the
+ *    window manager lets a visible window above the apps decide the orientation, and an
+ *    app that asks for portrait is then laid out in landscape (not letterboxed) on a
+ *    phone. Needs "display over other apps"; removing the window undoes it all.
  *
  * The last two write secure settings, which needs WRITE_SECURE_SETTINGS, granted once
  * through Shizuku or root (or with adb by the user); [GuardService] keeps watching.
@@ -40,6 +49,7 @@ object ZinureGuard {
     const val DEVICE_ADMIN = "zinure_device_admin"
     const val KEEP_ADB_WIFI = "zinure_keep_adb_wifi"
     const val KEEP_ACCESSIBILITY = "zinure_keep_accessibility"
+    const val FORCE_LANDSCAPE = "zinure_force_landscape"
 
     /** The accessibility services kept on (':' between them); never shown or logged. */
     private const val WANTED = "zinure_accessibility_wanted"
@@ -48,7 +58,10 @@ object ZinureGuard {
     const val A11Y_SERVICES = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
     const val A11Y_ON = Settings.Secure.ACCESSIBILITY_ENABLED
 
-    val keys = setOf(DEVICE_ADMIN, KEEP_ADB_WIFI, KEEP_ACCESSIBILITY)
+    val keys = setOf(DEVICE_ADMIN, KEEP_ADB_WIFI, KEEP_ACCESSIBILITY, FORCE_LANDSCAPE)
+
+    /** The landscape switch went to Android's permission screen; it turns on when we are back with it. */
+    private var landscapeAsked = false
 
     fun isGuardKey(key: String) = key in keys
 
@@ -58,8 +71,47 @@ object ZinureGuard {
 
     fun keepAccessibility(): Boolean = runCatching { prefs().getBoolean(KEEP_ACCESSIBILITY, false) }.getOrDefault(false)
 
+    fun forceLandscape(): Boolean = runCatching { prefs().getBoolean(FORCE_LANDSCAPE, false) }.getOrDefault(false)
+
+    /** The two switches that write secure settings. */
+    fun needsSecure(): Boolean = keepAdb() || keepAccessibility()
+
     /** Whether the watching service has anything to do. */
-    fun anyWatch(): Boolean = keepAdb() || keepAccessibility()
+    fun anyWatch(): Boolean = needsSecure() || forceLandscape()
+
+    fun canOverlay(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.M || runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
+
+    /**
+     * The invisible window that turns every app to landscape: one pixel in the corner, never
+     * focused or touched, see-through enough that touches below it are never blocked.
+     */
+    fun landscapeParams(): WindowManager.LayoutParams {
+        @Suppress("DEPRECATION")
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        return WindowManager.LayoutParams(1, 1, type,
+                                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                                                  WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                                                  WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                                                  WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                                          PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.START
+            screenOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            alpha = 0.8F
+            title = "Zinure landscape"
+        }
+    }
+
+    /** The command that lets Zinure draw over other apps, for Shizuku or root. */
+    fun overlayGrantCommand(user: Int, pkg: String): String {
+        require(user in 0..9999) { "bad user" }
+        require(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(pkg)) { "bad package name" }
+        return "appops set --user $user $pkg SYSTEM_ALERT_WINDOW allow"
+    }
 
     fun wanted(): List<String> = GuardRules.parse(runCatching { prefs().getString(WANTED, null) }.getOrNull())
 
@@ -79,7 +131,21 @@ object ZinureGuard {
     /** What the switch shows: the real state for the administrator, the stored choice for the rest. */
     fun shown(context: Context, key: String): Boolean = when (key) {
         DEVICE_ADMIN -> isAdmin(context)
+        FORCE_LANDSCAPE -> forceLandscape() && canOverlay(context)
         else -> DevelopmentPreferences.get(key)
+    }
+
+    /**
+     * Development is on screen again: a landscape switch that waited for Android's permission
+     * screen turns on now if the permission was given; nothing stays half on.
+     */
+    fun resumed(context: Context) {
+        if (landscapeAsked) {
+            landscapeAsked = false
+            if (canOverlay(context)) DevelopmentPreferences.set(FORCE_LANDSCAPE, true)
+        }
+        if (forceLandscape() && !canOverlay(context)) DevelopmentPreferences.set(FORCE_LANDSCAPE, false)
+        sync(context)
     }
 
     /** The accessibility services installed now, as "pkg/cls". */
@@ -114,14 +180,62 @@ object ZinureGuard {
                     return
                 }
                 secure(activity, key, on, show) {
-                    message(activity, R.string.zinure_guard_adb_title, activity.getString(R.string.zinure_guard_adb_on))
+                    message(activity, R.string.zinure_guard_adb_title, together(activity, R.string.zinure_guard_adb_on))
                 }
             }
             KEEP_ACCESSIBILITY -> secure(activity, key, on, show) {
                 val now = GuardRules.parse(Settings.Secure.getString(activity.contentResolver, A11Y_SERVICES))
                 setWanted(now)
-                message(activity, R.string.zinure_guard_a11y_title, activity.getString(R.string.zinure_guard_a11y_on, now.size))
+                message(activity, R.string.zinure_guard_a11y_title,
+                        activity.getString(R.string.zinure_guard_a11y_on, now.size) + "\n\n" + activity.getString(R.string.zinure_guard_together))
             }
+            FORCE_LANDSCAPE -> landscape(activity, on, show)
+        }
+    }
+
+    private fun together(activity: FragmentActivity, text: Int) =
+        activity.getString(text) + "\n\n" + activity.getString(R.string.zinure_guard_together)
+
+    private fun landscape(activity: FragmentActivity, on: Boolean, show: (Boolean) -> Unit) {
+        if (!on) {
+            landscapeAsked = false
+            DevelopmentPreferences.set(FORCE_LANDSCAPE, false)
+            show(false)
+            sync(activity)
+            return
+        }
+        activity.lifecycleScope.launch {
+            if (!canOverlay(activity)) {
+                // Through Shizuku or root at once when there is one; quietly nothing when not.
+                withContext(Dispatchers.IO) { grantOverlay(activity) }
+            }
+            if (canOverlay(activity)) {
+                DevelopmentPreferences.set(FORCE_LANDSCAPE, true)
+                show(true)
+                sync(activity)
+                message(activity, R.string.zinure_guard_landscape_title, together(activity, R.string.zinure_guard_landscape_on))
+                return@launch
+            }
+            DevelopmentPreferences.set(FORCE_LANDSCAPE, false)
+            show(false)
+            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
+            val opened = runCatching { activity.startActivity(intent) }.isSuccess
+            landscapeAsked = opened
+            if (!opened) {
+                message(activity, R.string.zinure_guard_landscape_title, activity.getString(R.string.zinure_guard_landscape_no_screen))
+            } else {
+                android.widget.Toast.makeText(activity, R.string.zinure_guard_landscape_permission, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** Lets Zinure draw over other apps through Shizuku or root; false when there is neither. */
+    private suspend fun grantOverlay(context: Context): Boolean {
+        val user = android.os.Process.myUid() / 100000
+        return try {
+            PrivShell.obtain().run(overlayGrantCommand(user, context.packageName)).isSuccess
+        } catch (e: Exception) {
+            false
         }
     }
 

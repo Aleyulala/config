@@ -31,7 +31,8 @@ class DevelopmentScreen : ScopedFragment() {
     @android.annotation.SuppressLint("NotifyDataSetChanged")
     override fun onResume() {
         super.onResume()
-        // Zinure: back from Android's administrator screen, the switch shows what is true now.
+        // Zinure: back from Android's administrator or permission screen, the switch shows what is true now.
+        app.simple.inure.zinure.guard.ZinureGuard.resumed(requireContext())
         recyclerView.adapter?.notifyDataSetChanged()
     }
 

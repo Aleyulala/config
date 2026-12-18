@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the landscape home screen (laid out like a TV launcher) and gamepad/TV support -->
+<resources>
+    <item name="zinure_focus_ring" type="id" />
+    <string name="zinure_dev_classic_landscape">Classic home screen in landscape</string>
+    <string name="zinure_dev_classic_landscape_desc">When the device is held sideways, the home screen shows the old long list instead of the TV-style rows of cards.</string>
+    <string name="zinure_panel_row_quick">Quick apps</string>
+    <string name="zinure_panel_row_insights">Analytics and notes</string>
+    <string name="zinure_panel_row_lists">App lists</string>
+    <string name="zinure_panel_row_system">System and files</string>
+    <string name="zinure_panel_row_more">More</string>
+</resources>

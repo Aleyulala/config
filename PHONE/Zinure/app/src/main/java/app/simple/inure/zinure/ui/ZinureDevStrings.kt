@@ -46,7 +46,9 @@ object ZinureDevStrings {
             DevelopmentPreferences.HIDE_CHIPS_CHECKED_ICON to (R.string.zinure_dev_chips_checked_icon to R.string.zinure_dev_chips_checked_icon_desc),
             ZinureGuard.DEVICE_ADMIN to (R.string.zinure_dev_device_admin to R.string.zinure_dev_device_admin_desc),
             ZinureGuard.KEEP_ADB_WIFI to (R.string.zinure_dev_keep_adb_wifi to R.string.zinure_dev_keep_adb_wifi_desc),
-            ZinureGuard.KEEP_ACCESSIBILITY to (R.string.zinure_dev_keep_accessibility to R.string.zinure_dev_keep_accessibility_desc)
+            ZinureGuard.KEEP_ACCESSIBILITY to (R.string.zinure_dev_keep_accessibility to R.string.zinure_dev_keep_accessibility_desc),
+            ZinureGuard.FORCE_LANDSCAPE to (R.string.zinure_dev_force_landscape to R.string.zinure_dev_force_landscape_desc),
+            DevelopmentPreferences.CLASSIC_LANDSCAPE_HOME to (R.string.zinure_dev_classic_landscape to R.string.zinure_dev_classic_landscape_desc)
     )
 
     fun title(c: Context, m: DevelopmentPreferencesModel): String = texts[m.key]?.let { c.getString(it.first) } ?: m.title
