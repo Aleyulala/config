@@ -341,9 +341,12 @@ class ZinureUi(private val ctx: Context) {
     /** A check-box row of a dialog list in the theme's colours. */
     fun choiceRow(row: CheckedTextView) {
         row.setTextColor(c.primary)
-        row.checkMarkTintList = ColorStateList(
+        val box = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                 intArrayOf(c.accentOnCard, c.secondary))
+        // AppCompat's rows draw the box as a start drawable (their check mark is empty); others as the check mark.
+        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(row, box)
+        androidx.core.widget.CheckedTextViewCompat.setCheckMarkTintList(row, box)
         font(REGULAR)?.let { row.typeface = it }
     }
 

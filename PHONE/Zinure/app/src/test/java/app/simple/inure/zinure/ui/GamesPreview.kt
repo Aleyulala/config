@@ -215,9 +215,34 @@ class GamesPreview {
         // The check-box rows are written in the theme's text colour, never the system's black.
         val rows = (0 until d.listView.childCount).map { d.listView.getChildAt(it) as android.widget.CheckedTextView }
         assertTrue(rows.size == 3)
-        val primary = ZinureUi(activity).c.primary
-        rows.forEach { assertTrue(Integer.toHexString(it.currentTextColor), it.currentTextColor == primary) }
+        val colors = ZinureUi(activity).c
+        rows.forEach { assertTrue(Integer.toHexString(it.currentTextColor), it.currentTextColor == colors.primary) }
+        // The boxes are drawn in the theme's colours too: grey when empty, the accent when ticked.
+        rows.forEachIndexed { i, row ->
+            val want = if (i == 1) colors.accentOnCard else colors.secondary
+            val seen = boxColors(row)
+            assertTrue("row $i ${row.javaClass.name}: want ${Integer.toHexString(want)}, saw ${seen.take(6).map { Integer.toHexString(it) }}",
+                       seen.any { near(it, want) })
+        }
     }
+
+    /** The opaque colours (alpha dropped) drawn where [row]'s check box is. */
+    private fun boxColors(row: android.widget.CheckedTextView): Set<Int> {
+        val bmp = Bitmap.createBitmap(row.width, row.height, Bitmap.Config.ARGB_8888)
+        row.draw(Canvas(bmp))
+        // AppCompat draws the box as the start drawable, left of the text; otherwise it is the check mark.
+        val b = if (row.compoundDrawablesRelative[0] != null) android.graphics.Rect(0, 0, row.compoundPaddingLeft, row.height)
+                else row.checkMarkDrawable!!.bounds
+        val seen = HashMap<Int, Int>()
+        for (x in b.left.coerceAtLeast(0) until b.right.coerceAtMost(row.width))
+            for (y in b.top.coerceAtLeast(0) until b.bottom.coerceAtMost(row.height)) {
+                val p = bmp.getPixel(x, y)
+                if (p ushr 24 > 200) seen.merge(p or 0xff000000.toInt(), 1, Int::plus)
+            }
+        return seen.entries.sortedByDescending { it.value }.map { it.key }.toSet()
+    }
+
+    private fun near(a: Int, b: Int) = listOf(16, 8, 0).all { sh -> kotlin.math.abs((a shr sh and 0xff) - (b shr sh and 0xff)) <= 12 }
 
     /** The "add" picker opened first plain, in the middle, then jumped to the bottom styled: two pickers, to the eye. */
     @Test
