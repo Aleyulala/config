@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: shared screen parts -->
+<resources>
+    <string name="zinure_ui_back">Back</string>
+    <string name="zinure_ui_access">Access</string>
+    <string name="zinure_ui_no_access">Not available (see the log)</string>
+    <string name="zinure_ui_log">Log</string>
+    <string name="zinure_ui_log_empty">Nothing done yet.</string>
+    <string name="zinure_ui_working">Working…</string>
+    <string name="zinure_ui_user">User</string>
+    <string name="zinure_ui_not_chosen">Not chosen (tap to choose)</string>
+    <string name="zinure_ui_place">Place</string>
+    <string name="zinure_ui_files">Files</string>
+    <string name="zinure_ui_archive">Archive</string>
+    <string name="zinure_ui_contents">Contents</string>
+    <string name="zinure_ui_app">App</string>
+    <string name="zinure_ui_backup">Backup</string>
+    <string name="zinure_ui_empty_folder">This folder is empty.</string>
+    <string name="zinure_ui_no_archive">No archive open. Use “Open” below.</string>
+    <string name="zinure_ui_folder">Folder</string>
+    <!-- Short action names (icon grid and the floating menu) -->
+    <string name="zinure_ui_t_restore">Restore</string>
+    <string name="zinure_ui_t_grant">File access</string>
+    <string name="zinure_ui_t_export">Make XAPK</string>
+    <string name="zinure_ui_t_convert">Convert</string>
+    <string name="zinure_ui_t_install">Install XAPK</string>
+    <string name="zinure_ui_m_send">Send</string>
+    <string name="zinure_ui_m_bridge">Bridge</string>
+    <string name="zinure_ui_m_open">Open</string>
+    <string name="zinure_ui_m_add">Add</string>
+    <string name="zinure_ui_m_extract">Extract</string>
+    <string name="zinure_ui_no_match">Nothing matches the search.</string>
+    <!-- Kinds of files in the file lists (second line under the name). -->
+    <string name="zinure_kind_archive">Archive</string>
+    <string name="zinure_kind_apk">App package</string>
+    <string name="zinure_kind_image">Image</string>
+    <string name="zinure_kind_video">Video</string>
+    <string name="zinure_kind_audio">Audio</string>
+    <string name="zinure_kind_pdf">PDF document</string>
+    <string name="zinure_kind_text">Text</string>
+    <string name="zinure_kind_other">File</string>
+    <string name="zinure_ui_help">Help</string>
+</resources>

@@ -21,6 +21,14 @@ object ShortcutConstants {
     const val TAGGED_APPS_ACTION = "open_tagged_apps"
     const val BATCH_EXTRACT_ACTION = "batch_extraction"
 
+    // Zinure screens (they open as their own activities, not as Inure panels).
+    const val ZINURE_BACKUP_ACTION = "open_zinure_backup"
+    const val ZINURE_FILES_ACTION = "open_zinure_files"
+    const val ZINURE_ARCHIVES_ACTION = "open_zinure_archives"
+    const val ZINURE_BACKUP_ID = "sc_zinure_backup"
+    const val ZINURE_FILES_ID = "sc_zinure_files"
+    const val ZINURE_ARCHIVES_ID = "sc_zinure_archives"
+
     const val ANALYTICS_ID = "sc_analytics"
     const val APPS_ID = "sc_apps"
     const val BATCH_ID = "sc_batch"

@@ -2,6 +2,7 @@ package app.simple.inure.preferences
 
 import androidx.core.content.edit
 import app.simple.inure.models.DevelopmentPreferencesModel
+import app.simple.inure.zinure.guard.ZinureGuard
 
 object DevelopmentPreferences {
 
@@ -32,6 +33,7 @@ object DevelopmentPreferences {
     const val USE_CORRESPONDING_COLOR_ON_HIGHLIGHT = "is_corresponding_color_on_highlight_enabled"
     const val REFRESH_APPS_LIST_USING_LAUNCHER_SERVICE = "refresh_apps_list_using_launcher_service"
     const val HIDE_CHIPS_CHECKED_ICON = "hide_chips_checked_icon"
+    const val CLASSIC_LANDSCAPE_HOME = "zinure_classic_landscape_home"
 
     val developmentPreferences: List<DevelopmentPreferencesModel> by lazy {
         listOf(
@@ -176,6 +178,33 @@ object DevelopmentPreferences {
                 DevelopmentPreferencesModel("Hide Chips Checked Icon",
                                             "Hide the checked icon in the chips in the app. This should make the chips look cleaner.",
                                             HIDE_CHIPS_CHECKED_ICON,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                // Zinure: switches that keep things on (see ZinureGuard).
+                DevelopmentPreferencesModel("Device Administrator",
+                                            "Make the app a device administrator without any policy.",
+                                            ZinureGuard.DEVICE_ADMIN,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                DevelopmentPreferencesModel("Keep Wireless Debugging On",
+                                            "Switch wireless debugging on again whenever it goes off.",
+                                            ZinureGuard.KEEP_ADB_WIFI,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                DevelopmentPreferencesModel("Keep Accessibility Services On",
+                                            "Put back accessibility services that were switched off.",
+                                            ZinureGuard.KEEP_ACCESSIBILITY,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                DevelopmentPreferencesModel("Force Apps To Landscape",
+                                            "Open every app in landscape, portrait-only apps too.",
+                                            ZinureGuard.FORCE_LANDSCAPE,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                // Zinure: the home screen in landscape (see ZinurePanel).
+                DevelopmentPreferencesModel("Classic Home Screen In Landscape",
+                                            "Show the long home list in landscape instead of the paged cards.",
+                                            CLASSIC_LANDSCAPE_HOME,
                                             DevelopmentPreferencesModel.TYPE_BOOLEAN)
         ).sortedBy {
             it.title

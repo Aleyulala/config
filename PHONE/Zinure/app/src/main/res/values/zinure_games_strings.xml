@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the Games panel. -->
+<resources>
+    <string name="zinure_games_title">Games</string>
+    <string name="zinure_games_total">%1$d games</string>
+    <string name="zinure_games_hint">Games added here are hidden from the phone\'s app drawer and opened from here. A hidden game cannot run: it sends no notifications and the Play Store may not update it. Opening it brings its icon back to the drawer; once it is closed (swiped away from recent apps), it is hidden again when you come back here.</string>
+    <string name="zinure_games_add">Add game</string>
+    <string name="zinure_games_pick_title">Hide in the app drawer</string>
+    <string name="zinure_games_is_game">%1$s · game</string>
+    <string name="zinure_games_none_to_add">No app to add: only apps you installed that are not in Games or Hider yet can be added (not Zinure, Shizuku, the launcher or system apps).</string>
+    <string name="zinure_games_hidden">Hidden in the app drawer</string>
+    <string name="zinure_games_visible">In the app drawer</string>
+    <string name="zinure_games_opened">Open · hidden again once closed</string>
+    <string name="zinure_games_play">Play</string>
+    <string name="zinure_games_hide_now">Hide now (closes the game)</string>
+    <string name="zinure_games_remove">Remove from Games (back in the app drawer)</string>
+    <string name="zinure_games_need_shell">Hiding and opening games needs Shizuku or root.\n\n%1$s</string>
+    <string name="zinure_games_failed">Could not change %1$s:\n%2$s</string>
+    <string name="zinure_games_no_launch">%1$s cannot be opened.</string>
+</resources>

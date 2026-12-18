@@ -233,4 +233,106 @@ class ArchiveToolsTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun browserFileScripts() {
+        assumeTrue(File("/bin/sh").exists())
+        val root = tmp("zinure-browser")
+        try {
+            val home = File(root, "emulated/0").apply { mkdirs() }
+            val dl = File(home, "Download").apply { mkdirs() }
+            val docs = File(home, "Documents").apply { mkdirs() }
+            File(dl, "a b.zip").writeText("zip")
+            File(docs, "a b.zip").writeText("other")
+            File(dl, "sub").mkdirs()
+            File(dl, "sub/x.txt").writeText("x")
+            val outside = File(root, "outside").apply { mkdirs() }
+            File(outside, "keep.txt").writeText("keep")
+            java.nio.file.Files.createSymbolicLink(File(dl, "sub/link").toPath(), outside.toPath())
+            fun kv(script: String) = BackupCommands.parseKeyValues(sh(script))
+
+            // Move under a free name; the source is gone.
+            val moved = kv(FileCommands.moveInto(File(dl, "a b.zip").path, docs.path, "a b.zip"))
+            assertEquals(moved.toString(), "DONE", moved["RESULT"])
+            assertTrue(moved["TARGET"]!!.endsWith("/a b (1).zip"))
+            assertFalse(File(dl, "a b.zip").exists())
+            assertEquals("other", File(docs, "a b.zip").readText())
+            assertEquals("NOFILE", kv(FileCommands.moveInto(File(dl, "none").path, docs.path, "none"))["RESULT"])
+            assertEquals("NODIR", kv(FileCommands.moveInto(File(docs, "a b.zip").path, File(root, "nodir").path, "a b.zip"))["RESULT"])
+
+            // Rename never replaces.
+            assertEquals("EXISTS", kv(FileCommands.rename(File(docs, "a b (1).zip").path, "a b.zip"))["RESULT"])
+            val renamed = kv(FileCommands.rename(File(docs, "a b (1).zip").path, "yedek 'eski' \$(x).zip"))
+            assertEquals(renamed.toString(), "DONE", renamed["RESULT"])
+            assertEquals("zip", File(docs, "yedek 'eski' \$(x).zip").readText())
+
+            // New folder.
+            assertEquals("DONE", kv(FileCommands.mkdir(docs.path, "Yeni klasör"))["RESULT"])
+            assertTrue(File(docs, "Yeni klasör").isDirectory)
+            assertEquals("EXISTS", kv(FileCommands.mkdir(docs.path, "Yeni klasör"))["RESULT"])
+
+            // Delete a folder with a link in it: what the link points at stays.
+            assertEquals("DONE", kv(FileCommands.remove(File(dl, "sub").path))["RESULT"])
+            assertFalse(File(dl, "sub").exists())
+            assertEquals("keep", File(outside, "keep.txt").readText())
+            assertEquals("NOFILE", kv(FileCommands.remove(File(dl, "sub").path))["RESULT"])
+
+            // Which paths the shell may change at all.
+            assertTrue(FileCommands.isWorkPath("/storage/emulated/0/Download/a.zip"))
+            assertTrue(FileCommands.isWorkPath("/data/media/10/Documents"))
+            assertTrue(FileCommands.isWorkPath("/storage/1A2B-3C4D/DCIM"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0/"))
+            assertFalse(FileCommands.isWorkPath("/storage/1A2B-3C4D"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0/../../data"))
+            assertFalse(FileCommands.isWorkPath("/storage/emulated/0/./x"))
+            assertFalse(FileCommands.isWorkPath("/data/data/app.zinure"))
+            assertFalse(FileCommands.isWorkPath("/storage/self/primary/x"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /** Memory cards: the shell lists /storage and `sm`, the app merges what Android reports. */
+    @Test
+    fun findsMemoryCardsAndUsbDrives() {
+        assumeTrue(File("/bin/sh").exists())
+        val root = tmp("zinure-vol")
+        try {
+            listOf("emulated", "self", "1234-ABCD", "usb_7F2E").forEach { File(root, it).mkdirs() }
+            File(root, "notadir").writeText("x")
+            val text = sh(FileCommands.volumes(root.path))
+            assertTrue(text, text.contains("RESULT=DONE"))
+            val vols = FileCommands.parseVolumes(text, root.path)
+            assertEquals(listOf("${root.path}/1234-ABCD", "${root.path}/usb_7F2E"), vols)
+            // A fake `sm` as Android prints it: a mounted public volume is added even when /storage does not list it.
+            val bin = tmp("zinure-bin")
+            File(bin, "sm").apply {
+                writeText("#!/bin/sh\nprintf 'emulated;0 mounted null\\npublic:179,65 mounted 9C33-6BBD\\npublic:8,1 unmounted ABCD-0001\\n'\n")
+                setExecutable(true)
+            }
+            val withSm = FileCommands.parseVolumes(sh("PATH=${bin.path}:\$PATH; " + FileCommands.volumes(root.path)), root.path)
+            assertTrue(withSm.toString(), "${root.path}/9C33-6BBD" in withSm)
+            assertFalse(withSm.toString(), withSm.any { it.endsWith("ABCD-0001") })
+            bin.deleteRecursively()
+            // Lines as the script prints them: real volume names below /storage only, each once.
+            val sm = "VOL=/storage/emulated\nVOL=/storage/9C33-6BBD\nVOL=/storage/9C33-6BBD\nVOL=/storage/a b\nVOL=/storage/x/../y\nVOL=/mnt/elsewhere/1\n"
+            assertEquals(listOf("/storage/9C33-6BBD"), FileCommands.parseVolumes(sm))
+            assertTrue(FileCommands.parseVolumes(null).isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+        assertTrue(ZinureVolumes.isVolumeName("1234-ABCD"))
+        assertFalse(ZinureVolumes.isVolumeName("emulated"))
+        assertFalse(ZinureVolumes.isVolumeName(".."))
+        assertFalse(ZinureVolumes.isVolumeName("a/b"))
+        assertEquals("/storage/1234-ABCD", ZinureVolumes.rootOfAppDir("/storage/1234-ABCD/Android/data/app.zinure/files"))
+        assertNull(ZinureVolumes.rootOfAppDir("/data/user/0/app.zinure/files"))
+        val merged = ZinureVolumes.merge("/storage/emulated/0",
+                                         listOf("/storage/emulated/0/", "/storage/1234-ABCD", "/storage/1234-ABCD/", "/storage/usb1", "/storage/emulated/0/x"),
+                                         mapOf("/storage/1234-ABCD" to "SD kart"), "Dahili depolama", "Hafıza kartı / USB")
+        assertEquals(listOf("/storage/emulated/0" to "Dahili depolama",
+                            "/storage/1234-ABCD" to "SD kart · /storage/1234-ABCD",
+                            "/storage/usb1" to "Hafıza kartı / USB · /storage/usb1"), merged)
+    }
 }

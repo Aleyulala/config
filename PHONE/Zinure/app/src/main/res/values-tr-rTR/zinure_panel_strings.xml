@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: yatay ana sayfa (TV başlatıcısı düzeni) ve kumanda/TV desteği -->
+<resources>
+    <string name="zinure_dev_classic_landscape">Yatayda eski ana sayfa</string>
+    <string name="zinure_dev_classic_landscape_desc">Cihaz yan tutulunca ana sayfa, TV başlatıcısı gibi yana kayan kart satırları yerine eski uzun liste olarak gösterilir.</string>
+    <string name="zinure_panel_row_quick">Hızlı uygulamalar</string>
+    <string name="zinure_panel_row_insights">Analiz ve notlar</string>
+    <string name="zinure_panel_row_lists">Uygulama listeleri</string>
+    <string name="zinure_panel_row_system">Sistem ve dosyalar</string>
+    <string name="zinure_panel_row_more">Diğer</string>
+</resources>

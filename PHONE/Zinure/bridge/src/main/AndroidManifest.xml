@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure bridge: no activity, no launcher icon, no Application class. Only the
+     provider that the Zinure of another profile calls through the shell of
+     Shizuku or root (`content - -user N`), and storage access for this profile.
+     The same two locks as in Zinure: INTERACT_ACROSS_USERS_FULL keeps ordinary
+     apps out, and XferProvider accepts only uid 0 (root) and 2000 (shell). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/zinure_bridge_icon"
+        android:label="@string/zinure_bridge_name"
+        android:requestLegacyExternalStorage="true"
+        tools:ignore="DataExtractionRules">
+
+        <provider
+            android:name="app.simple.inure.zinure.files.XferProvider"
+            android:authorities="${applicationId}.xfer"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+    </application>
+</manifest>

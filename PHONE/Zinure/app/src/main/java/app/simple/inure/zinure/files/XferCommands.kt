@@ -1,11 +1,17 @@
 package app.simple.inure.zinure.files
 
 import app.simple.inure.zinure.backup.BackupCommands.q
+import app.simple.inure.zinure.backup.RestoreCommands
 
 /**
  * Zinure bridge, the side in this profile: shell scripts that talk to the
- * Zinure copy in another profile ([XferProvider]) with Android's `content`
+ * bridge in another profile ([XferProvider]) with Android's `content`
  * command, run by Shizuku (adb shell) or root, and the parsers of the answers.
+ *
+ * Since 1.5.0 the bridge is a small APK without a screen ([BRIDGE_ASSET],
+ * package [bridgePackage]) that Zinure carries and installs there
+ * ([setupBridge]). A full Zinure copy put there by 1.4.x ([setup]) still
+ * answers on the old authority and is used when the bridge is missing.
  *
  * Paths and names travel as tokens ([XferFiles.pathToken]); the only file
  * names that reach the shell are local ones, always single-quoted.
@@ -15,6 +21,21 @@ object XferCommands {
 
     /** Files per script when many are copied. */
     const val BATCH = 16
+
+    /** The bridge APK in Zinure's assets (built from module :bridge). */
+    const val BRIDGE_ASSET = "zinure-bridge.apk"
+
+    /**
+     * The shell's own copy of the bridge APK while it is installed. Apps cannot
+     * write here, so nothing can swap the APK between the check and the install.
+     */
+    const val BRIDGE_TMP = "/data/local/tmp/zinure-bridge.apk"
+
+    /** Package of the bridge APK that goes with Zinure package [appPkg]. */
+    fun bridgePackage(appPkg: String) = "$appPkg.bridge"
+
+    /** Authority of [XferProvider] in package [pkg] (the bridge APK, or Zinure itself). */
+    fun authOf(pkg: String) = "$pkg.xfer"
 
     fun uri(auth: String, vararg segments: String) = "content://$auth" + segments.joinToString("") { "/$it" }
 
@@ -79,29 +100,89 @@ object XferCommands {
     fun mkdir(user: Int, auth: String, parent: String, name: String, existingOk: Boolean, tag: String = "") =
         "echo ${tag}CALL=\$(${call(user, auth, "mkdir", "${XferFiles.pathToken(parent)} ${XferFiles.encode(name)} ${bit(existingOk)}")})"
 
+    /** Deletes [rel] (file or folder, never the root) of [user]; prints CALL. */
+    fun delete(user: Int, auth: String, rel: String) =
+        "echo CALL=\$(${call(user, auth, "delete", XferFiles.pathToken(rel))})"
+
+    /** Renames [rel] of [user] to [name] in its folder; prints CALL. */
+    fun rename(user: Int, auth: String, rel: String, name: String) =
+        "echo CALL=\$(${call(user, auth, "rename", "${XferFiles.pathToken(rel)} ${XferFiles.encode(name)}")})"
+
+    /** Moves or copies [rel] of [user] into folder [dir] of the same profile (free name); prints CALL. */
+    fun moveOrCopy(user: Int, auth: String, rel: String, dir: String, move: Boolean) =
+        "echo CALL=\$(${call(user, auth, if (move) "move" else "copy", "${XferFiles.pathToken(rel)} ${XferFiles.pathToken(dir)}")})"
+
     /** Removes a part file of [user] left by a failed copy. */
     fun discard(user: Int, auth: String, part: String) =
         "echo CALL=\$(${call(user, auth, "discard", XferFiles.pathToken(part))})"
 
+    /** Gives [p] (quoted) "All files access" in [user]; on Android 10 and older the storage permissions. */
+    private fun access(user: Int, p: String, sdk: Int) = if (sdk >= 30) {
+        // Package mode and uid mode: the settings screen and `adb` instructions use the latter.
+        "appops set --user $user $p MANAGE_EXTERNAL_STORAGE allow; " +
+                "appops set --user $user --uid $p MANAGE_EXTERNAL_STORAGE allow"
+    } else {
+        "pm grant --user $user $p android.permission.READ_EXTERNAL_STORAGE; " +
+                "pm grant --user $user $p android.permission.WRITE_EXTERNAL_STORAGE"
+    }
+
+    private fun accessAndRestart(user: Int, p: String, sdk: Int) =
+        "echo STEP=access; { ${access(user, p, sdk)}; } 2>&1 | head -6; " +
+                "echo STEP=restart; am force-stop --user $user $p 2>&1 | head -2"
+
     /**
-     * Puts Zinure into profile [user] and gives it storage access there, the way
-     * InstallerX installs for another user and Island's "Clone" does:
+     * 1.4.x way, kept as a fallback: puts Zinure itself into profile [user] and
+     * gives it storage access there, the way Island's "Clone" does:
      * `pm install-existing` uses the APK that is already on the phone.
      * Every step's answer is printed for the log.
      */
     fun setup(user: Int, pkg: String, sdk: Int): String {
         val p = q(pkg)
-        val access = if (sdk >= 30) {
-            // Package mode and uid mode: the settings screen and `adb` instructions use the latter.
-            "appops set --user $user $p MANAGE_EXTERNAL_STORAGE allow; " +
-                    "appops set --user $user --uid $p MANAGE_EXTERNAL_STORAGE allow"
-        } else {
-            "pm grant --user $user $p android.permission.READ_EXTERNAL_STORAGE; " +
-                    "pm grant --user $user $p android.permission.WRITE_EXTERNAL_STORAGE"
-        }
         return "echo STEP=install; pm install-existing --user $user $p 2>&1 | head -3; " +
-                "echo STEP=access; { $access; } 2>&1 | head -6; " +
-                "echo STEP=restart; am force-stop --user $user $p 2>&1 | head -2; echo RESULT=DONE"
+                accessAndRestart(user, p, sdk) + "; echo RESULT=DONE"
+    }
+
+    /**
+     * Installs the bridge APK [apk] (a file the shell can read, [size] bytes,
+     * SHA-256 [sha] as Zinure computed it from its own asset) for profile
+     * [user] only, gives the bridge package [pkg] storage access there and
+     * restarts it.
+     *
+     * The APK is first copied to [tmp], where apps cannot write, and checked
+     * there, so an app with "All files access" cannot swap it on the way.
+     * The install is a package installer session for that user
+     * ([RestoreCommands.installSession]); its lines are printed with INSTALL_
+     * before them, so pm's own answer reaches the log. RESULT: DONE, NOCOPY,
+     * BADSHA or INSTALL_FAILED.
+     */
+    fun setupBridge(user: Int, pkg: String, apk: String, size: Long, sha: String, sdk: Int, tmp: String = BRIDGE_TMP): String {
+        val p = q(pkg)
+        val t = q(tmp)
+        val install = RestoreCommands.installSession(user, listOf(Triple("base.apk", tmp, size)))
+        return "echo STEP=check; rm -f $t; " +
+                "if ! cp ${q(apk)} $t 2>/dev/null; then echo RESULT=NOCOPY; exit 0; fi; chmod 0644 $t 2>/dev/null; " +
+                "got=\$(sha256sum $t 2>/dev/null | cut -d' ' -f1); " +
+                "if [ \"\$got\" != ${q(sha)} ]; then rm -f $t; echo RESULT=BADSHA; exit 0; fi; " +
+                "echo STEP=install; inst=\$($install); rm -f $t; printf '%s\\n' \"\$inst\" | sed 's/^/INSTALL_/'; " +
+                "case \"\$inst\" in *RESULT=DONE*) ;; *) echo RESULT=INSTALL_FAILED; exit 0;; esac; " +
+                accessAndRestart(user, p, sdk) + "; echo RESULT=DONE"
+    }
+
+    /** pm's answer from a failed [setupBridge], for the log. */
+    fun bridgeError(kv: Map<String, String>) =
+        kv["INSTALL_COMMIT"]?.takeIf { it.isNotBlank() } ?: kv["INSTALL_WRITE_ERR"]?.takeIf { it.isNotBlank() }
+        ?: kv["INSTALL_RESULT"] ?: kv["RESULT"] ?: "?"
+
+    /**
+     * Removes the full Zinure copy that 1.4.x put into profile [user] as its
+     * bridge: `pm uninstall --user [user]`, so only that profile loses it.
+     * Null (nothing to run) for user 0 and for [me], the user Zinure runs in:
+     * there it is the user's own Zinure.
+     */
+    fun removeLegacy(user: Int, me: Int, pkg: String): String? {
+        if (user <= 0 || user == me) return null
+        return "out=\$(pm uninstall --user $user ${q(pkg)} 2>&1 | head -3 | tr '\\n' ' '); echo OUT=\$out; " +
+                "case \"\$out\" in *Success*) echo RESULT=DONE;; *) echo RESULT=FAILED;; esac"
     }
 
     /** "Row: 0 a=1, b=x" → a→1, b→x. Bridge values are numbers, words or tokens, never ", ". */
@@ -141,6 +222,38 @@ object XferCommands {
             else -> State.OTHER
         }
         return Ping(state, -1, 0L, error)
+    }
+
+    /**
+     * Which provider serves one profile. [auth] is null when none can be used;
+     * then [ping] says why. [legacy]: the answer is from a full Zinure copy of
+     * 1.4.x, not the bridge APK. [bridgeOld]: the bridge is older than this Zinure.
+     */
+    data class Link(val ping: Ping, val auth: String?, val legacy: Boolean, val bridgeOld: Boolean)
+
+    /** Whether the old full copy is worth asking after this answer of the bridge. */
+    fun askLegacy(bridge: Ping) = bridge.state == State.MISSING || bridge.state == State.NO_ACCESS || bridge.state == State.OTHER
+
+    /** Puts the answers of the bridge and (when asked, see [askLegacy]) of a full Zinure copy together. */
+    fun link(bridgeAuth: String, bridge: Ping, legacyAuth: String, legacy: Ping?, appVersion: Long): Link {
+        val old = (bridge.state == State.READY || bridge.state == State.NO_ACCESS) && bridge.version < appVersion
+        return when {
+            bridge.state == State.READY -> Link(bridge, bridgeAuth, false, old)
+            legacy?.state == State.READY -> Link(legacy, legacyAuth, true, old)
+            // No bridge, but an old copy without access: that copy's answer explains more.
+            bridge.state == State.MISSING && legacy != null && legacy.state == State.NO_ACCESS -> Link(legacy, null, true, false)
+            else -> Link(bridge, null, false, old)
+        }
+    }
+
+    enum class Offer { NONE, INSTALL, REPLACE_LEGACY, UPDATE }
+
+    /** What to offer for a profile: the bridge (new, instead of an old full copy, or newer), or nothing. */
+    fun offer(l: Link): Offer = when {
+        l.auth != null && l.legacy -> Offer.REPLACE_LEGACY
+        l.auth != null -> if (l.bridgeOld) Offer.UPDATE else Offer.NONE
+        l.ping.state == State.MISSING || l.ping.state == State.NO_ACCESS -> Offer.INSTALL
+        else -> Offer.NONE
     }
 
     /** Entries of a list or tree answer; null when the answer is an error. */

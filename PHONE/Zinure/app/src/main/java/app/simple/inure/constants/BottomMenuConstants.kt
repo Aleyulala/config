@@ -151,6 +151,7 @@ object BottomMenuConstants {
             Pair(R.drawable.ic_select_all, R.string.select_all),
             divider,
             Pair(R.drawable.ic_refresh, R.string.refresh),
+            Pair(R.drawable.ic_people, R.string.zinure_profile),
             divider,
             Pair(R.drawable.ic_filter, R.string.filter),
             divider,
@@ -167,6 +168,7 @@ object BottomMenuConstants {
             Pair(R.drawable.ic_checklist, R.string.checklist),
             divider,
             Pair(R.drawable.ic_refresh, R.string.refresh),
+            Pair(R.drawable.ic_people, R.string.zinure_profile),
             divider,
             Pair(R.drawable.ic_filter, R.string.filter),
             divider,
@@ -179,6 +181,16 @@ object BottomMenuConstants {
     fun getGenericBottomMenuItems(): ArrayList<Pair<Int, Int>> {
         return genericBottomMenuItems.clone() as ArrayList<Pair<Int, Int>>
     }
+
+    /** Zinure: Disabled's menu, with Profile (another profile's disabled apps). */
+    fun getDisabledMenuItems(): ArrayList<Pair<Int, Int>> = arrayListOf(
+            refresh,
+            Pair(R.drawable.ic_people, R.string.zinure_profile),
+            divider,
+            Pair(R.drawable.ic_settings, R.string.preferences),
+            divider,
+            Pair(R.drawable.ic_search, R.string.search),
+    )
 
     fun getAllAppsBottomMenuItems(): ArrayList<Pair<Int, Int>> {
         return allAppsBottomMenuItems.clone() as ArrayList<Pair<Int, Int>>

@@ -5,6 +5,14 @@
 
     <uses-sdk tools:overrideLibrary="rikka.shizuku.api" />
 
+    <!-- Zinure: runs on TVs, on PCs and with a gamepad or keyboard as well (no touch screen needed). -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.GET_PACKAGE_SIZE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
@@ -15,6 +23,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Zinure: the one-pixel window of "Force apps to landscape". -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -61,6 +76,7 @@
 
     <application
         android:allowBackup="true"
+        android:banner="@drawable/zinure_tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="false"
         android:fullBackupContent="@xml/backup_rules"
@@ -102,6 +118,11 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Zinure: in the TV launcher's app row too. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
 
@@ -855,6 +876,40 @@
             android:foregroundServiceType="dataSync" />
 
         <!-- Zinure: gives the terminal's rish the Shizuku connection (same app only). -->
+        <!-- Zinure: Preferences -> Development, "keep on" switches. -->
+        <service
+            android:name=".zinure.guard.GuardService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps wireless debugging and accessibility services on, as the user asked in the app's settings" />
+        </service>
+
+        <receiver
+            android:name=".zinure.guard.GuardBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".zinure.guard.ZinureAdminReceiver"
+            android:description="@string/zinure_guard_admin_explain"
+            android:exported="true"
+            android:label="@string/zinure_dev_device_admin"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/zinure_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".zinure.rish.ShizukuBinderReceiver"
             android:exported="false">
@@ -915,6 +970,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/provider_paths" />
         </provider>
+
+        <!-- Zinure: gamepad, TV remote and keyboard support for every screen (A = select,
+             B = back, a ring around the focused item). Starts with the app; not reachable
+             from other apps. -->
+        <provider
+            android:name=".zinure.input.ZinureInput$Starter"
+            android:authorities="${applicationId}.zinure-input"
+            android:exported="false"
+            android:multiprocess="false" />
 
     </application>
 
