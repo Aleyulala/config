@@ -12,11 +12,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.ParcelFileDescriptor
-import app.simple.inure.BuildConfig
 
 /**
  * Zinure bridge: lets the Zinure of another profile read and write this
  * profile's shared storage through the shell (`content … --user N`).
+ * Declared by Zinure itself and by the small bridge APK (:bridge) that
+ * Zinure installs in Island / work profiles; the code is the same.
  *
  * Two locks, both needed:
  * - the manifest asks for INTERACT_ACROSS_USERS_FULL, which only the system,
@@ -36,7 +37,18 @@ class XferProvider : ContentProvider() {
         val uid = Binder.getCallingUid()
         if (!XferFiles.allowedCaller(uid)) throw SecurityException("Zinure bridge: only the shell (Shizuku) or root, not uid $uid")
         return XferFiles.Service(Environment.getExternalStorageDirectory(), android.os.Process.myUid() / 100000,
-                                 BuildConfig.VERSION_CODE.toLong(), ::hasAccess)
+                                 version(), ::hasAccess)
+    }
+
+    /** versionCode of the package this provider runs in: Zinure itself or the bridge APK. */
+    private fun version(): Long {
+        val c = context ?: return 0L
+        return try {
+            val info = c.packageManager.getPackageInfo(c.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        } catch (e: PackageManager.NameNotFoundException) {
+            0L
+        }
     }
 
     private fun hasAccess(): Boolean {

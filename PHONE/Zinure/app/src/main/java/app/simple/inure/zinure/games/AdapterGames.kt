@@ -1,0 +1,92 @@
+package app.simple.inure.zinure.games
+
+import android.content.pm.PackageInfo
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.recyclerview.widget.RecyclerView
+import app.simple.inure.R
+import app.simple.inure.apk.utils.PackageUtils.safeApplicationInfo
+import app.simple.inure.decorations.condensed.CondensedDynamicRippleConstraintLayout
+import app.simple.inure.decorations.overscroll.VerticalListViewHolder
+import app.simple.inure.decorations.typeface.TypeFaceTextView
+import app.simple.inure.decorations.views.AppIconImageView
+import app.simple.inure.glide.util.ImageLoader.loadAppIcon
+import app.simple.inure.interfaces.adapters.AdapterCallbacks
+import app.simple.inure.util.RecyclerViewUtils
+import com.bumptech.glide.Glide
+
+/**
+ * Zinure: the Oyunlar list, drawn with the rows of Inure's app lists ("Disabled",
+ * "Recently installed"). A hidden game is frozen, but its icon is drawn in colour and
+ * its name is not struck through: here, hidden is the normal state.
+ */
+class AdapterGames : RecyclerView.Adapter<VerticalListViewHolder>() {
+
+    var apps = arrayListOf<PackageInfo>()
+    /** Games Zinure unfroze to open (in the drawer until they are closed). */
+    var opened: Set<String> = emptySet()
+    var labels: Map<String, String> = emptyMap()
+    private var adapterCallbacks: AdapterCallbacks? = null
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VerticalListViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            RecyclerViewUtils.TYPE_HEADER -> Header(inflater.inflate(R.layout.zinure_adapter_header_games, parent, false))
+            else -> Holder(inflater.inflate(R.layout.adapter_recently_installed, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: VerticalListViewHolder, position_: Int) {
+        val position = position_ - 1
+        if (holder is Holder) {
+            val app = apps[position]
+            val pkg = app.packageName
+            holder.icon.transitionName = pkg
+            holder.icon.loadAppIcon(pkg, true)
+            holder.name.text = labels[pkg] ?: pkg
+            holder.packageId.text = pkg
+            val ctx = holder.itemView.context
+            holder.date.text = when {
+                !app.safeApplicationInfo.enabled -> ctx.getString(R.string.zinure_games_hidden)
+                pkg in opened -> ctx.getString(R.string.zinure_games_opened)
+                else -> ctx.getString(R.string.zinure_games_visible)
+            }
+            holder.container.setOnClickListener { adapterCallbacks?.onAppClicked(app, holder.icon) }
+            holder.container.setOnLongClickListener {
+                adapterCallbacks?.onAppLongPressed(app, holder.icon)
+                true
+            }
+        } else if (holder is Header) {
+            holder.total.text = holder.itemView.context.getString(R.string.zinure_games_total, apps.size)
+        }
+    }
+
+    override fun onViewRecycled(holder: VerticalListViewHolder) {
+        super.onViewRecycled(holder)
+        if (holder is Holder) Glide.with(holder.icon).clear(holder.icon)
+    }
+
+    override fun getItemCount() = apps.size + 1
+
+    override fun getItemViewType(position: Int) =
+        if (position == 0) RecyclerViewUtils.TYPE_HEADER else RecyclerViewUtils.TYPE_ITEM
+
+    override fun getItemId(position: Int) = position.toLong()
+
+    fun setOnItemClickListener(callbacks: AdapterCallbacks) {
+        adapterCallbacks = callbacks
+    }
+
+    inner class Holder(itemView: View) : VerticalListViewHolder(itemView) {
+        val icon: AppIconImageView = itemView.findViewById(R.id.adapter_recently_app_icon)
+        val name: TypeFaceTextView = itemView.findViewById(R.id.adapter_recently_app_name)
+        val packageId: TypeFaceTextView = itemView.findViewById(R.id.adapter_recently_app_package_id)
+        val date: TypeFaceTextView = itemView.findViewById(R.id.adapter_recently_date)
+        val container: CondensedDynamicRippleConstraintLayout = itemView.findViewById(R.id.adapter_recently_container)
+    }
+
+    inner class Header(itemView: View) : VerticalListViewHolder(itemView) {
+        val total: TypeFaceTextView = itemView.findViewById(R.id.adapter_total_apps)
+    }
+}

@@ -251,13 +251,14 @@ class HomeViewModel(application: Application) :
 
             list.add(Pair(R.drawable.ic_app_icon, R.string.apps))
 
+            // Zinure: games, next to the apps; hidden from the app drawer, opened from here
+            if (HomePreferences.isPanelVisible(HomePreferences.IS_ZINURE_GAMES_VISIBLE)) {
+                list.add(Pair(R.drawable.zinure_ic_games, R.string.zinure_games_title))
+            }
+
             if (HomePreferences.isPanelVisible(HomePreferences.IS_TERMINAL_VISIBLE)) {
                 list.add(Pair(R.drawable.ic_terminal, R.string.terminal))
             }
-
-            list.add(Pair(R.drawable.ic_archive, R.string.zinure_backup_title)) // Zinure
-            list.add(Pair(R.drawable.ic_people, R.string.zinure_files_title)) // Zinure
-            list.add(Pair(R.drawable.ic_compress, R.string.zinure_archive_title)) // Zinure
 
             if (HomePreferences.isPanelVisible(HomePreferences.IS_USAGE_STATISTICS_VISIBLE)) {
                 list.add(Pair(R.drawable.ic_stats, R.string.usage_statistics))
@@ -318,10 +319,24 @@ class HomeViewModel(application: Application) :
                 list.add(Pair(R.drawable.ic_adb, R.string.APKs))
             }
 
+            // Zinure: backup with data sits next to the APKs
+            if (HomePreferences.isPanelVisible(HomePreferences.IS_ZINURE_BACKUP_VISIBLE)) {
+                list.add(Pair(R.drawable.ic_archive, R.string.zinure_backup_title))
+            }
+
             if (AppUtils.isGithubFlavor() || AppUtils.isBetaFlavor()) {
                 if (ConfigurationPreferences.isUsingRoot() || ConfigurationPreferences.isUsingShizuku()) {
                     list.add(Pair(R.drawable.ic_recycling, R.string.debloat))
                 }
+            }
+
+            // Zinure: file tools, in the same group
+            if (HomePreferences.isPanelVisible(HomePreferences.IS_ZINURE_FILES_VISIBLE)) {
+                list.add(Pair(R.drawable.ic_people, R.string.zinure_files_title))
+            }
+
+            if (HomePreferences.isPanelVisible(HomePreferences.IS_ZINURE_ARCHIVE_VISIBLE)) {
+                list.add(Pair(R.drawable.ic_compress, R.string.zinure_archive_title))
             }
 
             list.add(Pair(0, 0)) // Divider
@@ -352,6 +367,7 @@ class HomeViewModel(application: Application) :
         viewModelScope.launch(Dispatchers.IO) {
             val list = arrayListOf<VisibilityCustomizationModel>()
 
+            list.add(VisibilityCustomizationModel(R.string.zinure_games_title, R.drawable.zinure_ic_games, HomePreferences.IS_ZINURE_GAMES_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.terminal, R.drawable.ic_terminal, HomePreferences.IS_TERMINAL_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.usage_statistics, R.drawable.ic_stats, HomePreferences.IS_USAGE_STATISTICS_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.analytics, R.drawable.ic_analytics, HomePreferences.IS_ANALYTICS_VISIBLE))
@@ -364,6 +380,9 @@ class HomeViewModel(application: Application) :
             list.add(VisibilityCustomizationModel(R.string.battery_optimization, R.drawable.ic_settings_power, HomePreferences.IS_BATTERY_OPTIMIZATION_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.boot_manager, R.drawable.ic_power_off, HomePreferences.IS_BOOT_MANAGER_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.APKs, R.drawable.ic_adb, HomePreferences.IS_APKS_VISIBLE))
+            list.add(VisibilityCustomizationModel(R.string.zinure_backup_title, R.drawable.ic_archive, HomePreferences.IS_ZINURE_BACKUP_VISIBLE))
+            list.add(VisibilityCustomizationModel(R.string.zinure_files_title, R.drawable.ic_people, HomePreferences.IS_ZINURE_FILES_VISIBLE))
+            list.add(VisibilityCustomizationModel(R.string.zinure_archive_title, R.drawable.ic_compress, HomePreferences.IS_ZINURE_ARCHIVE_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.preferences, R.drawable.ic_settings, HomePreferences.IS_PREFERENCES_VISIBLE))
 
             customizableMenuItems.postValue(list)
@@ -407,6 +426,10 @@ class HomeViewModel(application: Application) :
             HomePreferences.IS_BATTERY_OPTIMIZATION_VISIBLE,
             HomePreferences.IS_BOOT_MANAGER_VISIBLE,
             HomePreferences.IS_APKS_VISIBLE,
+            HomePreferences.IS_ZINURE_BACKUP_VISIBLE,
+            HomePreferences.IS_ZINURE_FILES_VISIBLE,
+            HomePreferences.IS_ZINURE_ARCHIVE_VISIBLE,
+            HomePreferences.IS_ZINURE_GAMES_VISIBLE,
             HomePreferences.IS_PREFERENCES_VISIBLE
                 -> {
                 loadItems()

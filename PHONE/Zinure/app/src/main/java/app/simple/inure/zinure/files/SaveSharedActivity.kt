@@ -11,7 +11,6 @@ import android.view.View
 import androidx.core.content.IntentCompat
 import app.simple.inure.R
 import app.simple.inure.util.PermissionUtils.areStoragePermissionsGranted
-import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -27,17 +26,10 @@ import java.io.File
  */
 class SaveSharedActivity : ZinureToolActivity() {
 
-    private lateinit var closeButton: MaterialButton
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screen({
-            addView(text(22f, true).apply { setText(R.string.zinure_share_title) })
-            addView(text(13f).apply { setText(R.string.zinure_share_hint); alpha = 0.8f })
-            modeView = text(12f).apply { alpha = 0.7f }.also { addView(it) }
-            closeButton = button(R.string.zinure_share_close, outlined = false).also { addView(it) }
-        }, View(this), footerLines = 14)
-        closeButton.setOnClickListener { finish() }
+        screen(R.drawable.ic_share, R.string.zinure_share_title, R.string.zinure_share_hint, logInline = true, showAccess = false) {}
+        setMenu(listOf(MenuItem(R.drawable.ic_close, R.string.zinure_share_close) { finish() }), standard = false)
 
         val all = sharedUris(intent)
         // Only content:// links of other apps (see UriGuard).
@@ -66,10 +58,6 @@ class SaveSharedActivity : ZinureToolActivity() {
             }
             log(getString(R.string.zinure_share_done, saved, uris.size))
         }
-    }
-
-    override fun onBusyChanged() {
-        if (::closeButton.isInitialized) closeButton.isEnabled = !busy
     }
 
     private fun sharedUris(intent: Intent): List<Uri> {
