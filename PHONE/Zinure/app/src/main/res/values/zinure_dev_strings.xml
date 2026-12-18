@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the toggles of Preferences → Development (DevelopmentPreferences), which Inure writes in English in code. -->
+<resources>
+    <string name="zinure_dev_webview_xml">Use WebView for XML Preview</string>
+    <string name="zinure_dev_webview_xml_desc">Use WebView for XML Preview instead of TextView.</string>
+    <string name="zinure_dev_hide_indicators">Hide Text View Indicators</string>
+    <string name="zinure_dev_hide_indicators_desc">Hides the indicators in the settings, dialogs and various other places in the app.</string>
+    <string name="zinure_dev_music">Enable Music</string>
+    <string name="zinure_dev_music_desc">Enable music player in the app.</string>
+    <string name="zinure_dev_crash_handler">Disable Native Crash Handler</string>
+    <string name="zinure_dev_crash_handler_desc">Disable native crash handler of the app and let system handle crash reports.</string>
+    <string name="zinure_dev_image_caching">Disable Image Caching</string>
+    <string name="zinure_dev_image_caching_desc">Disable image caching to save memory but at the cost of higher CPU usage due to regeneration of all image data everytime they\'re loaded.</string>
+    <string name="zinure_dev_hover_animation">Enable Hover Animation</string>
+    <string name="zinure_dev_hover_animation_desc">Enable scale animation on hover on all views in the app.</string>
+    <string name="zinure_dev_center_bottom_menu">Center Bottom Menu</string>
+    <string name="zinure_dev_center_bottom_menu_desc">Center gravity for the bottom menus in the app.</string>
+    <string name="zinure_dev_battery_switch">Enable Alternative Battery Optimization Switch</string>
+    <string name="zinure_dev_battery_switch_desc">Enable alternative battery optimization switcher popup in the app.</string>
+    <string name="zinure_dev_album_art_file">Load Album Art From File</string>
+    <string name="zinure_dev_album_art_file_desc">Load album art from file instead of using MediaStore.\n\nThis will increase the memory and time taken to load album art but will significantly improve the album art quality and animation performance.</string>
+    <string name="zinure_dev_old_usage_stats">Use Old Style Usage Stats Panel</string>
+    <string name="zinure_dev_old_usage_stats_desc">Use old raw data style usage stats panel instead of the current one.</string>
+    <string name="zinure_dev_bitmap_metadata">Add Bitmap To Metadata</string>
+    <string name="zinure_dev_bitmap_metadata_desc">Add bitmap to the metadata of MusicPlayerService. Useful for ROMs that shows Album Art on Lock Screen or if widgets are not showing the album art.</string>
+    <string name="zinure_dev_transparent_status">Disable Transparent Status</string>
+    <string name="zinure_dev_transparent_status_desc">Disable transparent status bar in the app. This will make the status bar opaque.</string>
+    <string name="zinure_dev_installer_pages">Load All Installer Pages</string>
+    <string name="zinure_dev_installer_pages_desc">Load all installer pages at once, reduces initial performance but improves scrolling performance.</string>
+    <string name="zinure_dev_notch_area">Enable Notch Area</string>
+    <string name="zinure_dev_notch_area_desc">Enable notch area in the app. This will make the app render in the notch cutout area (Android Version >= P 9.0).\n\nMay cause navigation bar overlapping issue.</string>
+    <string name="zinure_dev_text_selection">Enable Text Selection</string>
+    <string name="zinure_dev_text_selection_desc">Enable selection on texts in Details panels\n\nCaution: causes various issues with the app.</string>
+    <string name="zinure_dev_terminal_greeting">Show Greeting In Terminal</string>
+    <string name="zinure_dev_terminal_greeting_desc">Show greeting in terminal STDOUT when terminal is opened.</string>
+    <string name="zinure_dev_old_scrolling_dialogs">Use Old Style Scrolling Behavior Dialogs</string>
+    <string name="zinure_dev_old_scrolling_dialogs_desc">Use old style scrolling behavior dialog instead of the current one.</string>
+    <string name="zinure_dev_alt_audio_player">Use Alternate Audio Player Interface</string>
+    <string name="zinure_dev_alt_audio_player_desc">Use alternate audio player interface with full screen album art and lyrics view\n\nOnly portrait mode is supported.</string>
+    <string name="zinure_dev_popup_padding">Padding Less Popup Menus</string>
+    <string name="zinure_dev_popup_padding_desc">Remove padding from popup menus.</string>
+    <string name="zinure_dev_nav_divider">Hide Divider On Navigation Bar</string>
+    <string name="zinure_dev_nav_divider_desc">Hide divider on navigation bar in the app (Android Version >= P 9.0).</string>
+    <string name="zinure_dev_pause_image_loader">Pause Image Loader</string>
+    <string name="zinure_dev_pause_image_loader_desc">Pause image loader in the app when fast scroller is being dragged to improve list performance.</string>
+    <string name="zinure_dev_expand_home_header">Expand Home Header</string>
+    <string name="zinure_dev_expand_home_header_desc">Expand header in the home screen of the app.</string>
+    <string name="zinure_dev_colorful_highlight">Use Colorful Highlight</string>
+    <string name="zinure_dev_colorful_highlight_desc">Use colorful static backgrounds in the menu containers as well if colorful icons are enabled with static backgrounds.</string>
+    <string name="zinure_dev_peristyle">Use Peristyle Interface</string>
+    <string name="zinure_dev_peristyle_desc">Use basic Peristyle Interface in the music panel of the app.</string>
+    <string name="zinure_dev_corresponding_color">Use Corresponding Color while Highlighting</string>
+    <string name="zinure_dev_corresponding_color_desc">Use corresponding color on highlight buttons instead of the default accent color in Debloat panel.</string>
+    <string name="zinure_dev_launcher_refresh">Refresh Apps List Using Launcher Service</string>
+    <string name="zinure_dev_launcher_refresh_desc">Automatically refresh apps\' list using launcher service whenever any state of any app changes in the device.</string>
+    <string name="zinure_dev_chips_checked_icon">Hide Chips Checked Icon</string>
+    <string name="zinure_dev_chips_checked_icon_desc">Hide the checked icon in the chips in the app. This should make the chips look cleaner.</string>
+    <string name="zinure_dev_warning">Using development features may cause unexpected behaviors in the app, use these toggles at your own discretion. These features are experimental and may also be removed from the app in future.</string>
+</resources>
