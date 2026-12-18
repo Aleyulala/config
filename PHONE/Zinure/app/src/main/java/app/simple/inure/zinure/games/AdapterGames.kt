@@ -4,6 +4,7 @@ import android.content.pm.PackageInfo
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.recyclerview.widget.RecyclerView
 import app.simple.inure.R
 import app.simple.inure.apk.utils.PackageUtils.safeApplicationInfo
@@ -17,14 +18,14 @@ import app.simple.inure.util.RecyclerViewUtils
 import com.bumptech.glide.Glide
 
 /**
- * Zinure: the Oyunlar list, drawn with the rows of Inure's app lists ("Disabled",
- * "Recently installed"). A hidden game is frozen, but its icon is drawn in colour and
- * its name is not struck through: here, hidden is the normal state.
+ * Zinure: the list of the Oyunlar and Gizleyici panels ([shelf]), drawn with the rows of
+ * Inure's app lists ("Disabled", "Recently installed"). A hidden app is frozen, but its icon
+ * is drawn in colour and its name is not struck through: here, hidden is the normal state.
  */
-class AdapterGames : RecyclerView.Adapter<VerticalListViewHolder>() {
+class AdapterGames(private val shelf: Shelf) : RecyclerView.Adapter<VerticalListViewHolder>() {
 
     var apps = arrayListOf<PackageInfo>()
-    /** Games Zinure unfroze to open (in the drawer until they are closed). */
+    /** Apps Zinure unfroze to open (in the drawer until they are closed). */
     var opened: Set<String> = emptySet()
     var labels: Map<String, String> = emptyMap()
     private var adapterCallbacks: AdapterCallbacks? = null
@@ -58,7 +59,12 @@ class AdapterGames : RecyclerView.Adapter<VerticalListViewHolder>() {
                 true
             }
         } else if (holder is Header) {
-            holder.total.text = holder.itemView.context.getString(R.string.zinure_games_total, apps.size)
+            val ctx = holder.itemView.context
+            holder.icon.setImageResource(shelf.icon)
+            holder.icon.contentDescription = ctx.getString(shelf.title)
+            holder.title.setText(shelf.title)
+            holder.hint.setText(shelf.hint)
+            holder.total.text = ctx.getString(shelf.total, apps.size)
         }
     }
 
@@ -87,6 +93,9 @@ class AdapterGames : RecyclerView.Adapter<VerticalListViewHolder>() {
     }
 
     inner class Header(itemView: View) : VerticalListViewHolder(itemView) {
+        val icon: ImageView = itemView.findViewById(R.id.zinure_shelf_icon)
+        val title: TypeFaceTextView = itemView.findViewById(R.id.zinure_shelf_title)
+        val hint: TypeFaceTextView = itemView.findViewById(R.id.zinure_games_hint)
         val total: TypeFaceTextView = itemView.findViewById(R.id.adapter_total_apps)
     }
 }

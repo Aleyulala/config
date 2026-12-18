@@ -7,7 +7,7 @@
     <string name="zinure_games_add">Add game</string>
     <string name="zinure_games_pick_title">Hide in the app drawer</string>
     <string name="zinure_games_is_game">%1$s · game</string>
-    <string name="zinure_games_none_to_add">No app to add: only apps you installed can be added (not Zinure, Shizuku, the launcher or system apps).</string>
+    <string name="zinure_games_none_to_add">No app to add: only apps you installed that are not in Games or Hider yet can be added (not Zinure, Shizuku, the launcher or system apps).</string>
     <string name="zinure_games_hidden">Hidden in the app drawer</string>
     <string name="zinure_games_visible">In the app drawer</string>
     <string name="zinure_games_opened">Open · hidden again once closed</string>

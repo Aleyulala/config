@@ -7,7 +7,7 @@
     <string name="zinure_games_add">Oyun ekle</string>
     <string name="zinure_games_pick_title">Çekmecede gizlenecek oyunlar</string>
     <string name="zinure_games_is_game">%1$s · oyun</string>
-    <string name="zinure_games_none_to_add">Eklenecek uygulama yok: yalnız sizin kurduğunuz uygulamalar eklenebilir (Zinure, Shizuku, ana ekran uygulaması ve sistem uygulamaları değil).</string>
+    <string name="zinure_games_none_to_add">Eklenecek uygulama yok: yalnız sizin kurduğunuz ve Oyunlar\'da ya da Gizleyici\'de olmayan uygulamalar eklenebilir (Zinure, Shizuku, ana ekran uygulaması ve sistem uygulamaları değil).</string>
     <string name="zinure_games_hidden">Çekmecede gizli</string>
     <string name="zinure_games_visible">Çekmecede görünüyor</string>
     <string name="zinure_games_opened">Açık · kapanınca yeniden gizlenecek</string>

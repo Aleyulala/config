@@ -22,6 +22,11 @@ object GameCommands {
             "app.zinure", "app.zinure.bridge",
             "moe.shizuku.privileged.api", "moe.shizuku.manager", "rikka.sui",
             "com.android.settings", "com.android.vending", "com.android.systemui",
+            // Work-profile managers: hidden, the profile and its apps cannot be reached.
+            "com.oasisfeng.island", "com.oasisfeng.island.fdroid", "net.typeblog.shelter",
+            // Root managers.
+            "com.topjohnwu.magisk", "io.github.huskydg.magisk", "io.github.vvb2060.magisk",
+            "me.weishu.kernelsu", "com.rifsxd.ksunext", "me.bmax.apatch",
     )
 
     private fun checked(pkg: String): String {
@@ -66,7 +71,7 @@ object GameCommands {
 
     /**
      * Whether an app may be offered in "Oyun ekle": an app the user installed (not a system
-     * app), not one of [NEVER_HIDE], not the launcher in use ([homePackages]).
+     * app), not one of [NEVER_HIDE], not the launcher or the keyboard in use ([homePackages]).
      */
     fun canHide(pkg: String, isSystem: Boolean, homePackages: Set<String>): Boolean =
         BackupCommands.isValidPackageName(pkg) && !isSystem && pkg !in NEVER_HIDE && pkg !in homePackages

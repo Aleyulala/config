@@ -125,10 +125,8 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         addView(ui.grid(tiles.toList()))
     }
 
-    /** An AlertDialog builder whose dialogs take Inure's dialog look. */
-    protected fun dialog(): AlertDialog.Builder = object : AlertDialog.Builder(this) {
-        override fun create(): AlertDialog = super.create().also { d -> d.setOnShowListener { ui.style(d) } }
-    }
+    /** An AlertDialog builder whose dialogs take Inure's dialog look from their first frame. */
+    protected fun dialog(): AlertDialog.Builder = ui.dialog()
 
     /** The position of a tapped list row in the adapter (the list has a header above its rows). */
     protected fun ListView.row(position: Int): Int = position - headerViewsCount
@@ -217,7 +215,6 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             .setNegativeButton(R.string.zinure_files_m_cancel, null)
             .create()
         d.setOnShowListener {
-            ui.style(d)
             field.requestFocus()
             field.post { getSystemService(InputMethodManager::class.java)?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) }
         }

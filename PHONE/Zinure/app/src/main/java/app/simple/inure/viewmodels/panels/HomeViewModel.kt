@@ -356,6 +356,11 @@ class HomeViewModel(application: Application) :
                 list.add(Pair(R.drawable.ic_settings, R.string.preferences))
             }
 
+            // Zinure: the hider, next to the preferences at the bottom
+            if (HomePreferences.isPanelVisible(HomePreferences.IS_ZINURE_HIDER_VISIBLE)) {
+                list.add(Pair(R.drawable.ic_visibility_off, R.string.zinure_hider_title))
+            }
+
             // Add a last divider
             list.add(Pair(0, 0))
 
@@ -384,6 +389,7 @@ class HomeViewModel(application: Application) :
             list.add(VisibilityCustomizationModel(R.string.zinure_files_title, R.drawable.ic_people, HomePreferences.IS_ZINURE_FILES_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.zinure_archive_title, R.drawable.ic_compress, HomePreferences.IS_ZINURE_ARCHIVE_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.preferences, R.drawable.ic_settings, HomePreferences.IS_PREFERENCES_VISIBLE))
+            list.add(VisibilityCustomizationModel(R.string.zinure_hider_title, R.drawable.ic_visibility_off, HomePreferences.IS_ZINURE_HIDER_VISIBLE))
 
             customizableMenuItems.postValue(list)
         }
@@ -430,6 +436,7 @@ class HomeViewModel(application: Application) :
             HomePreferences.IS_ZINURE_FILES_VISIBLE,
             HomePreferences.IS_ZINURE_ARCHIVE_VISIBLE,
             HomePreferences.IS_ZINURE_GAMES_VISIBLE,
+            HomePreferences.IS_ZINURE_HIDER_VISIBLE,
             HomePreferences.IS_PREFERENCES_VISIBLE
                 -> {
                 loadItems()

@@ -46,7 +46,8 @@ class GameCommandsTest {
         assertTrue(GameCommands.canHide("com.example.game", isSystem = false, homePackages = homes))
         assertFalse(GameCommands.canHide("com.example.game", isSystem = true, homePackages = homes))
         assertFalse(GameCommands.canHide("com.vivo.launcher", isSystem = false, homePackages = homes))
-        for (p in listOf("app.zinure", "app.zinure.bridge", "moe.shizuku.privileged.api", "rikka.sui", "com.android.vending")) {
+        for (p in listOf("app.zinure", "app.zinure.bridge", "moe.shizuku.privileged.api", "rikka.sui", "com.android.vending",
+                         "com.oasisfeng.island", "net.typeblog.shelter", "com.topjohnwu.magisk", "me.weishu.kernelsu")) {
             assertFalse(p, GameCommands.canHide(p, isSystem = false, homePackages = homes))
         }
     }

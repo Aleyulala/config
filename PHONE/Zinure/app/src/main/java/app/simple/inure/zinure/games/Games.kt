@@ -27,17 +27,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Zinure "Oyunlar": a panel of the home screen next to "Uygulamalar", drawn as Inure's app
- * lists. "Oyun ekle" picks apps; they are taken out of the launcher's app drawer
- * ([GameCommands.hide]) and opened from here: a tap unfreezes the game and starts it.
- * Once the game is no longer running, coming back here hides it again (a running game is
+ * Zinure "Oyunlar" and "Gizleyici" ([Shelf]): panels of the home screen drawn as Inure's app
+ * lists. "Oyun ekle" / "Uygulama ekle" picks apps; they are taken out of the launcher's app
+ * drawer ([GameCommands.hide]) and opened from here: a tap unfreezes the app and starts it.
+ * Once it is no longer running, coming back to either panel hides it again (a running app is
  * never stopped for that; "Şimdi gizle" in its menu does it at once and closes it).
- * Only games of this user (this profile) are handled.
+ * Only apps of this user (this profile) are handled.
  */
 class Games : ScopedFragment() {
 
     private lateinit var recyclerView: CustomVerticalRecyclerView
-    private val adapter = AdapterGames()
+    private val shelf: Shelf by lazy {
+        runCatching { Shelf.valueOf(requireArguments().getString(SHELF)!!) }.getOrDefault(Shelf.GAMES)
+    }
+    private val adapter by lazy { AdapterGames(shelf) }
     private var busy = false
 
     private val user get() = android.os.Process.myUid() / 100000
@@ -59,7 +62,7 @@ class Games : ScopedFragment() {
         (view.parent as? ViewGroup)?.doOnPreDraw { startPostponedEnterTransition() }
 
         val menu = arrayListOf(
-                Pair(R.drawable.ic_add, R.string.zinure_games_add),
+                Pair(R.drawable.ic_add, shelf.add),
                 Pair(-1, -1),
                 Pair(R.drawable.ic_refresh, R.string.refresh),
                 Pair(-1, -1),
@@ -79,7 +82,7 @@ class Games : ScopedFragment() {
 
     override fun onResume() {
         super.onResume()
-        // Back from a game: hide again what Zinure opened and is not running any more.
+        // Back from an app: hide again what Zinure opened and is not running any more.
         refresh(rehide = true)
     }
 
@@ -87,14 +90,14 @@ class Games : ScopedFragment() {
 
     private fun refresh(rehide: Boolean) {
         lifecycleScope.launch {
-            if (rehide && GameStore.opened().isNotEmpty()) hideClosedGames()
+            if (rehide && Shelf.values().any { it.opened().isNotEmpty() }) hideClosedApps()
             val pm = requireContext().packageManager
             val (apps, labels) = withContext(Dispatchers.IO) {
                 val list = ArrayList<PackageInfo>()
-                for (pkg in GameStore.games()) {
-                    // Frozen games are disabled: without this flag they are not found.
+                for (pkg in shelf.apps()) {
+                    // Frozen apps are disabled: without this flag they are not found.
                     val info = runCatching { packageInfo(pm, pkg) }.getOrNull()
-                    if (info == null) GameStore.remove(pkg) else list.add(info)
+                    if (info == null) shelf.remove(pkg) else list.add(info)
                 }
                 val names = list.associate { it.packageName to label(pm, it.applicationInfo) }
                 list.sortBy { names[it.packageName]?.lowercase() }
@@ -102,7 +105,7 @@ class Games : ScopedFragment() {
             }
             if (!isAdded) return@launch
             adapter.labels = labels
-            adapter.opened = GameStore.opened()
+            adapter.opened = shelf.opened()
             adapter.apps = apps
             @Suppress("NotifyDataSetChanged")
             adapter.notifyDataSetChanged()
@@ -128,7 +131,7 @@ class Games : ScopedFragment() {
     } catch (e: PrivShell.Unavailable) {
         if (isAdded) {
             val why = PrivShell.explain(requireContext(), e).joinToString("\n")
-            showWarning(getString(R.string.zinure_games_need_shell, why), goBack = false)
+            showWarning(getString(shelf.needShell, why), goBack = false)
         }
         null
     }
@@ -144,18 +147,20 @@ class Games : ScopedFragment() {
         return ok
     }
 
-    private suspend fun hideClosedGames() {
-        val opened = GameStore.opened().filter { it in GameStore.games() }
+    /** Hides again the apps of both lists that Zinure opened and that are no longer running. */
+    private suspend fun hideClosedApps() {
+        val opened = Shelf.values().flatMap { s -> s.opened().filter { it in s.apps() }.map { s to it } }
         if (opened.isEmpty()) return
+        val pkgs = opened.map { it.second }.distinct()
         val self = requireContext().packageName
         val sh = runCatching { withContext(Dispatchers.IO) { PrivShell.obtain() } }.getOrNull() ?: return
-        // Null when it cannot be told which games run: then nothing is hidden (hiding closes a game).
+        // Null when it cannot be told which apps run: then nothing is hidden (hiding closes an app).
         val running = withContext(Dispatchers.IO) {
-            runCatching { GameCommands.parseRunning(sh.run(GameCommands.running(opened, self)).output.orEmpty(), opened) }.getOrNull()
+            runCatching { GameCommands.parseRunning(sh.run(GameCommands.running(pkgs, self)).output.orEmpty(), pkgs) }.getOrNull()
         } ?: return
-        for (pkg in opened) {
+        for ((s, pkg) in opened) {
             if (pkg in running) continue
-            if (setState(sh, GameCommands.hide(pkg, user), pkg)) GameStore.markHidden(pkg)
+            if (setState(sh, GameCommands.hide(pkg, user), pkg)) s.markHidden(pkg)
         }
     }
 
@@ -180,7 +185,7 @@ class Games : ScopedFragment() {
         if (!enabled) {
             val sh = shell() ?: return@work
             if (!setState(sh, GameCommands.show(pkg, user), pkg)) return@work
-            GameStore.markOpened(pkg)
+            shelf.markOpened(pkg)
         }
         if (!isAdded) return@work
         val intent = pm.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -194,9 +199,9 @@ class Games : ScopedFragment() {
         val pkg = app.packageName
         val hidden = app.applicationInfo?.enabled == false
         val items = ArrayList<Pair<Int, () -> Unit>>()
-        items += R.string.zinure_games_play to { play(pkg) }
-        if (!hidden) items += R.string.zinure_games_hide_now to { hideNow(pkg) }
-        items += R.string.zinure_games_remove to { removeGame(pkg, hidden) }
+        items += shelf.open to { play(pkg) }
+        if (!hidden) items += shelf.hideNow to { hideNow(pkg) }
+        items += shelf.remove to { removeGame(pkg, hidden) }
         items += R.string.app_information to { openAppInfo(app, icon) }
         dialog()
             .setTitle(adapter.labels[pkg] ?: pkg)
@@ -207,7 +212,7 @@ class Games : ScopedFragment() {
     /** Hides [pkg] at once; a running game is closed by that. */
     private fun hideNow(pkg: String) = work {
         val sh = shell() ?: return@work
-        if (setState(sh, GameCommands.hide(pkg, user), pkg)) GameStore.markHidden(pkg)
+        if (setState(sh, GameCommands.hide(pkg, user), pkg)) shelf.markHidden(pkg)
         refresh(rehide = false)
     }
 
@@ -217,37 +222,45 @@ class Games : ScopedFragment() {
             val sh = shell() ?: return@work
             if (!setState(sh, GameCommands.show(pkg, user), pkg)) return@work
         }
-        GameStore.remove(pkg)
+        shelf.remove(pkg)
         refresh(rehide = false)
     }
 
-    /** "Oyun ekle": apps this user installed and can open, games first; chosen ones are hidden. */
+    /**
+     * "Oyun ekle" / "Uygulama ekle": apps this user installed and can open, not on either list
+     * yet (games first in Oyunlar); chosen ones are hidden.
+     */
     private fun pickGames() = work {
         val ctx = requireContext()
         val pm = ctx.packageManager
         val candidates = withContext(Dispatchers.IO) {
+            // The launchers and the keyboard in use: hidden, the phone could not be used.
+            val keyboard = runCatching {
+                android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+                    ?.substringBefore('/')
+            }.getOrNull()
             val homes = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-                .map { it.activityInfo.packageName }.toSet()
-            val have = GameStore.games()
+                .map { it.activityInfo.packageName }.toSet() + listOfNotNull(keyboard)
+            val have = Shelf.allApps()
             pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                 .map { it.activityInfo.applicationInfo }
                 .distinctBy { it.packageName }
                 .filter { it.packageName !in have }
                 .filter { GameCommands.canHide(it.packageName, it.flags and ApplicationInfo.FLAG_SYSTEM != 0, homes) }
                 .map { Triple(it.packageName, label(pm, it), isGame(it)) }
-                .sortedWith(compareBy({ !it.third }, { it.second.lowercase() }))
+                .sortedWith(compareBy({ shelf.gamesFirst && !it.third }, { it.second.lowercase() }))
         }
         if (!isAdded) return@work
         if (candidates.isEmpty()) {
             Toast.makeText(ctx, R.string.zinure_games_none_to_add, Toast.LENGTH_LONG).show()
             return@work
         }
-        val labels = candidates.map { (_, name, game) -> if (game) getString(R.string.zinure_games_is_game, name) else name }
+        val labels = candidates.map { (_, name, game) -> if (game && shelf.gamesFirst) getString(R.string.zinure_games_is_game, name) else name }
         val checked = BooleanArray(candidates.size)
         dialog()
-            .setTitle(R.string.zinure_games_pick_title)
+            .setTitle(shelf.pickTitle)
             .setMultiChoiceItems(labels.toTypedArray(), checked) { _, which, on -> checked[which] = on }
-            .setPositiveButton(R.string.zinure_games_add) { _, _ ->
+            .setPositiveButton(shelf.add) { _, _ ->
                 val chosen = candidates.filterIndexed { i, _ -> checked[i] }.map { it.first }
                 if (chosen.isNotEmpty()) addGames(chosen)
             }
@@ -264,7 +277,7 @@ class Games : ScopedFragment() {
         }
 
     private fun addGames(pkgs: List<String>) = work {
-        GameStore.add(pkgs)
+        shelf.add(pkgs)
         val sh = shell()
         if (sh != null) {
             for (pkg in pkgs) setState(sh, GameCommands.hide(pkg, user), pkg)
@@ -272,16 +285,16 @@ class Games : ScopedFragment() {
         refresh(rehide = false)
     }
 
-    /** An AlertDialog in Inure's dialog look. */
-    private fun dialog(): AlertDialog.Builder = object : AlertDialog.Builder(requireContext()) {
-        override fun create(): AlertDialog = super.create().also { d ->
-            d.setOnShowListener { runCatching { ZinureUi(requireContext()).style(d) } }
-        }
-    }
+    /** An AlertDialog in Inure's dialog look from its first frame. */
+    private fun dialog(): AlertDialog.Builder = ZinureUi(requireContext()).dialog()
 
     companion object {
-        fun newInstance(): Games = Games().apply { arguments = Bundle() }
+        private const val SHELF = "zinure_shelf"
 
-        const val TAG = "zinure_games"
+        fun newInstance(shelf: Shelf = Shelf.GAMES): Games = Games().apply {
+            arguments = Bundle().apply { putString(SHELF, shelf.name) }
+        }
+
+        val TAG = Shelf.GAMES.tag
     }
 }

@@ -20,6 +20,7 @@ import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.CheckedTextView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import app.simple.inure.R
@@ -264,7 +265,20 @@ class ZinureUi(private val ctx: Context) {
         setPadding(dpi(16), dpi(10), dpi(16), dpi(10))
     }
 
-    /** Gives a shown dialog Inure's dialog look: theme surface with its corners, bold title, accent buttons. */
+    /**
+     * An AlertDialog builder whose dialogs have Inure's look ([style]) before they are first
+     * drawn. Styled only once shown, a plain dialog first flashed in the middle of the screen
+     * and then jumped to the bottom, as if two dialogs opened one after the other.
+     */
+    fun dialog(): AlertDialog.Builder = object : AlertDialog.Builder(ctx) {
+        override fun create(): AlertDialog = super.create().also { d ->
+            // Builds the dialog's views now, so that they can be styled before show().
+            d.create()
+            runCatching { style(d) }
+        }
+    }
+
+    /** Gives a dialog Inure's dialog look: theme surface with its corners, bold title, accent buttons. */
     fun style(d: AlertDialog) {
         d.window?.apply {
             // As Inure's menus (its bottom sheets): along the bottom of the screen, sliding up.
@@ -304,6 +318,15 @@ class ZinureUi(private val ctx: Context) {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
             setPadding(paddingLeft, paddingTop, paddingRight, dpi(10))
+            // The check-box rows of setMultiChoiceItems take their colours from the system's
+            // light or dark mode, not from Inure's theme: dark text on a dark sheet otherwise.
+            setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View?, child: View?) {
+                    (child as? CheckedTextView)?.let { choiceRow(it) }
+                }
+
+                override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+            })
         }
         for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
             d.getButton(which)?.apply {
@@ -313,6 +336,15 @@ class ZinureUi(private val ctx: Context) {
                 font(BOLD)?.let { typeface = it }
             }
         }
+    }
+
+    /** A check-box row of a dialog list in the theme's colours. */
+    fun choiceRow(row: CheckedTextView) {
+        row.setTextColor(c.primary)
+        row.checkMarkTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(c.accentOnCard, c.secondary))
+        font(REGULAR)?.let { row.typeface = it }
     }
 
     companion object {

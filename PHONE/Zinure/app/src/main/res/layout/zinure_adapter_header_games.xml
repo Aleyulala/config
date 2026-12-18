@@ -18,7 +18,7 @@
         android:orientation="horizontal">
 
         <app.simple.inure.decorations.theme.ThemeIcon
-            android:id="@+id/imageView4"
+            android:id="@+id/zinure_shelf_icon"
             android:layout_width="@dimen/adapter_header_icon_size"
             android:layout_height="@dimen/adapter_header_icon_size"
             android:layout_gravity="center_vertical"
@@ -28,7 +28,7 @@
             app:tintType="accent" />
 
         <app.simple.inure.decorations.typeface.TypeFaceTextView
-            android:id="@+id/typeFaceTextView02"
+            android:id="@+id/zinure_shelf_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
