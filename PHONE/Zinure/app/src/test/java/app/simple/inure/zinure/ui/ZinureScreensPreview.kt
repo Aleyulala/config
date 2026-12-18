@@ -63,6 +63,12 @@ class ZinureScreensPreview {
         assertTrue(f.length() > 0)
     }
 
+    private fun firstList(v: View): android.widget.ListView? {
+        if (v is android.widget.ListView) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstList(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
     private fun settle(v: View) {
         v.clearAnimation()
         if (v is android.view.ViewGroup) {
@@ -179,10 +185,19 @@ class ZinureScreensPreview {
                     app.simple.inure.zinure.files.XferFiles.Entry("Telegram", true, 0, 0),
                     zipEntry,
                     app.simple.inure.zinure.files.XferFiles.Entry("notlar.tar.gz", false, 300_000, 0),
-                    app.simple.inure.zinure.files.XferFiles.Entry("foto.jpg", false, 2_400_000, 0),
+                    app.simple.inure.zinure.files.XferFiles.Entry("foto.jpg", false, 2_400_000, 1_765_000_000),
+                    app.simple.inure.zinure.files.XferFiles.Entry("tatil.mp4", false, 310_000_000, 1_765_000_000),
+                    app.simple.inure.zinure.files.XferFiles.Entry("sarki.mp3", false, 7_800_000, 1_765_000_000),
+                    app.simple.inure.zinure.files.XferFiles.Entry("Oyun.apk", false, 96_000_000, 1_765_000_000),
+                    app.simple.inure.zinure.files.XferFiles.Entry("fatura.pdf", false, 180_000, 1_765_000_000),
+                    app.simple.inure.zinure.files.XferFiles.Entry("notlar.txt", false, 4_000, 1_765_000_000),
+                    app.simple.inure.zinure.files.XferFiles.Entry("veri.bin", false, 64_000, 0),
             ))
             call(a, ar, "showRows")
             shoot(a, "$prefix-archive-browse")
+            // The files further down: each kind with its own colour, kind line and size | date.
+            firstList(a.window.decorView)!!.setSelection(3)
+            shoot(a, "$prefix-archive-files")
             callWith(a, ar, "localActions", zipEntry, File("/storage/emulated/0/Download/oyun-yedek.zip"))
             shootDialog("$prefix-archive-menu", a)
             // An archive open in place: ".." closes it.
@@ -199,6 +214,9 @@ class ZinureScreensPreview {
             shoot(a, "$prefix-archive")
             call(a, ar, "chooseSource")
             shootDialog("$prefix-dialog", a)
+            // The Konum line: storage volumes (with storage access; without it the line only logs why).
+            org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
             call(a, ar, "chooseVolume")
             shootDialog("$prefix-volumes", a)
         }

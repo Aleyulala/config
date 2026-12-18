@@ -146,7 +146,11 @@ class ZinureUi(private val ctx: Context) {
             }
 
         init {
-            view.findViewById<ImageView>(R.id.zinure_tile_icon).setImageResource(icon)
+            view.findViewById<View>(R.id.zinure_tile_square).backgroundTintList = ColorStateList.valueOf(c.accent)
+            view.findViewById<ImageView>(R.id.zinure_tile_icon).apply {
+                setImageResource(icon)
+                imageTintList = ColorStateList.valueOf(c.onAccent)
+            }
             text = ctx.getString(textRes)
         }
 
@@ -199,7 +203,39 @@ class ZinureUi(private val ctx: Context) {
      * through it, never through a position.
      */
     data class Row(val icon: Int, val title: CharSequence, val sub: CharSequence? = null, val accent: Boolean = false,
-                   val dim: Boolean = false, val tag: Any? = null)
+                   val dim: Boolean = false, val tag: Any? = null, val color: Int? = null,
+                   val kind: CharSequence? = null)
+
+    /** Kinds of files, each with its icon and the colour of its rounded square. */
+    enum class Kind(val icon: Int, val color: Int, val label: Int) {
+        // Colours keep a white icon readable (contrast 3.5 and more).
+        ARCHIVE(R.drawable.ic_archive, 0xFFB86E0E.toInt(), R.string.zinure_kind_archive),
+        APK(R.drawable.ic_android, 0xFF23874B.toInt(), R.string.zinure_kind_apk),
+        IMAGE(R.drawable.zinure_ic_image, 0xFFD14A7C.toInt(), R.string.zinure_kind_image),
+        VIDEO(R.drawable.zinure_ic_movie, 0xFF7E57C2.toInt(), R.string.zinure_kind_video),
+        AUDIO(R.drawable.ic_music_note, 0xFFC6531F.toInt(), R.string.zinure_kind_audio),
+        PDF(R.drawable.ic_file_pdf, 0xFFD03B3B.toInt(), R.string.zinure_kind_pdf),
+        TEXT(R.drawable.ic_file_txt, 0xFF2F6DA8.toInt(), R.string.zinure_kind_text),
+        OTHER(R.drawable.ic_description, 0xFF5F6F8C.toInt(), R.string.zinure_kind_other);
+
+        companion object {
+            private val ends = mapOf(
+                    APK to listOf(".apk", ".apks", ".apkm", ".xapk", ".aab"),
+                    IMAGE to listOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".bmp", ".avif"),
+                    VIDEO to listOf(".mp4", ".mkv", ".webm", ".avi", ".mov", ".3gp", ".m4v"),
+                    AUDIO to listOf(".mp3", ".m4a", ".aac", ".ogg", ".opus", ".flac", ".wav", ".amr"),
+                    PDF to listOf(".pdf"),
+                    TEXT to listOf(".txt", ".log", ".md", ".json", ".xml", ".csv", ".ini", ".conf", ".prop"),
+            )
+
+            /** Kind by the name; [isArchive] says whether the name is an archive Zinure opens. */
+            fun of(name: String, isArchive: Boolean): Kind {
+                val n = name.lowercase()
+                ends.entries.firstOrNull { (_, list) -> list.any { n.endsWith(it) } }?.let { return it.key }
+                return if (isArchive) ARCHIVE else OTHER
+            }
+        }
+    }
 
     /** The ".." line at the top of a folder: one level up. */
     object PARENT
@@ -219,18 +255,24 @@ class ZinureUi(private val ctx: Context) {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val v = convertView ?: inflater.inflate(R.layout.zinure_file_row, parent, false)
             val row = rows[position]
-            val plain = v.findViewById<ImageView>(R.id.zinure_row_icon)
-            val accent = v.findViewById<ImageView>(R.id.zinure_row_icon_accent)
-            plain.visibility = if (row.accent) View.GONE else View.VISIBLE
-            accent.visibility = if (row.accent) View.VISIBLE else View.GONE
-            (if (row.accent) accent else plain).setImageResource(row.icon)
+            // Folders on the accent, files on the colour of their kind, like app icons.
+            val fill = row.color ?: if (row.accent) c.accent else Kind.OTHER.color
+            v.findViewById<View>(R.id.zinure_row_tile).backgroundTintList = ColorStateList.valueOf(fill)
+            v.findViewById<ImageView>(R.id.zinure_row_icon).apply {
+                setImageResource(row.icon)
+                imageTintList = ColorStateList.valueOf(if (row.color == null && row.accent) c.onAccent else Color.WHITE)
+            }
             v.findViewById<TextView>(R.id.zinure_row_title).text = row.title
+            v.findViewById<TextView>(R.id.zinure_row_kind).apply {
+                text = row.kind
+                visibility = if (row.kind.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
             v.findViewById<TextView>(R.id.zinure_row_sub).apply {
                 text = row.sub
                 visibility = if (row.sub.isNullOrEmpty()) View.GONE else View.VISIBLE
             }
             v.alpha = if (row.dim) 0.5f else 1f
-            v.contentDescription = if (row.sub.isNullOrEmpty()) row.title else "${row.title}, ${row.sub}"
+            v.contentDescription = listOf(row.title, row.kind, row.sub).filterNot { it.isNullOrEmpty() }.joinToString(", ")
             return v
         }
     }

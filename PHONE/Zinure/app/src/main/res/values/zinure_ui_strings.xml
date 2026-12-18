@@ -30,4 +30,13 @@
     <string name="zinure_ui_m_add">Add</string>
     <string name="zinure_ui_m_extract">Extract</string>
     <string name="zinure_ui_no_match">Nothing matches the search.</string>
+    <!-- Kinds of files in the file lists (second line under the name). -->
+    <string name="zinure_kind_archive">Archive</string>
+    <string name="zinure_kind_apk">App package</string>
+    <string name="zinure_kind_image">Image</string>
+    <string name="zinure_kind_video">Video</string>
+    <string name="zinure_kind_audio">Audio</string>
+    <string name="zinure_kind_pdf">PDF document</string>
+    <string name="zinure_kind_text">Text</string>
+    <string name="zinure_kind_other">File</string>
 </resources>

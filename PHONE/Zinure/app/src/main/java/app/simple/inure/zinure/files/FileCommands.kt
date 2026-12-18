@@ -100,6 +100,32 @@ object FileCommands {
                 Regex("^/mnt/media_rw/[^/]+/[^/].*").matches(path)
     }
 
+    /**
+     * The storage volumes the shell can see besides internal storage: the
+     * folders under [base] (/storage) and the public volumes `sm` reports as
+     * mounted. One VOL=path line each; [parseVolumes] checks them.
+     */
+    fun volumes(base: String = "/storage") =
+        "for d in ${q(base)}/*; do [ -d \"\$d\" ] && echo VOL=\"\$d\"; done; " +
+                "sm list-volumes all 2>/dev/null | while read id st uuid rest; do " +
+                "case \"\$id\" in public:*) [ \"\$st\" = mounted ] && [ -n \"\$uuid\" ] && [ \"\$uuid\" != null ] && echo VOL=${q(base.trimEnd('/'))}/\"\$uuid\";; esac; done; " +
+                "echo RESULT=DONE"
+
+    /** Volume roots from [volumes]: below [base], one level, real volume names only, each once, sorted. */
+    fun parseVolumes(text: String?, base: String = "/storage"): List<String> {
+        val b = base.trimEnd('/')
+        return (text ?: "").lineSequence().map { it.trim() }.filter { it.startsWith("VOL=") }.map { it.removePrefix("VOL=") }
+            .filter { p -> p.startsWith("$b/") && ZinureVolumes.isVolumeName(p.removePrefix("$b/")) }
+            .distinct().sorted().toList()
+    }
+
+    /** For "Depolama tanısı": what the shell sees of the volumes and their mounts (a few lines). */
+    fun storageCheck() =
+        "echo '# sm list-volumes all'; sm list-volumes all 2>&1 | head -12; " +
+                "echo '# ls -l /storage'; ls -l /storage 2>&1 | head -12; " +
+                "echo '# mount'; grep -E ' /(storage|mnt/media_rw)/' /proc/mounts 2>/dev/null | grep -v emulated | " +
+                "while read dev mnt fs rest; do echo \"\$mnt \$fs\"; done | head -10; echo RESULT=DONE"
+
     /** Everything below [dir] into [out]: "D|path" for folders (parents first), "F|path" for files, paths relative to [dir]. */
     fun tree(dir: String, out: String) =
         "cd ${q(dir)} || { echo RESULT=NOCD; exit 0; }; " +

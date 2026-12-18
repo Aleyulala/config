@@ -30,4 +30,13 @@
     <string name="zinure_ui_m_add">Ekle</string>
     <string name="zinure_ui_m_extract">Çıkar</string>
     <string name="zinure_ui_no_match">Aramayla eşleşen bir şey yok.</string>
+    <!-- Dosya listelerinde dosya türleri (adın altındaki ikinci satır). -->
+    <string name="zinure_kind_archive">Arşiv</string>
+    <string name="zinure_kind_apk">Uygulama paketi</string>
+    <string name="zinure_kind_image">Görsel</string>
+    <string name="zinure_kind_video">Video</string>
+    <string name="zinure_kind_audio">Ses</string>
+    <string name="zinure_kind_pdf">PDF belgesi</string>
+    <string name="zinure_kind_text">Metin</string>
+    <string name="zinure_kind_other">Dosya</string>
 </resources>

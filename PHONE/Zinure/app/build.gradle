@@ -66,8 +66,8 @@ android {
         applicationId "app.zinure"
         minSdkVersion 23
         targetSdkVersion 36
-        versionCode 10751
-        versionName "zinure-1.4.1-inure107.3.4"
+        versionCode rootProject.ext.zinureVersionCode
+        versionName rootProject.ext.zinureVersionName
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -202,8 +202,43 @@ android {
     }
 }
 
+// Zinure: the bridge APK (:bridge) travels inside the app as assets/zinure-bridge.apk;
+// Zinure installs it in Island / work profiles (XferCommands.setupBridge).
+// Every variant carries the bridge's debug build, which is minified and signed
+// with the same debug key as the app's debug build.
+abstract class ZinureBridgeAsset extends DefaultTask {
+    @InputFiles
+    abstract ConfigurableFileCollection getApkDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void copy() {
+        def apks = apkDir.asFileTree.matching { include '*.apk' }.files
+        if (apks.size() != 1) throw new GradleException("Zinure bridge: expected one APK, found " + apks)
+        def out = outputDir.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        new File(out, 'zinure-bridge.apk').bytes = apks.first().bytes
+    }
+}
+
+def zinureBridgeAsset = tasks.register('zinureBridgeAsset', ZinureBridgeAsset) {
+    dependsOn ':bridge:assembleDebug'
+    apkDir.from(project(':bridge').layout.buildDirectory.dir('outputs/apk/debug'))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(zinureBridgeAsset, { it.outputDir })
+    }
+}
+
 dependencies {
     compileOnly project(':stub')
+    // Zinure bridge code, shared with the bridge APK.
+    implementation project(':xfer')
 
     // Android Tools
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'

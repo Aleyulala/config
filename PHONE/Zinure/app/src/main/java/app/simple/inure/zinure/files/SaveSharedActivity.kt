@@ -28,7 +28,7 @@ class SaveSharedActivity : ZinureToolActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screen(R.string.zinure_share_title, R.string.zinure_share_hint, logInline = true, showAccess = false) {}
+        screen(R.drawable.ic_share, R.string.zinure_share_title, R.string.zinure_share_hint, logInline = true, showAccess = false) {}
         setMenu(listOf(MenuItem(R.drawable.ic_close, R.string.zinure_share_close) { finish() }), standard = false)
 
         val all = sharedUris(intent)

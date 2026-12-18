@@ -1,0 +1,67 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+// Zinure bridge: a small APK with no screen that Zinure carries in its assets
+// (assets/zinure-bridge.apk, see app/build.gradle) and installs in Island /
+// work profiles, instead of a second full copy of Zinure. It only holds
+// XferProvider (module :xfer) and storage access for that profile.
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace = 'app.zinure.bridge'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId "app.zinure.bridge"
+        minSdk = 23
+        targetSdk = 36
+        // Same as the app: Zinure installs its bridge again when the bridge is older.
+        versionCode rootProject.ext.zinureVersionCode
+        versionName rootProject.ext.zinureVersionName
+    }
+
+    buildTypes {
+        // The app embeds this build (signed with the same debug key as the app's debug build).
+        debug {
+            debuggable = false
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    // Kotlin reflection data and build notes are not needed by the provider.
+    packaging {
+        resources {
+            excludes += ['kotlin/**', 'kotlin-tooling-metadata.json', 'META-INF/*.version', 'META-INF/version-control-info.textproto',
+                         'META-INF/com/android/build/gradle/app-metadata.properties']
+        }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlin {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+        }
+    }
+}
+
+dependencies {
+    implementation project(':xfer')
+}

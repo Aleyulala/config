@@ -14,21 +14,25 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HeaderViewListAdapter
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.util.TypedValue
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
+import app.simple.inure.BuildConfig
 import app.simple.inure.R
 import app.simple.inure.preferences.ConfigurationPreferences
 import app.simple.inure.preferences.SharedPreferences
@@ -41,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 /**
  * Zinure: shared parts of the tool screens: language, Inure's theme and look
@@ -141,13 +146,47 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     protected fun parentRow(subRes: Int = R.string.zinure_files_parent) =
         ZinureUi.Row(R.drawable.ic_folder_up, "..", getString(subRes), accent = true, tag = ZinureUi.PARENT)
 
-    /** A file line: archives get the archive icon. */
-    protected fun fileRow(name: String, size: Long, tag: Any?) =
-        ZinureUi.Row(if (ArchiveFormat.isArchiveName(name)) R.drawable.ic_archive else R.drawable.ic_description,
-                     name, Formatter.formatShortFileSize(this, size), tag = tag)
+    /**
+     * A file line as Inure's app rows: the icon and colour of its kind, the name, its kind
+     * ("Image · JPG"), then size | date in the accent. [mtime] is in seconds; 0 = unknown.
+     */
+    protected fun fileRow(name: String, size: Long, mtime: Long, tag: Any?) =
+        kindRow(name, details(if (size >= 0) Formatter.formatShortFileSize(this, size) else null, mtime), tag)
 
-    protected fun folderRow(name: String, tag: Any?) =
-        ZinureUi.Row(R.drawable.zinure_ic_folder, name, getString(R.string.zinure_ui_folder), accent = true, tag = tag)
+    /** A file line with [sub] (in the accent) under the name and its kind, drawn by the kind of [name]. */
+    protected fun kindRow(name: String, sub: CharSequence?, tag: Any?, title: CharSequence = name): ZinureUi.Row {
+        val kind = ZinureUi.Kind.of(name, ArchiveFormat.isArchiveName(name))
+        // "notlar.tar.gz" is a TAR.GZ, not a GZ.
+        val tar = name.lowercase(Locale.ROOT).lastIndexOf(".tar.")
+        val dot = if (tar > 0) tar else name.lastIndexOf('.')
+        val ext = if (dot > 0 && name.length - dot in 2..9) name.substring(dot + 1).uppercase(Locale.ROOT) else null
+        val label = getString(kind.label).let { if (ext != null) "$it · $ext" else it }
+        return ZinureUi.Row(kind.icon, title, sub, tag = tag, color = kind.color, kind = label)
+    }
+
+    protected fun folderRow(name: String, tag: Any?, mtime: Long = 0L) =
+        ZinureUi.Row(R.drawable.zinure_ic_folder, name, details(null, mtime), accent = true, tag = tag,
+                     kind = getString(R.string.zinure_ui_folder))
+
+    private val dateFormat by lazy { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT) }
+
+    /** "1,2 MB | 17.12.2026 14:05", leaving out what is not known. */
+    protected fun details(size: String?, mtime: Long): String? =
+        listOfNotNull(size, if (mtime > 0) dateFormat.format(java.util.Date(mtime * 1000)) else null)
+            .joinToString(" | ").ifEmpty { null }
+
+    /** Makes a long title smaller (down to 22sp) so that it fits on one line. */
+    private fun fitTitle(t: TextView) {
+        val room = t.width - t.totalPaddingLeft - t.totalPaddingRight
+        if (room <= 0) return
+        val min = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 22f, resources.displayMetrics)
+        var size = t.textSize
+        val text = t.text.toString()
+        while (size > min && t.paint.measureText(text) > room) {
+            size = maxOf(min, size - resources.displayMetrics.density)
+            t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        }
+    }
 
     /** A menu from the bottom: [title] and its choices. */
     protected fun sheet(title: CharSequence, actions: List<Pair<Int, () -> Unit>>) {
@@ -311,20 +350,22 @@ abstract class ZinureToolActivity : AppCompatActivity() {
      * ([setMenu]).
      */
     protected fun screen(
-            titleRes: Int, hintRes: Int?, list: ListView? = null, emptyRes: Int? = null,
+            iconRes: Int, titleRes: Int, hintRes: Int?, list: ListView? = null, emptyRes: Int? = null,
             logInline: Boolean = false, showAccess: Boolean = true, content: LinearLayout.() -> Unit,
     ) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.zinure_screen)
         val root = findViewById<FrameLayout>(R.id.zinure_root)
         root.setBackgroundColor(ui.c.background)
-        findViewById<View>(R.id.zinure_back).apply {
+        findViewById<ImageView>(R.id.zinure_back).apply {
+            setImageResource(iconRes)
             contentDescription = getString(R.string.zinure_ui_back)
             setOnClickListener { finish() }
         }
         findViewById<TextView>(R.id.zinure_title).apply {
             setText(titleRes)
-            isSelected = true // marquee for long titles, as Inure's headers
+            doOnLayout { fitTitle(this) }
+            isSelected = true // marquee for what still does not fit, as Inure's headers
         }
         busyView = findViewById<ProgressBar>(R.id.zinure_busy).apply {
             indeterminateTintList = ColorStateList.valueOf(ui.c.accent)
@@ -505,5 +546,70 @@ abstract class ZinureToolActivity : AppCompatActivity() {
 
     protected open fun onBusyChanged() {}
 
+    /**
+     * "Depolama tanısı": what Android tells Zinure about storage volumes, what
+     * Zinure can browse, and (with root or Shizuku) what the shell sees, all
+     * into the log, so a missing memory card can be explained.
+     */
+    protected fun storageCheck(sh: PrivShell?) {
+        work {
+            log(getString(R.string.zinure_storage_check))
+            val seen = withContext(Dispatchers.IO) { ZinureVolumes.seen(this@ZinureToolActivity) }
+            if (seen.isEmpty()) log(getString(R.string.zinure_storage_check_none))
+            seen.forEach { v ->
+                log(getString(R.string.zinure_storage_check_vol, v.description, v.state,
+                              if (v.removable) getString(R.string.zinure_storage_check_removable) else "", v.path ?: "?"))
+            }
+            val dirs = withContext(Dispatchers.IO) { runCatching { getExternalFilesDirs(null).map { it?.absolutePath ?: "null" } }.getOrDefault(emptyList()) }
+            log(getString(R.string.zinure_storage_check_dirs, dirs.joinToString(", ")))
+            val names = withContext(Dispatchers.IO) { runCatching { File("/storage").list()?.sorted()?.joinToString(", ") }.getOrNull() }
+            log(getString(R.string.zinure_storage_check_list, names ?: "-"))
+            val found = withContext(Dispatchers.IO) {
+                ZinureVolumes.find(this@ZinureToolActivity, getString(R.string.zinure_archive_internal), getString(R.string.zinure_files_card))
+            }
+            log(getString(R.string.zinure_storage_check_found, found.joinToString(" | ") { it.label }))
+            val shell = sh ?: withContext(Dispatchers.IO) { runCatching { PrivShell.obtain() }.getOrNull() }
+            if (shell == null) {
+                log(getString(R.string.zinure_storage_check_noshell))
+                return@work
+            }
+            log(getString(R.string.zinure_storage_check_shell, shell.modeName))
+            val out = withContext(Dispatchers.IO) { shell.run(FileCommands.storageCheck()).output }
+            out?.lines()?.map { it.trimEnd() }?.filter { it.isNotEmpty() && it != "RESULT=DONE" }?.forEach { log("    $it") }
+        }
+    }
+
     protected fun myUser() = android.os.Process.myUid() / 100000
+
+    /** The bridge authority that answered last for each profile ([xferLink]). */
+    private val xferAuths = HashMap<Int, String>()
+
+    /** Authority of the small bridge APK ([XferCommands.BRIDGE_ASSET]). */
+    protected val bridgeAuth get() = XferCommands.authOf(XferCommands.bridgePackage(packageName))
+
+    /** Authority of a full Zinure copy that 1.4.x put into a profile as its bridge. */
+    protected val legacyAuth get() = XferCommands.authOf(packageName)
+
+    /** Bridge authority for profile [u]: the one that answered last, else the bridge APK's. */
+    protected fun xferAuth(u: Int) = xferAuths[u] ?: bridgeAuth
+
+    /** True when a bridge of profile [u] answered and may be used ([xferLink]). */
+    protected fun xferKnown(u: Int) = u in xferAuths
+
+    /** Forgets the bridge of [u], e.g. after it stopped answering. */
+    protected fun xferForget(u: Int) {
+        xferAuths.remove(u)
+    }
+
+    /**
+     * Asks profile [u] which bridge answers: first the bridge APK, then a full
+     * Zinure copy of 1.4.x. Remembers the answer for [xferAuth].
+     */
+    protected suspend fun xferLink(sh: PrivShell, u: Int): XferCommands.Link = withContext(Dispatchers.IO) {
+        val b = XferCommands.parsePing(sh.run(XferCommands.ping(u, bridgeAuth)).output)
+        val l = if (XferCommands.askLegacy(b)) XferCommands.parsePing(sh.run(XferCommands.ping(u, legacyAuth)).output) else null
+        XferCommands.link(bridgeAuth, b, legacyAuth, l, BuildConfig.VERSION_CODE.toLong()).also {
+            if (it.auth != null) xferAuths[u] = it.auth else xferAuths.remove(u)
+        }
+    }
 }

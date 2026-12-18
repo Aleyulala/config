@@ -253,4 +253,165 @@ class XferCommandsTest {
         assertTrue(XferCommands.setup(10, "app.zinure", 29).contains("pm grant --user 10 'app.zinure' android.permission.WRITE_EXTERNAL_STORAGE"))
     }
 
+
+    /** Fake pm, appops and am that write every call ("pm …") to FAKE_CALLS. */
+    private fun tools(dir: File) {
+        fun tool(name: String, body: String) = File(dir, name).apply {
+            writeText("#!/bin/sh\necho \"$name \$*\" >> \"\$FAKE_CALLS\"\n$body\n")
+            setExecutable(true)
+        }
+        tool("pm", """
+            case "$1" in
+              install-create) echo "Success: created install session [4242]";;
+              install-write) [ -f "$6" ] && echo "Success: streamed $3 bytes" || { echo "Error: no file $6" >&2; exit 1; };;
+              install-commit) echo "${'$'}{FAKE_COMMIT:-Success}";;
+              install-abandon) echo Success;;
+              uninstall) echo Success;;
+            esac
+        """.trimIndent())
+        tool("appops", "")
+        tool("am", "")
+    }
+
+    @Test
+    fun installsTheBridgeOnlyIntoThatProfile() {
+        assumeTrue(File("/bin/sh").exists())
+        val root = Files.createTempDirectory("zinure-bridge").toFile()
+        try {
+            val bin = File(root, "bin").apply { mkdirs() }
+            tools(bin)
+            val stage = File(root, "stage 'x'").apply { mkdirs() }
+            val apk = File(stage, XferCommands.BRIDGE_ASSET).apply { writeBytes(ByteArray(3000) { (it % 251).toByte() }) }
+            val tmp = File(root, "tmp/zinure-bridge.apk").apply { parentFile!!.mkdirs() }
+            val calls = File(root, "calls")
+            val env = mapOf("ZPATH" to bin.path, "FAKE_CALLS" to calls.path)
+            fun setup(sha: String = sha(apk), sdk: Int = 34, extra: Map<String, String> = emptyMap()): Map<String, String> {
+                calls.delete()
+                return kv(env + extra, XferCommands.setupBridge(10, "app.zinure.bridge", apk.path, apk.length(), sha, sdk, tmp.path))
+            }
+
+            assertEquals("DONE", setup()["RESULT"])
+            val c = calls.readLines()
+            // A session for that profile only: without --user, pm would install for every user.
+            assertEquals("pm install-create -r --user 10", c[0])
+            // pm reads the shell's checked copy, not the file in shared storage.
+            assertTrue(c[1], c[1].startsWith("pm install-write -S 3000 4242 base.apk ${tmp.path}"))
+            assertEquals("pm install-commit 4242", c[2])
+            assertTrue(c.contains("appops set --user 10 app.zinure.bridge MANAGE_EXTERNAL_STORAGE allow"))
+            assertTrue(c.contains("appops set --user 10 --uid app.zinure.bridge MANAGE_EXTERNAL_STORAGE allow"))
+            assertTrue(c.contains("am force-stop --user 10 app.zinure.bridge"))
+            assertTrue(c.none { it.startsWith("pm uninstall") })
+            assertFalse(tmp.exists())
+            assertTrue(apk.exists())
+
+            // Another file than the one Zinure carries: nothing is installed.
+            assertEquals("BADSHA", setup(sha = "0".repeat(64))["RESULT"])
+            assertFalse(calls.exists())
+            assertFalse(tmp.exists())
+
+            // pm refuses (e.g. the profile does not allow installs): its words come back, no access is given.
+            val refused = setup(extra = mapOf("FAKE_COMMIT" to "Failure [INSTALL_FAILED_USER_RESTRICTED: Installing apps is not allowed]"))
+            assertEquals("INSTALL_FAILED", refused["RESULT"])
+            assertTrue(XferCommands.bridgeError(refused), XferCommands.bridgeError(refused).contains("INSTALL_FAILED_USER_RESTRICTED"))
+            assertTrue(calls.readLines().none { it.startsWith("appops") || it.startsWith("am ") })
+            assertFalse(tmp.exists())
+
+            // Android 10 and older: the storage permissions instead of the app op.
+            assertEquals("DONE", setup(sdk = 29)["RESULT"])
+            assertTrue(calls.readLines().contains("pm grant --user 10 app.zinure.bridge android.permission.WRITE_EXTERNAL_STORAGE"))
+
+            apk.delete()
+            assertEquals("NOCOPY", setup(sha = "x")["RESULT"])
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun removesTheOldCopyOnlyFromThatProfile() {
+        // Never for user 0 or the user Zinure runs in: there it is the user's own Zinure.
+        assertNull(XferCommands.removeLegacy(0, 10, "app.zinure"))
+        assertNull(XferCommands.removeLegacy(10, 10, "app.zinure"))
+        assertNull(XferCommands.removeLegacy(-1, 0, "app.zinure"))
+        val script = XferCommands.removeLegacy(10, 0, "app.zinure")!!
+        assertTrue(script.contains("pm uninstall --user 10 'app.zinure'"))
+        assertEquals(1, Regex("pm uninstall").findAll(script).count())
+        assumeTrue(File("/bin/sh").exists())
+        val root = Files.createTempDirectory("zinure-remove").toFile()
+        try {
+            val bin = File(root, "bin").apply { mkdirs() }
+            tools(bin)
+            val calls = File(root, "calls")
+            val out = kv(mapOf("ZPATH" to bin.path, "FAKE_CALLS" to calls.path), script)
+            assertEquals("DONE", out["RESULT"])
+            assertEquals(listOf("pm uninstall --user 10 app.zinure"), calls.readLines())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun usesTheBridgeFirstThenAnOldFullCopy() = phone { ph, env ->
+        val bridge = "app.zinure.bridge.xfer"
+        val legacy = "app.zinure.xfer"
+        listOf(10, 11, 13).forEach { ph.storage(it) }
+        val e = env + mapOf(
+                "FAKE_AUTHS" to "10:$bridge:10760,10:$legacy:10751,11:$legacy:10751,13:$bridge:10751",
+                "FAKE_NOACCESS" to "13:$bridge",
+        )
+        fun link(u: Int): XferCommands.Link {
+            val b = XferCommands.parsePing(run(e, XferCommands.ping(u, bridge)))
+            val l = if (XferCommands.askLegacy(b)) XferCommands.parsePing(run(e, XferCommands.ping(u, legacy))) else null
+            return XferCommands.link(bridge, b, legacy, l, 10760L)
+        }
+
+        val both = link(10)
+        assertEquals(bridge, both.auth)
+        assertFalse(both.legacy)
+        assertEquals(XferCommands.Offer.NONE, XferCommands.offer(both))
+        val old = link(11)
+        assertEquals(legacy, old.auth)
+        assertTrue(old.legacy)
+        assertEquals(XferCommands.Offer.REPLACE_LEGACY, XferCommands.offer(old))
+        val paused = link(12)
+        assertNull(paused.auth)
+        assertEquals(XferCommands.State.PAUSED, paused.ping.state)
+        assertEquals(XferCommands.Offer.NONE, XferCommands.offer(paused))
+        val noAccess = link(13)
+        assertNull(noAccess.auth)
+        assertEquals(XferCommands.State.NO_ACCESS, noAccess.ping.state)
+        assertEquals(XferCommands.Offer.INSTALL, XferCommands.offer(noAccess))
+
+        // Both answer the same calls.
+        for ((u, l) in listOf(10 to both, 11 to old)) {
+            val b = XferCommands.parseBundle(kv(e, XferCommands.mkdir(u, l.auth!!, "", "Download", true, "A_"))["A_CALL"])
+            assertEquals("DONE", b["result"])
+            assertTrue(File(ph.storage(u), "Download").isDirectory)
+        }
+    }
+
+    @Test
+    fun choosesWhatToOffer() {
+        fun ping(state: XferCommands.State, version: Long = 0L) = XferCommands.Ping(state, 10, version, "")
+        val b = "app.zinure.bridge.xfer"
+        val l = "app.zinure.xfer"
+        // An older bridge still works, and its update is offered; a newer or equal one is left alone.
+        val older = XferCommands.link(b, ping(XferCommands.State.READY, 10751L), l, null, 10760L)
+        assertEquals(b, older.auth)
+        assertEquals(XferCommands.Offer.UPDATE, XferCommands.offer(older))
+        assertEquals(XferCommands.Offer.NONE, XferCommands.offer(XferCommands.link(b, ping(XferCommands.State.READY, 10770L), l, null, 10760L)))
+        // No bridge, an old copy without access: that copy's answer, and the bridge is offered.
+        val stale = XferCommands.link(b, ping(XferCommands.State.MISSING), l, ping(XferCommands.State.NO_ACCESS), 10760L)
+        assertNull(stale.auth)
+        assertTrue(stale.legacy)
+        assertEquals(XferCommands.Offer.INSTALL, XferCommands.offer(stale))
+        // A refusal of the shell is the same for both: the old copy is not asked.
+        assertFalse(XferCommands.askLegacy(ping(XferCommands.State.DENIED)))
+        assertFalse(XferCommands.askLegacy(ping(XferCommands.State.PAUSED)))
+        assertEquals(XferCommands.Offer.NONE, XferCommands.offer(XferCommands.link(b, ping(XferCommands.State.DENIED), l, null, 10760L)))
+        // The bridge answered oddly, the old copy works: the old copy is used.
+        assertEquals(l, XferCommands.link(b, ping(XferCommands.State.OTHER), l, ping(XferCommands.State.READY), 10760L).auth)
+        assertEquals("app.zinure.bridge", XferCommands.bridgePackage("app.zinure"))
+        assertEquals(b, XferCommands.authOf(XferCommands.bridgePackage("app.zinure")))
+    }
 }

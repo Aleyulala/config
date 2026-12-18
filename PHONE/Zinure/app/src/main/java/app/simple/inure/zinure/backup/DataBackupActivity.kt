@@ -46,7 +46,7 @@ class DataBackupActivity : ZinureToolActivity() {
     }
 
     private fun buildUi() {
-        screen(R.string.zinure_backup_title, R.string.zinure_backup_hint) {
+        screen(R.drawable.ic_archive, R.string.zinure_backup_title, R.string.zinure_backup_hint) {
             userInfo = info(R.string.zinure_ui_user, accent = true).apply { onClick { chooseUser() } }
             appInfo = info(R.string.zinure_ui_app, accent = true).apply { onClick { chooseApp() } }
 

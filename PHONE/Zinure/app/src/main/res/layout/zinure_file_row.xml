@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Zinure: a file or folder, as the rows of Inure's app lists (icon, bold name, accent details). -->
+<!-- Zinure: a file or folder, as big as the rows of Inure's app lists: the icon on a
+     rounded square like an app icon (colour by kind), bold name, its kind, then
+     size and date in the accent. -->
 <app.simple.inure.decorations.ripple.DynamicRippleLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -7,29 +9,25 @@
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="10dp"
     android:layout_marginVertical="2dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="@dimen/popup_padding">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="14dp">
 
     <FrameLayout
-        android:layout_width="44dp"
-        android:layout_height="44dp">
+        android:id="@+id/zinure_row_tile"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:background="@drawable/zinure_tile_bg"
+        android:elevation="3dp">
 
-        <app.simple.inure.decorations.theme.ThemeIcon
+        <ImageView
             android:id="@+id/zinure_row_icon"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:layout_gravity="center"
-            app:tintType="regular"
-            tools:ignore="ContentDescription" />
-
-        <app.simple.inure.decorations.theme.ThemeIcon
-            android:id="@+id/zinure_row_icon_accent"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center"
-            android:visibility="gone"
-            app:tintType="accent"
             tools:ignore="ContentDescription" />
 
     </FrameLayout>
@@ -37,7 +35,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="15dp"
+        android:layout_marginStart="18dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -47,18 +45,30 @@
             android:layout_height="wrap_content"
             android:ellipsize="middle"
             android:singleLine="true"
-            android:textSize="@dimen/info_text_medium"
+            android:textSize="18sp"
             app:appFontStyle="bold"
             app:textColorStyle="heading" />
+
+        <!-- As Inure's app rows: the kind under the name, details in the accent. -->
+        <app.simple.inure.decorations.typeface.TypeFaceTextView
+            android:id="@+id/zinure_row_kind"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textSize="15sp"
+            app:appFontStyle="regular"
+            app:textColorStyle="secondary" />
 
         <app.simple.inure.decorations.typeface.TypeFaceTextView
             android:id="@+id/zinure_row_sub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:singleLine="true"
-            android:textSize="@dimen/info_text_small"
+            android:textSize="15sp"
             app:appFontStyle="regular"
             app:textColorStyle="accent" />
 

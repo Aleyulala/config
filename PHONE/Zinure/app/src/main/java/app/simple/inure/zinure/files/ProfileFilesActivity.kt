@@ -8,6 +8,7 @@ import android.text.format.Formatter
 import android.view.View
 
 import android.widget.TextView
+import app.simple.inure.BuildConfig
 import app.simple.inure.R
 import app.simple.inure.util.PermissionUtils.areStoragePermissionsGranted
 import app.simple.inure.zinure.backup.BackupCommands
@@ -67,9 +68,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
     private var mediaIds = mapOf<String, Long>()
     private val roots = HashMap<Int, String>()
     private val mediaUsers = HashSet<Int>()
-    private val xferUsers = HashSet<Int>()
     private val offered = HashSet<Int>()
-    private val auth get() = "$packageName.xfer"
 
     /** Started by the archive screen to pick an archive of another profile: a tap on a file answers with it. */
     private var pickMode = false
@@ -79,13 +78,16 @@ class ProfileFilesActivity : ZinureToolActivity() {
 
     private var clip: Clip? = null
 
+    /** Set while a memory card or USB drive of this profile is shown (its name). */
+    private var volumeLabel: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         user = myUser()
         pickMode = intent.getBooleanExtra(EXTRA_PICK_ARCHIVE, false)
         adapter = ui.RowAdapter()
         val list = ui.list().apply { adapter = this@ProfileFilesActivity.adapter }
-        screen(R.string.zinure_files_title, R.string.zinure_files_hint, list, R.string.zinure_ui_empty_folder) {
+        screen(R.drawable.ic_people, R.string.zinure_files_title, R.string.zinure_files_hint, list, R.string.zinure_ui_empty_folder) {
             userInfo = info(R.string.zinure_ui_user, accent = true).apply { onClick { if (!busy) chooseUser() } }
             placeInfo = info(R.string.zinure_ui_place)
             section(R.string.zinure_ui_files)
@@ -132,7 +134,11 @@ class ProfileFilesActivity : ZinureToolActivity() {
     override fun onBusyChanged() = refreshLabels()
 
     private fun refreshLabels() {
-        userInfo.text = if (user == myUser()) "$user ${getString(R.string.zinure_files_this_profile)}" else user.toString()
+        userInfo.text = when {
+            volumeLabel != null -> getString(R.string.zinure_files_card_user, user, volumeLabel)
+            user == myUser() -> "$user ${getString(R.string.zinure_files_this_profile)}"
+            else -> user.toString()
+        }
         placeInfo.visible = path != null
         placeInfo.text = when {
             path == null -> ""
@@ -223,10 +229,13 @@ class ProfileFilesActivity : ZinureToolActivity() {
     }
 
     private suspend fun openUser(u: Int) {
-        // Another profile: its own Zinure copy first, it can read and write everything there.
-        val ping = if (u != myUser()) xferPing(u) else null
-        if (ping?.state == XferCommands.State.READY) {
+        volumeLabel = null
+        // Another profile: its bridge first, it can read and write everything there.
+        val ping = if (u != myUser()) xferCheck(u) else null
+        if (ping?.auth != null) {
             openXfer(u)
+            if (ping.legacy) explainXfer(u, ping)
+            offerXfer(u, ping)
             return
         }
         val r = rootOf(u)
@@ -267,6 +276,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
     }
 
     private suspend fun openXfer(u: Int) {
+        volumeLabel = null
         user = u
         root = ""
         path = ""
@@ -275,20 +285,19 @@ class ProfileFilesActivity : ZinureToolActivity() {
         show()
     }
 
-    /** Asks the Zinure copy in [u] whether it is there and may use storage. */
-    private suspend fun xferPing(u: Int): XferCommands.Ping {
-        val sh = shell ?: return XferCommands.Ping(XferCommands.State.OTHER, -1, 0L, "")
-        val p = XferCommands.parsePing(withContext(Dispatchers.IO) { sh.run(XferCommands.ping(u, auth)).output })
-        if (p.state == XferCommands.State.READY) xferUsers.add(u) else xferUsers.remove(u)
-        return p
+    /** Asks profile [u] which bridge answers there: the bridge APK, else a full Zinure copy of 1.4.x. */
+    private suspend fun xferCheck(u: Int): XferCommands.Link {
+        val sh = shell ?: return XferCommands.Link(XferCommands.Ping(XferCommands.State.OTHER, -1, 0L, ""), null, false, false)
+        return xferLink(sh, u)
     }
 
-    private suspend fun xferReady(u: Int) = u in xferUsers || xferPing(u).state == XferCommands.State.READY
+    private suspend fun xferReady(u: Int) = xferKnown(u) || xferCheck(u).auth != null
 
-    private fun explainXfer(u: Int, p: XferCommands.Ping) {
+    private fun explainXfer(u: Int, l: XferCommands.Link) {
+        val p = l.ping
         log(when (p.state) {
-                XferCommands.State.READY -> getString(R.string.zinure_xfer_ready, u)
-                XferCommands.State.NO_ACCESS -> getString(R.string.zinure_xfer_no_access, u)
+                XferCommands.State.READY -> getString(if (l.legacy) R.string.zinure_xfer_legacy_in_use else R.string.zinure_xfer_ready, u)
+                XferCommands.State.NO_ACCESS -> getString(if (l.legacy) R.string.zinure_xfer_legacy_no_access else R.string.zinure_xfer_no_access, u)
                 XferCommands.State.MISSING -> getString(R.string.zinure_xfer_missing, u)
                 XferCommands.State.PAUSED -> getString(R.string.zinure_xfer_paused, u)
                 XferCommands.State.DENIED -> getString(R.string.zinure_xfer_denied, u, p.error)
@@ -296,48 +305,155 @@ class ProfileFilesActivity : ZinureToolActivity() {
             })
     }
 
-    /** Offers once per profile to put Zinure there, when it is missing or lacks access. */
-    private fun offerXfer(u: Int, p: XferCommands.Ping) {
-        if (p.state != XferCommands.State.MISSING && p.state != XferCommands.State.NO_ACCESS) return
+    /**
+     * Offers once per profile to install the bridge APK there: when there is no
+     * bridge, when a full Zinure copy of 1.4.x does the work, or when the bridge
+     * there is older than this Zinure.
+     */
+    private fun offerXfer(u: Int, l: XferCommands.Link) {
+        val message = when (XferCommands.offer(l)) {
+            XferCommands.Offer.INSTALL -> getString(R.string.zinure_xfer_offer, u)
+            XferCommands.Offer.REPLACE_LEGACY -> getString(R.string.zinure_xfer_offer_legacy, u)
+            XferCommands.Offer.UPDATE -> getString(R.string.zinure_xfer_offer_update, u, l.ping.version, BuildConfig.VERSION_CODE.toLong())
+            XferCommands.Offer.NONE -> return
+        }
         if (!offered.add(u)) return
         dialog()
             .setTitle(R.string.zinure_xfer_offer_title)
-            .setMessage(getString(R.string.zinure_xfer_offer, u))
+            .setMessage(message)
             .setPositiveButton(R.string.zinure_xfer_offer_yes) { _, _ -> work { setupXfer(u) } }
             .setNegativeButton(R.string.zinure_xfer_offer_no, null)
             .show()
     }
 
+    /** Logs the lines of a setup script: STEP= as a heading, everything else as pm and appops answered it. */
+    private fun logSteps(out: String?) {
+        out?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() && !it.startsWith("RESULT=") && !it.startsWith("INSTALL_RESULT=DONE") }?.forEach { line ->
+            log(when (line) {
+                    "STEP=check" -> getString(R.string.zinure_xfer_step_check)
+                    "STEP=install" -> getString(R.string.zinure_xfer_step_install)
+                    "STEP=access" -> getString(R.string.zinure_xfer_step_access)
+                    "STEP=restart" -> getString(R.string.zinure_xfer_step_restart)
+                    else -> "    " + line.removePrefix("INSTALL_")
+                })
+        }
+    }
+
+    /** The bridge APK from Zinure's assets, in the stage where the shell can read it. */
+    private fun bridgeApk(): File {
+        val f = File(stage, XferCommands.BRIDGE_ASSET)
+        assets.open(XferCommands.BRIDGE_ASSET).use { input -> f.outputStream().use { input.copyTo(it) } }
+        return f
+    }
+
     /**
-     * Puts Zinure into profile [u] with the shell and gives it "All files access"
-     * there, then waits for that copy to answer. Every step is logged.
+     * Installs the small bridge APK into profile [u] with the shell and gives it
+     * "All files access" there, then waits for it to answer. Every step is
+     * logged with pm's own words. When the install fails, a full Zinure copy
+     * that is already there keeps working; without one, the 1.4.x way (Zinure
+     * itself into that profile) is offered.
      */
     private suspend fun setupXfer(u: Int) {
         val sh = shell ?: return
         if (u == myUser()) return
         log(getString(R.string.zinure_xfer_setup_start, u))
-        val out = withContext(Dispatchers.IO) { sh.run(XferCommands.setup(u, packageName, Build.VERSION.SDK_INT)).output }
-        out?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() && it != "RESULT=DONE" }?.forEach { line ->
-            log(when (line) {
-                    "STEP=install" -> getString(R.string.zinure_xfer_step_install)
-                    "STEP=access" -> getString(R.string.zinure_xfer_step_access)
-                    "STEP=restart" -> getString(R.string.zinure_xfer_step_restart)
-                    else -> "    $line"
-                })
+        val apk = withContext(Dispatchers.IO) { runCatching { bridgeApk() }.getOrNull() }
+        if (apk == null) {
+            log(getString(R.string.zinure_xfer_bridge_failed, getString(R.string.zinure_xfer_no_asset)))
+            afterBridgeFailed(u)
+            return
         }
-        var p = XferCommands.Ping(XferCommands.State.OTHER, -1, 0L, "")
+        val out = withContext(Dispatchers.IO) {
+            val script = XferCommands.setupBridge(u, XferCommands.bridgePackage(packageName), "$privStage/${apk.name}",
+                                                  apk.length(), ZinureStage.sha256(apk), Build.VERSION.SDK_INT)
+            sh.run(script).output.also { apk.delete() }
+        }
+        logSteps(out)
+        val kv = BackupCommands.parseKeyValues(out)
+        if (kv["RESULT"] != "DONE") {
+            log(getString(R.string.zinure_xfer_bridge_failed, when (kv["RESULT"]) {
+                "NOCOPY" -> getString(R.string.zinure_xfer_bridge_nocopy)
+                "BADSHA" -> getString(R.string.zinure_xfer_bridge_badsha)
+                else -> XferCommands.bridgeError(kv)
+            }))
+            afterBridgeFailed(u)
+            return
+        }
+        var l = xferCheck(u)
         for (i in 1..4) {
+            if (l.auth == bridgeAuth) break
             delay(800L * i)
-            p = xferPing(u)
-            if (p.state == XferCommands.State.READY) break
+            l = xferCheck(u)
         }
-        if (p.state == XferCommands.State.READY) {
+        if (l.auth == bridgeAuth) {
             log(getString(R.string.zinure_xfer_ready, u))
             openXfer(u)
+            offerRemoveLegacy(u)
         } else {
-            explainXfer(u, p)
+            explainXfer(u, l)
             log(getString(R.string.zinure_xfer_manual))
         }
+    }
+
+    /** The bridge APK could not be installed: an old full copy keeps working, else the 1.4.x way is offered. */
+    private suspend fun afterBridgeFailed(u: Int) {
+        val l = xferCheck(u)
+        if (l.auth != null) {
+            log(getString(R.string.zinure_xfer_legacy_kept, u))
+            openXfer(u)
+            return
+        }
+        dialog()
+            .setTitle(R.string.zinure_xfer_offer_title)
+            .setMessage(getString(R.string.zinure_xfer_offer_clone, u))
+            .setPositiveButton(R.string.zinure_xfer_offer_yes) { _, _ -> work { setupLegacy(u) } }
+            .setNegativeButton(R.string.zinure_xfer_offer_no, null)
+            .show()
+    }
+
+    /** 1.4.x way: Zinure itself into profile [u] (`pm install-existing`), with storage access there. */
+    private suspend fun setupLegacy(u: Int) {
+        val sh = shell ?: return
+        if (u == myUser()) return
+        log(getString(R.string.zinure_xfer_setup_clone, u))
+        logSteps(withContext(Dispatchers.IO) { sh.run(XferCommands.setup(u, packageName, Build.VERSION.SDK_INT)).output })
+        var l = xferCheck(u)
+        for (i in 1..4) {
+            if (l.auth != null) break
+            delay(800L * i)
+            l = xferCheck(u)
+        }
+        if (l.auth != null) {
+            log(getString(R.string.zinure_xfer_legacy_in_use, u))
+            openXfer(u)
+        } else {
+            explainXfer(u, l)
+            log(getString(R.string.zinure_xfer_manual))
+        }
+    }
+
+    /**
+     * After the bridge APK works in [u]: offers to remove the full Zinure copy
+     * that 1.4.x put there. Only for that profile (`pm uninstall --user`), never
+     * for user 0 or this user, and only when the user says yes.
+     */
+    private suspend fun offerRemoveLegacy(u: Int) {
+        val sh = shell ?: return
+        val script = XferCommands.removeLegacy(u, myUser(), packageName) ?: return
+        val p = XferCommands.parsePing(withContext(Dispatchers.IO) { sh.run(XferCommands.ping(u, legacyAuth)).output })
+        if (p.state != XferCommands.State.READY && p.state != XferCommands.State.NO_ACCESS) return
+        dialog()
+            .setTitle(R.string.zinure_xfer_remove_title)
+            .setMessage(getString(R.string.zinure_xfer_remove, u, packageName))
+            .setPositiveButton(R.string.zinure_xfer_remove_yes) { _, _ ->
+                work {
+                    val kv = BackupCommands.parseKeyValues(withContext(Dispatchers.IO) { sh.run(script).output })
+                    log(getString(if (kv["RESULT"] == "DONE") R.string.zinure_xfer_removed else R.string.zinure_xfer_remove_failed,
+                                  u, kv["OUT"].orEmpty().trim()))
+                }
+            }
+            .setNegativeButton(R.string.zinure_xfer_offer_no, null)
+            .show()
     }
 
     private suspend fun show() {
@@ -365,7 +481,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         shown.addAll(items.filter { matches(it.name) })
         val rows = ArrayList<ZinureUi.Row>()
         if (path != null && path != root) rows.add(parentRow())
-        shown.mapTo(rows) { if (it.isDir) folderRow(it.name, it) else fileRow(it.name, it.size, it) }
+        shown.mapTo(rows) { if (it.isDir) folderRow(it.name, it, it.mtime) else fileRow(it.name, it.size, it.mtime, it) }
         adapter.submit(rows)
         refreshLabels()
     }
@@ -410,6 +526,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         val p = mutableListOf<Pair<Int, () -> Unit>>(R.string.zinure_choose_user to { chooseUser() })
         if (path != null && !media && !pickMode) p += R.string.zinure_files_new_folder to { askNewFolder() }
         if (user != myUser()) p += R.string.zinure_xfer_setup_button to { work { if (prepare()) setupXfer(user) } }
+        p += R.string.zinure_storage_check to { if (!busy) storageCheck(shell) }
         return p
     }
 
@@ -426,15 +543,36 @@ class ProfileFilesActivity : ZinureToolActivity() {
         work { show() }
     }
 
+    /** Users and profiles, then this profile's memory cards and USB drives (read through the shell). */
     private fun chooseUser() {
         work {
             if (!prepare()) return@work
-            val users = withContext(Dispatchers.IO) { BackupCommands.parseUsers(shell!!.run(BackupCommands.listUsers()).output) }
+            val sh = shell!!
+            val users = withContext(Dispatchers.IO) { BackupCommands.parseUsers(sh.run(BackupCommands.listUsers()).output) }
                 .ifEmpty { listOf(BackupCommands.UserEntry(0, "")) }
+            val names = withContext(Dispatchers.IO) { ZinureVolumes.labels(this@ProfileFilesActivity) }
+            val cards = withContext(Dispatchers.IO) { FileCommands.parseVolumes(sh.run(FileCommands.volumes()).output) }
+                .map { p -> (names[p] ?: getString(R.string.zinure_files_card)) to p }
+            val labels = users.map { it.label(getString(R.string.zinure_work_profile)) } + cards.map { "${it.first} · ${it.second}" }
             dialog()
                 .setTitle(R.string.zinure_choose_user)
-                .setAdapter(ui.items(users.map { it.label(getString(R.string.zinure_work_profile)) }.toTypedArray())) { _, which -> work { openUser(users[which].id) } }
+                .setAdapter(ui.items(labels.toTypedArray())) { _, which ->
+                    if (which < users.size) work { openUser(users[which].id) } else openVolume(cards[which - users.size])
+                }
                 .show()
+        }
+    }
+
+    /** A memory card or USB drive of this profile, browsed through the shell like a folder. */
+    private fun openVolume(card: Pair<String, String>) {
+        work {
+            volumeLabel = card.first
+            user = myUser()
+            root = card.second
+            path = card.second
+            route = Route.FOLDER
+            log(getString(R.string.zinure_files_card_note))
+            show()
         }
     }
 
@@ -551,12 +689,12 @@ class ProfileFilesActivity : ZinureToolActivity() {
             }
             if (target == myUser() || !mediaWorks(target)) {
                 log(getString(R.string.zinure_files_no_access, target))
-                if (target != myUser()) offerXfer(target, xferPing(target))
+                if (target != myUser()) offerXfer(target, xferCheck(target))
                 return@work
             }
             if (isDir) {
                 log(getString(R.string.zinure_files_media_no_folders))
-                offerXfer(target, xferPing(target))
+                offerXfer(target, xferCheck(target))
                 return@work
             }
             // The shell reads src itself; the hash to compare is computed here when the app can read it.
@@ -638,7 +776,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
                         log(getString(R.string.zinure_files_copied, kv["TARGET"] ?: dir))
                     } else {
                         log(getString(R.string.zinure_files_copy_failed, "$name (${failReason(kv)})"))
-                        if (user != myUser()) offerXfer(user, xferPing(user))
+                        if (user != myUser()) offerXfer(user, xferCheck(user))
                     }
                 }
                 local.delete()
@@ -686,13 +824,13 @@ class ProfileFilesActivity : ZinureToolActivity() {
         val out = File(stage, "xfer.txt")
         val text = withContext(Dispatchers.IO) {
             out.delete()
-            sh.run(XferCommands.list(u, auth, rel, "$privStage/xfer.txt"))
+            sh.run(XferCommands.list(u, xferAuth(u), rel, "$privStage/xfer.txt"))
             if (out.canRead()) out.readText() else ""
         }
         val entries = XferCommands.parseEntries(text)
         if (entries == null) {
             log(getString(R.string.zinure_xfer_failed, MediaCommands.errorLine(text)))
-            xferUsers.remove(u)
+            xferForget(u)
             return null
         }
         return entries.map { FileCommands.Item(it.name, it.isDir, it.size, it.mtime) }
@@ -704,7 +842,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         if (parts.isEmpty()) return true
         val sh = shell ?: return false
         val script = parts.indices.joinToString("; ") { i ->
-            XferCommands.mkdir(u, auth, parts.take(i).joinToString("/"), parts[i], true, "M${i}_")
+            XferCommands.mkdir(u, xferAuth(u), parts.take(i).joinToString("/"), parts[i], true, "M${i}_")
         }
         val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(script).output) }
         for (i in parts.indices) {
@@ -727,7 +865,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         if (!isDir) {
             log(getString(R.string.zinure_files_copying, name, xferWhere(u, destDir)))
             val kv = withContext(Dispatchers.IO) {
-                BackupCommands.parseKeyValues(sh.run(XferCommands.put(u, auth, privSrc, XferCommands.partIn(destDir, System.nanoTime()),
+                BackupCommands.parseKeyValues(sh.run(XferCommands.put(u, xferAuth(u), privSrc, XferCommands.partIn(destDir, System.nanoTime()),
                                                                       XferFiles.join(destDir, name), false)).output)
             }
             val r = XferCommands.putResult(kv)
@@ -747,7 +885,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
             return false
         }
         val top = withContext(Dispatchers.IO) {
-            XferCommands.parseBundle(BackupCommands.parseKeyValues(sh.run(XferCommands.mkdir(u, auth, destDir, name, false)).output)["CALL"])
+            XferCommands.parseBundle(BackupCommands.parseKeyValues(sh.run(XferCommands.mkdir(u, xferAuth(u), destDir, name, false)).output)["CALL"])
         }
         val topName = top["name"]?.let { XferFiles.decode(it) }
         if (top["result"] != "DONE" || topName == null) {
@@ -759,7 +897,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         var failed = 0
         for (chunk in entries.filter { it.first }.map { it.second }.chunked(XferCommands.BATCH)) {
             val script = chunk.mapIndexed { i, rel ->
-                XferCommands.mkdir(u, auth, XferFiles.join(base, rel.substringBeforeLast('/', "")), rel.substringAfterLast('/'), true, "D${i}_")
+                XferCommands.mkdir(u, xferAuth(u), XferFiles.join(base, rel.substringBeforeLast('/', "")), rel.substringAfterLast('/'), true, "D${i}_")
             }.joinToString("; ")
             val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(script).output) }
             chunk.forEachIndexed { i, rel ->
@@ -774,7 +912,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         for (chunk in files.chunked(XferCommands.BATCH)) {
             val script = chunk.mapIndexed { i, rel ->
                 val dir = XferFiles.join(base, rel.substringBeforeLast('/', ""))
-                XferCommands.put(u, auth, "$privSrc/$rel", XferCommands.partIn(dir, i.toLong()), XferFiles.join(base, rel), false, "F${i}_")
+                XferCommands.put(u, xferAuth(u), "$privSrc/$rel", XferCommands.partIn(dir, i.toLong()), XferFiles.join(base, rel), false, "F${i}_")
             }.joinToString("; ")
             val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(script).output) }
             chunk.forEachIndexed { i, rel ->
@@ -802,7 +940,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
      */
     private suspend fun xferReadBatch(u: Int, rels: List<String>, targets: List<File>): Int {
         val sh = shell ?: return rels.size
-        val script = rels.mapIndexed { i, r -> XferCommands.read(u, auth, r, "$privStage/get-$i.bin", "R${i}_") }.joinToString("; ")
+        val script = rels.mapIndexed { i, r -> XferCommands.read(u, xferAuth(u), r, "$privStage/get-$i.bin", "R${i}_") }.joinToString("; ")
         val kv = withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(script).output) }
         var failed = 0
         for (i in rels.indices) {
@@ -851,7 +989,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         val treeFile = File(stage, "xtree.txt")
         val text = withContext(Dispatchers.IO) {
             treeFile.delete()
-            sh.run(XferCommands.tree(u, auth, rel, "$privStage/xtree.txt"))
+            sh.run(XferCommands.tree(u, xferAuth(u), rel, "$privStage/xtree.txt"))
             if (treeFile.canRead()) treeFile.readText() else ""
         }
         val entries = XferCommands.parseEntries(text)
@@ -927,11 +1065,11 @@ class ProfileFilesActivity : ZinureToolActivity() {
                 return true
             }
             log(getString(if (c.move) R.string.zinure_files_move_failed else R.string.zinure_files_copy_failed_why, name, failReason(kv)))
-            if (dU != myUser()) offerXfer(dU, xferPing(dU))
+            if (dU != myUser()) offerXfer(dU, xferCheck(dU))
             return false
         }
         if (c.route == Route.XFER && sameSide) {
-            val b = XferCommands.parseBundle(withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(XferCommands.moveOrCopy(dU, auth, src, dDir, c.move)).output)["CALL"] })
+            val b = XferCommands.parseBundle(withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(XferCommands.moveOrCopy(dU, xferAuth(dU), src, dDir, c.move)).output)["CALL"] })
             val done = b["result"] == "DONE"
             val where = xferWhere(dU, XferFiles.join(dDir, b["name"]?.let { XferFiles.decode(it) } ?: name))
             when {
@@ -1000,7 +1138,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
                     true
                 } else {
                     log(getString(R.string.zinure_files_copy_failed_why, name, failReason(kv)))
-                    if (dU != myUser()) offerXfer(dU, xferPing(dU))
+                    if (dU != myUser()) offerXfer(dU, xferCheck(dU))
                     false
                 }
             }
@@ -1014,7 +1152,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
             Route.FOLDER -> FileCommands.isWorkPath(src) &&
                     withContext(Dispatchers.IO) { BackupCommands.parseKeyValues(sh.run(FileCommands.remove(src)).output)["RESULT"] == "DONE" }
             Route.XFER -> XferCommands.parseBundle(withContext(Dispatchers.IO) {
-                BackupCommands.parseKeyValues(sh.run(XferCommands.delete(c.user, auth, src)).output)["CALL"]
+                BackupCommands.parseKeyValues(sh.run(XferCommands.delete(c.user, xferAuth(c.user), src)).output)["CALL"]
             })["result"] == "DONE"
             Route.MEDIA -> false
         }
@@ -1061,7 +1199,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
                 }
                 Route.XFER -> {
                     val b = XferCommands.parseBundle(withContext(Dispatchers.IO) {
-                        BackupCommands.parseKeyValues(sh.run(XferCommands.rename(user, auth, src, newName)).output)["CALL"]
+                        BackupCommands.parseKeyValues(sh.run(XferCommands.rename(user, xferAuth(user), src, newName)).output)["CALL"]
                     })
                     if (b["result"] == "DONE") log(getString(R.string.zinure_files_renamed, item.name, newName))
                     else bridgeFailed(user, R.string.zinure_files_rename_failed, if (b["result"] == "EXISTS") newName else item.name, b)
@@ -1089,7 +1227,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
                 }
                 Route.XFER -> {
                     val b = XferCommands.parseBundle(withContext(Dispatchers.IO) {
-                        BackupCommands.parseKeyValues(sh.run(XferCommands.delete(user, auth, src)).output)["CALL"]
+                        BackupCommands.parseKeyValues(sh.run(XferCommands.delete(user, xferAuth(user), src)).output)["CALL"]
                     })
                     if (b["result"] == "DONE") log(getString(R.string.zinure_files_deleted, item.name))
                     else bridgeFailed(user, R.string.zinure_files_delete_failed, item.name, b)
@@ -1123,7 +1261,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
                 }
                 Route.XFER -> {
                     val b = XferCommands.parseBundle(withContext(Dispatchers.IO) {
-                        BackupCommands.parseKeyValues(sh.run(XferCommands.mkdir(user, auth, here, name, false)).output)["CALL"]
+                        BackupCommands.parseKeyValues(sh.run(XferCommands.mkdir(user, xferAuth(user), here, name, false)).output)["CALL"]
                     })
                     if (b["result"] == "DONE") log(getString(R.string.zinure_files_folder_made,
                                                              xferWhere(user, XferFiles.join(here, b["name"]?.let { XferFiles.decode(it) } ?: name))))

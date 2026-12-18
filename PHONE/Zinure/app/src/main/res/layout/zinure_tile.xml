@@ -1,34 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Zinure: an action of a screen, as the icon grid of Inure's App information. -->
+<!-- Zinure: an action of a screen, a big icon on an accent rounded square (like an app
+     icon) over a short label. -->
 <app.simple.inure.decorations.ripple.DynamicRippleLinearLayoutWithFactor xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
-    android:layout_margin="10dp"
+    android:layout_margin="8dp"
     android:layout_weight="1"
     android:clipChildren="false"
     android:clipToPadding="false"
     android:orientation="vertical"
     android:padding="@dimen/popup_padding">
 
-    <app.simple.inure.decorations.theme.ThemeIcon
-        android:id="@+id/zinure_tile_icon"
-        android:layout_width="@dimen/preference_icon_size"
-        android:layout_height="@dimen/preference_icon_size"
-        android:layout_gravity="center"
-        app:tintType="regular"
-        tools:ignore="ContentDescription" />
+    <FrameLayout
+        android:id="@+id/zinure_tile_square"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/zinure_tile_bg"
+        android:elevation="3dp">
+
+        <ImageView
+            android:id="@+id/zinure_tile_icon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            tools:ignore="ContentDescription" />
+
+    </FrameLayout>
 
     <app.simple.inure.decorations.typeface.TypeFaceTextView
         android:id="@+id/zinure_tile_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="12dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="2"
+        android:textSize="15sp"
         app:appFontStyle="medium"
         app:textColorStyle="primary" />
 
