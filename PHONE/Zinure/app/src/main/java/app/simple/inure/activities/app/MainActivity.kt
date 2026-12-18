@@ -192,6 +192,22 @@ class MainActivity : BaseActivity() {
                 supportFragmentManager.showBatchExtract()
             }
 
+            // Zinure screens: plain intents to our own (not exported) activities, no extras.
+            ShortcutConstants.ZINURE_BACKUP_ACTION -> {
+                openHome(isNewIntent)
+                startActivity(Intent(this, app.simple.inure.zinure.backup.DataBackupActivity::class.java))
+            }
+
+            ShortcutConstants.ZINURE_FILES_ACTION -> {
+                openHome(isNewIntent)
+                startActivity(Intent(this, app.simple.inure.zinure.files.ProfileFilesActivity::class.java))
+            }
+
+            ShortcutConstants.ZINURE_ARCHIVES_ACTION -> {
+                openHome(isNewIntent)
+                startActivity(Intent(this, app.simple.inure.zinure.files.ArchiveActivity::class.java))
+            }
+
             else -> {
                 /**
                  * We don't want to open the splash screen if the app was opened from launcher

@@ -48,4 +48,6 @@
     <string name="zinure_log_selinux">Not: SELinux etiketleri tar dosyalarının içinde saklanmaz, manifest.json içinde listelenir; geri yüklemede restorecon ile yeniden uygulanır.</string>
     <string name="zinure_log_done">Bitti. Yedek: %1$s</string>
     <string name="zinure_log_failed">Başarısız: %1$s</string>
+    <string name="zinure_backup_for">Yedek · %1$s · kullanıcı %2$s</string>
+    <string name="zinure_backup_no_app">uygulama seçilmedi</string>
 </resources>

@@ -30,6 +30,15 @@ object ArchiveFormat {
 
     data class Entry(val name: String, val size: Long, val isDirectory: Boolean, val time: Long)
 
+    private val archiveEnds = listOf(".zip", ".jar", ".apk", ".apks", ".apkm", ".xapk", ".aab", ".tar", ".tgz", ".tar.gz", ".gz",
+                                     ".bz2", ".tbz", ".tbz2", ".tar.bz2", ".xz", ".txz", ".tar.xz", ".7z", ".rar", ".iso")
+
+    /** Whether [name] looks like an archive (for the icon and for "tap opens it"); [detect] decides for real. */
+    fun isArchiveName(name: String): Boolean {
+        val n = name.lowercase()
+        return archiveEnds.any { n.endsWith(it) && n.length > it.length }
+    }
+
     /** Detects the kind by the first bytes, with the name as a tie-breaker for tar inside gz/bz2/xz. */
     fun detect(file: File): Kind {
         val head = ByteArray(264)
