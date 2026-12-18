@@ -59,7 +59,7 @@ import kotlin.math.max
  * slide by a screenful, Home / End go to the ends, Y or Menu is a long press (the app menu
  * of an app tile).
  */
-class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : FrameLayout(context, attrs) {
+class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : FrameLayout(context, attrs), ZinureHomeSurface {
 
     /** A card: a menu entry of Inure's home ([key] is its name's string id) or an app. */
     data class Item(val key: Int, val label: CharSequence, val icon: Int, val tint: ZinurePalette.Tint, val app: PackageInfo? = null)
@@ -75,7 +75,7 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
     /** A row as shown: its name (or none) and its cards. */
     class Shelf(val title: CharSequence?, val items: List<Item>)
 
-    var callbacks: Callbacks? = null
+    override var callbacks: Callbacks? = null
 
     private val ui = ZinureUi(context)
     private val still = runCatching { AccessibilityPreferences.isAnimationReduced() }.getOrDefault(false)
@@ -196,19 +196,6 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         return row
     }
 
-    /** The local way of writing [skeleton] (e.g. "Hm" → "HH:mm", "EEEdMMM" → "d MMM EEE" in Turkish). */
-    private fun pattern(locale: Locale, skeleton: String): String = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            android.icu.text.DateTimePatternGenerator.getInstance(locale).getBestPattern(skeleton)
-        } else {
-            DateFormat.getBestDateTimePattern(locale, skeleton)
-        }
-    }.getOrNull()?.takeIf { it.isNotBlank() && it != skeleton } ?: when (skeleton) {
-        "hm" -> "h:mm"
-        "Hm" -> "HH:mm"
-        else -> "EEE, d MMM"
-    }
-
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         viewTreeObserver.addOnGlobalFocusChangeListener(follow)
@@ -266,29 +253,20 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
     }
 
     /** Inure's home menu: its groups become the rows. */
-    fun setMenu(entries: List<Pair<Int, Int>>) {
+    override fun setMenu(entries: List<Pair<Int, Int>>) {
         menu = PanelLayout.rows(entries)
         build()
     }
 
     /** The quick apps, at the end of the shelf. */
-    fun setApps(list: List<PackageInfo>) {
-        apps = list.map { pi ->
-            val label = runCatching { pi.applicationInfo?.loadLabel(context.packageManager) }.getOrNull() ?: pi.packageName
-            Item(0, label, 0, ZinurePalette.Tint.ACCENT, pi)
-        }
+    override fun setApps(list: List<PackageInfo>) {
+        apps = appItems(context, list)
         build()
     }
 
     /** One shelf: the menu's groups one after another, then the quick apps. */
     private fun build() {
-        var colour = 0
-        val items = ArrayList<Item>()
-        for (row in menu) {
-            for ((icon, name) in row.entries) {
-                items += Item(name, context.getString(name), icon, TINTS[colour++ % TINTS.size])
-            }
-        }
+        val items = ArrayList(menuItems(context, menu))
         items += apps
         shelves = if (items.isEmpty()) emptyList() else listOf(Shelf(null, items))
         show()
@@ -579,5 +557,36 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         /** Card colours, in turn. */
         val TINTS = listOf(ZinurePalette.Tint.TEAL, ZinurePalette.Tint.GREEN, ZinurePalette.Tint.PURPLE,
                            ZinurePalette.Tint.ORANGE, ZinurePalette.Tint.BLUE, ZinurePalette.Tint.RED)
+
+        /** The entries of Inure's home menu, group after group, each in the next colour. */
+        internal fun menuItems(context: Context, rows: List<PanelLayout.Row>): List<Item> {
+            var colour = 0
+            val items = ArrayList<Item>()
+            for (row in rows) {
+                for ((icon, name) in row.entries) {
+                    items += Item(name, context.getString(name), icon, TINTS[colour++ % TINTS.size])
+                }
+            }
+            return items
+        }
+
+        /** The quick apps, with their names. */
+        internal fun appItems(context: Context, list: List<PackageInfo>): List<Item> = list.map { pi ->
+            val label = runCatching { pi.applicationInfo?.loadLabel(context.packageManager) }.getOrNull() ?: pi.packageName
+            Item(0, label, 0, ZinurePalette.Tint.ACCENT, pi)
+        }
+
+        /** The local way of writing [skeleton] (e.g. "Hm" → "HH:mm", "EEEdMMM" → "d MMM EEE" in Turkish). */
+        internal fun pattern(locale: Locale, skeleton: String): String = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                android.icu.text.DateTimePatternGenerator.getInstance(locale).getBestPattern(skeleton)
+            } else {
+                DateFormat.getBestDateTimePattern(locale, skeleton)
+            }
+        }.getOrNull()?.takeIf { it.isNotBlank() && it != skeleton } ?: when (skeleton) {
+            "hm" -> "h:mm"
+            "Hm" -> "HH:mm"
+            else -> "EEE, d MMM"
+        }
     }
 }

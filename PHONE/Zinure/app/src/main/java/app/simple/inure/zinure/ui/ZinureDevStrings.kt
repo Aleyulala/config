@@ -48,7 +48,8 @@ object ZinureDevStrings {
             ZinureGuard.KEEP_ADB_WIFI to (R.string.zinure_dev_keep_adb_wifi to R.string.zinure_dev_keep_adb_wifi_desc),
             ZinureGuard.KEEP_ACCESSIBILITY to (R.string.zinure_dev_keep_accessibility to R.string.zinure_dev_keep_accessibility_desc),
             ZinureGuard.FORCE_LANDSCAPE to (R.string.zinure_dev_force_landscape to R.string.zinure_dev_force_landscape_desc),
-            DevelopmentPreferences.CLASSIC_HOME to (R.string.zinure_dev_classic_home to R.string.zinure_dev_classic_home_desc)
+            DevelopmentPreferences.CLASSIC_HOME to (R.string.zinure_dev_classic_home to R.string.zinure_dev_classic_home_desc),
+            DevelopmentPreferences.SHELF_HOME to (R.string.zinure_dev_shelf_home to R.string.zinure_dev_shelf_home_desc)
     )
 
     fun title(c: Context, m: DevelopmentPreferencesModel): String = texts[m.key]?.let { c.getString(it.first) } ?: m.title

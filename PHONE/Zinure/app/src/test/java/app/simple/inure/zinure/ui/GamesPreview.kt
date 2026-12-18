@@ -186,6 +186,7 @@ class GamesPreview {
     private fun defaults() {
         app.simple.inure.preferences.AccessibilityPreferences.setReduceAnimations(false)
         app.simple.inure.preferences.DevelopmentPreferences.set(app.simple.inure.preferences.DevelopmentPreferences.CLASSIC_HOME, false)
+        app.simple.inure.preferences.DevelopmentPreferences.set(app.simple.inure.preferences.DevelopmentPreferences.SHELF_HOME, false)
         app.simple.inure.preferences.BehaviourPreferences.setMarquee(true)
     }
 

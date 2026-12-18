@@ -2,5 +2,15 @@
 <!-- Zinure: ana sayfa (TV başlatıcısı düzeni) ve kumanda/TV desteği -->
 <resources>
     <string name="zinure_dev_classic_home">Eski görünüm</string>
-    <string name="zinure_dev_classic_home_desc">Ana sayfa, Uygulamalar, Oyunlar, Gizleyici, Arşivler ve Profiller arası dosyalar, TV başlatıcısı gibi yana kayan kutucuk rafı yerine eski uzun liste olarak gösterilir (dikeyde de yatayda da).</string>
+    <string name="zinure_dev_classic_home_desc">Ana sayfa, Uygulamalar, Oyunlar, Gizleyici, Arşivler ve Profiller arası dosyalar, kabarcıklar ve kutucuk rafları yerine eski uzun liste olarak gösterilir (dikeyde de yatayda da).</string>
+    <string name="zinure_dev_shelf_home">Raf görünümü</string>
+    <string name="zinure_dev_shelf_home_desc">Ana sayfa, kabarcık bulutu yerine TV başlatıcısı gibi yana kayan kutucuk rafı olarak gösterilir. İkisi de açıksa \"Eski görünüm\" geçerlidir.</string>
+    <string name="zinure_bubbles_place">%1$d / %2$d</string>
+    <string name="zinure_bubbles_hint_drag">Sürükle: gez</string>
+    <string name="zinure_bubbles_hint_tap">Dokun: aç</string>
+    <string name="zinure_bubbles_hint_hold">Basılı tut: menü</string>
+    <string name="zinure_bubbles_key_open">Aç</string>
+    <string name="zinure_bubbles_key_back">Geri</string>
+    <string name="zinure_bubbles_key_menu">Menü</string>
+    <string name="zinure_bubbles_key_order">Sırayla</string>
 </resources>

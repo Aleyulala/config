@@ -55,21 +55,25 @@ class Home : ScopedFragment() {
 
     private var data: List<Pair<Int, Int>>? = null
 
-    /** Zinure: a shelf of tiles that slides sideways, as on a TV launcher (upright, sideways, on TVs and PCs). */
-    private var panel: app.simple.inure.zinure.panel.ZinurePanelView? = null
-
-    private fun usePanel(): Boolean {
-        return !DevelopmentPreferences.get(DevelopmentPreferences.CLASSIC_HOME)
-    }
+    /**
+     * Zinure: a cloud of bubbles, as on a smart watch, or (with "Shelf look") a shelf of tiles
+     * that slides sideways, as on a TV launcher; upright, sideways, on TVs and PCs.
+     */
+    private var panel: app.simple.inure.zinure.panel.ZinureHomeSurface? = null
 
     private fun getHomeLayout(): Int {
-        return if (usePanel()) R.layout.zinure_home_panel else R.layout.fragment_home
+        return when {
+            DevelopmentPreferences.get(DevelopmentPreferences.CLASSIC_HOME) -> R.layout.fragment_home
+            DevelopmentPreferences.get(DevelopmentPreferences.SHELF_HOME) -> R.layout.zinure_home_panel
+            else -> R.layout.zinure_home_bubbles
+        }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val view = inflater.inflate(getHomeLayout(), container, false)
 
-        panel = view.findViewById(R.id.zinure_panel)
+        panel = view.findViewById<app.simple.inure.zinure.panel.ZinurePanelView>(R.id.zinure_panel)
+            ?: view.findViewById<app.simple.inure.zinure.panel.BubbleHomeView>(R.id.zinure_bubbles)
         if (panel == null) {
             scrollView = view.findViewById(R.id.home_scroll_view)
             quickAppsRecyclerView = view.findViewById(R.id.quick_app_recycler_view)
