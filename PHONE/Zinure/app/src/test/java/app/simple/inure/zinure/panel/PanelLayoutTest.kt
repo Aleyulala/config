@@ -2,6 +2,7 @@ package app.simple.inure.zinure.panel
 
 import app.simple.inure.zinure.panel.PanelLayout.Row
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PanelLayoutTest {
@@ -27,16 +28,33 @@ class PanelLayoutTest {
 
     @Test
     fun cardsSeenAtOnce() {
-        // A phone held sideways (852 dp, less the side margins) shows 8 tiles and 4 wide cards, as a TV.
+        // A phone held sideways (852 dp, less 40 dp margins) shows 8 whole tiles, a TV 9.
+        assertEquals(40, PanelLayout.side(852))
+        assertEquals(16, PanelLayout.gap(852))
         assertEquals(8, PanelLayout.tiles(772))
-        assertEquals(4, PanelLayout.posters(772))
         assertEquals(9, PanelLayout.tiles(880))
-        assertEquals(4, PanelLayout.posters(880))
+        // A phone held upright (393 dp, less 20 dp margins) shows 3.
+        assertEquals(20, PanelLayout.side(393))
+        assertEquals(12, PanelLayout.gap(393))
+        assertEquals(3, PanelLayout.tiles(353))
         // Small and very big screens stay within reason.
-        assertEquals(5, PanelLayout.tiles(200))
-        assertEquals(3, PanelLayout.posters(200))
+        assertEquals(3, PanelLayout.tiles(200))
         assertEquals(9, PanelLayout.tiles(4000))
-        assertEquals(6, PanelLayout.posters(4000))
+    }
+
+    @Test
+    fun theNextTilePeeksIn() {
+        for ((room, gap, across) in listOf(Triple(353, 12, 3), Triple(772, 16, 8), Triple(880, 16, 9))) {
+            val w = PanelLayout.tileWidth(room, gap, across)
+            val used = across * (w + gap)
+            // The whole tiles and their gaps fit; part of the next tile (about 40 %, rounding aside) fills the rest.
+            assertTrue(used < room)
+            val peek = (room - used).toFloat() / w
+            assertTrue("peek $peek for $room", peek in 0.3f..0.5f)
+            assertEquals(across, PanelLayout.seen(room, w, gap))
+        }
+        assertEquals(1, PanelLayout.seen(100, 0, 10))
+        assertEquals(1, PanelLayout.seen(10, 100, 10))
     }
 
     @Test

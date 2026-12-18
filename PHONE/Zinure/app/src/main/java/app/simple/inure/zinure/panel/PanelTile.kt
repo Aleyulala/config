@@ -22,20 +22,16 @@ import app.simple.inure.zinure.ui.ZinurePalette
 import app.simple.inure.zinure.ui.ZinureUi
 
 /**
- * A card of the landscape home screen, as on a TV launcher: a rounded picture ([art]) with
+ * A card of the home screen, as in the app row of a TV launcher: a small rounded square
+ * ([art], dark, or white on light themes) with the coloured icon (an app shows its own), and
  * the name under it.
- *
- *  - [Style.TILE]: a small dark square with the coloured icon (the first row, the apps).
- *  - [Style.POSTER]: a wide card filled with its colour and a big white icon (the other rows).
  *
  * A card that has the focus (gamepad, remote, keyboard), is under the mouse or is pressed
  * gets a bright border and grows a little, so it shows its own focus and the window's focus
  * ring leaves it alone.
  */
 @SuppressLint("ViewConstructor")
-class PanelTile(context: Context, private val ui: ZinureUi, val style: Style) : LinearLayout(context), ZinureInput.OwnFocus {
-
-    enum class Style { TILE, POSTER }
+class PanelTile(context: Context, private val ui: ZinureUi) : LinearLayout(context), ZinureInput.OwnFocus {
 
     val art = FrameLayout(context)
     val icon = ImageView(context)
@@ -53,7 +49,7 @@ class PanelTile(context: Context, private val ui: ZinureUi, val style: Style) : 
     var onLit: ((PanelTile) -> Unit)? = null
 
     private val shape = GradientDrawable()
-    private val radius = ui.dp(if (style == Style.TILE) 14 else 16)
+    private val radius = ui.dp(14)
     private var ring = 0
     private var edge = 0
     private val still = runCatching { AccessibilityPreferences.isAnimationReduced() }.getOrDefault(false)
@@ -75,36 +71,25 @@ class PanelTile(context: Context, private val ui: ZinureUi, val style: Style) : 
         }
         art.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), LayerDrawable(arrayOf(shape)), mask)
         art.clipToOutline = true
-        val iconSize = ui.dpi(if (style == Style.TILE) 34 else 44)
+        val iconSize = ui.dpi(34)
         art.addView(icon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         icon.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         label.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         label.ellipsize = TextUtils.TruncateAt.END
-        if (style == Style.TILE) {
-            label.typeface = ui.font(ZinureUi.MEDIUM)
-            label.gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
-            // A long name takes a second line, and gets a little smaller, instead of being cut.
-            label.maxLines = 2
-            label.setLineSpacing(0f, 0.92f)
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(label, 9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
-        } else {
-            label.typeface = ui.font(ZinureUi.MEDIUM)
-            label.gravity = Gravity.START
-            label.maxLines = 1
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(label, 11, 15, 1, TypedValue.COMPLEX_UNIT_SP)
-        }
+        label.typeface = ui.font(ZinureUi.MEDIUM)
+        label.gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+        // A long name takes a second line, and gets a little smaller, instead of being cut.
+        label.maxLines = 2
+        label.setLineSpacing(0f, 0.92f)
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(label, 9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
         addView(art, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(label, LayoutParams(LayoutParams.MATCH_PARENT, ui.dpi(if (style == Style.TILE) LABEL_TILE else LABEL_POSTER)).apply {
+        addView(label, LayoutParams(LayoutParams.MATCH_PARENT, ui.dpi(LABEL)).apply {
             topMargin = ui.dpi(GAP)
         })
     }
 
-    /**
-     * Shows [text] in [tint]. A menu entry gets a white icon on its colour (poster) or its
-     * coloured icon on a dark square (tile); an app ([appIcon] true) shows its own icon.
-     */
+    /** Shows [text] in [tint]: a menu entry gets its icon in that colour; an app ([appIcon] true) shows its own icon. */
     fun paint(text: CharSequence, tint: ZinurePalette.Tint, appIcon: Boolean) {
         label.text = text
         contentDescription = text
@@ -113,21 +98,11 @@ class PanelTile(context: Context, private val ui: ZinureUi, val style: Style) : 
         tintRgb = rgb
         ring = if (c.dark) 0xFFFFFFFF.toInt() else c.heading
         label.setTextColor(c.heading)
-        if (style == Style.TILE) {
-            // As the app row of a TV launcher: a dark (or, on light themes, white) square.
-            shape.colors = null
-            shape.setColor(if (c.dark) ZinurePalette.blend(0xFF0B0D12.toInt(), rgb, 0.06) else ZinurePalette.blend(0xFFFFFFFF.toInt(), rgb, 0.16))
-            // On a light backdrop a thin edge keeps the pale square apart from it.
-            edge = if (c.dark) 0 else ZinurePalette.blend(c.border, rgb, 0.25)
-            icon.imageTintList = if (appIcon) null else ColorStateList.valueOf(c.tint(tint))
-        } else {
-            // A poster: its colour, deepened until a white icon reads on it, lighter at the top left.
-            val deep = ZinurePalette.readable(rgb, 0xFFFFFFFF.toInt(), 0xFF000000.toInt(), ZinurePalette.ICON_CONTRAST)
-            edge = 0
-            shape.orientation = GradientDrawable.Orientation.TL_BR
-            shape.colors = intArrayOf(ZinurePalette.blend(deep, 0xFFFFFFFF.toInt(), 0.12), deep, ZinurePalette.blend(deep, 0xFF000000.toInt(), 0.35))
-            icon.imageTintList = if (appIcon) null else ColorStateList.valueOf(0xFFFFFFFF.toInt())
-        }
+        // A dark (or, on light themes, white) square touched with the card's colour.
+        shape.setColor(if (c.dark) ZinurePalette.blend(0xFF0B0D12.toInt(), rgb, 0.06) else ZinurePalette.blend(0xFFFFFFFF.toInt(), rgb, 0.16))
+        // On a light backdrop a thin edge keeps the pale square apart from it.
+        edge = if (c.dark) 0 else ZinurePalette.blend(c.border, rgb, 0.25)
+        icon.imageTintList = if (appIcon) null else ColorStateList.valueOf(c.tint(tint))
         showState(force = true)
     }
 
@@ -163,9 +138,8 @@ class PanelTile(context: Context, private val ui: ZinureUi, val style: Style) : 
     }
 
     companion object {
-        /** Room under the picture for the name, in dp: two short lines on a tile, one on a wide card. */
-        const val LABEL_TILE = 30
-        const val LABEL_POSTER = 22
+        /** Room under the picture for the name (two short lines), in dp. */
+        const val LABEL = 30
 
         /** Space between the picture and the name, in dp. */
         const val GAP = 6

@@ -3,18 +3,24 @@ package app.simple.inure.zinure.panel
 import kotlin.math.abs
 
 /**
- * The maths of the landscape home screen (laid out like a TV launcher), free of Android
- * classes so that unit tests can check it: which rows there are, how many cards of a row are
- * seen at once, and where the focus goes between rows.
+ * The maths of the home screen (laid out like a TV launcher), free of Android classes so
+ * that unit tests can check it: the groups of the menu (in order), how big the cards are and
+ * how many of them are seen at once, and where the focus goes between rows.
  */
 object PanelLayout {
 
-    /** The first row: small square tiles, like the app row of a TV launcher. */
-    const val FIRST = 1
+    /** How much of the next card shows at the right end of a row, so it is plain that the row slides on. */
+    const val PEEK = 0.4f
+
+    /**
+     * The share of the free height under the clock that goes above the shelf (the rest goes
+     * below it), so the shelf sits a little above the middle of the screen, not at its top.
+     */
+    const val ABOVE = 0.4f
 
     /**
      * A row of cards. [group] is the place of the group in Inure's home menu (1 = the group
-     * after the title), so a row keeps its name when the user hides some entries.
+     * after the title), even when the user hides some entries.
      */
     data class Row(val group: Int, val entries: List<Pair<Int, Int>>)
 
@@ -44,11 +50,26 @@ object PanelLayout {
         return out
     }
 
-    /** Square tiles seen at once across [widthDp] (the room inside the side margins). */
-    fun tiles(widthDp: Int) = (widthDp / 96).coerceIn(5, 9)
+    /** Margin at the left and right of the screen, in dp: smaller on a phone held upright. */
+    fun side(screenDp: Int) = if (screenDp < NARROW) 20 else 40
 
-    /** Wide cards seen at once across [widthDp]: 4 on a phone held sideways and on a TV. */
-    fun posters(widthDp: Int) = (widthDp / 190).coerceIn(3, 6)
+    /** Space between two cards, in dp. */
+    fun gap(screenDp: Int) = if (screenDp < NARROW) 12 else 16
+
+    /** Whole cards seen at once across [widthDp] (the room inside the side margins). */
+    fun tiles(widthDp: Int) = (widthDp / 96).coerceIn(3, 9)
+
+    /**
+     * Width of a card when [across] whole cards, their gaps and a [PEEK] of the next one fill
+     * [room] (any unit, the same for [gap]).
+     */
+    fun tileWidth(room: Int, gap: Int, across: Int): Int = ((room - gap * across) / (across + PEEK)).toInt()
+
+    /** Whole cards seen in a row [room] wide whose cards are [tile] wide with [gap] between them. */
+    fun seen(room: Int, tile: Int, gap: Int): Int = if (tile <= 0) 1 else ((room + gap) / (tile + gap)).coerceAtLeast(1)
+
+    /** Below this screen width (dp) the margins and gaps get smaller. */
+    const val NARROW = 600
 
     /** The card of a row whose middle ([centers]) is nearest to [x]; -1 for an empty row. */
     fun nearest(centers: List<Float>, x: Float): Int {

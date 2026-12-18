@@ -179,15 +179,21 @@ class GamesPreview {
     @Test
     fun hiderDark() = shoot("hider-koyu", ThemeConstants.DARK_THEME) { Games.newInstance(Shelf.HIDER) }
 
+    /** Inure's classic home list (the TV-style home has its own pictures in HomePanelTest). */
+    private fun classicHome(): androidx.fragment.app.Fragment {
+        app.simple.inure.preferences.DevelopmentPreferences.set(app.simple.inure.preferences.DevelopmentPreferences.CLASSIC_HOME, true)
+        return app.simple.inure.ui.panels.Home.newInstance()
+    }
+
     @Test
-    fun homeDark() = shoot("games-home-koyu", ThemeConstants.DARK_THEME) { app.simple.inure.ui.panels.Home.newInstance() }
+    fun homeDark() = shoot("games-home-koyu", ThemeConstants.DARK_THEME) { classicHome() }
 
     @Test
     fun homeBottomDark() = shoot("hider-home-koyu", ThemeConstants.DARK_THEME, before = { a ->
         // The end of the home screen, where "Gizleyici" sits next to "Tercihler".
         val scroll = a.findViewById<android.view.ViewGroup>(R.id.home_scroll_view)
         scroll.scrollTo(0, scroll.getChildAt(0).height - scroll.height)
-    }) { app.simple.inure.ui.panels.Home.newInstance() }
+    }) { classicHome() }
 
     @Test
     fun hiderPickerDark() {

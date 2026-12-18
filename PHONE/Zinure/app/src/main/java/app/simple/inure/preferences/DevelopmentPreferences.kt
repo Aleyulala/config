@@ -33,7 +33,8 @@ object DevelopmentPreferences {
     const val USE_CORRESPONDING_COLOR_ON_HIGHLIGHT = "is_corresponding_color_on_highlight_enabled"
     const val REFRESH_APPS_LIST_USING_LAUNCHER_SERVICE = "refresh_apps_list_using_launcher_service"
     const val HIDE_CHIPS_CHECKED_ICON = "hide_chips_checked_icon"
-    const val CLASSIC_LANDSCAPE_HOME = "zinure_classic_landscape_home"
+    // The key keeps its 1.9.0 name, so a choice made then stays.
+    const val CLASSIC_HOME = "zinure_classic_landscape_home"
 
     val developmentPreferences: List<DevelopmentPreferencesModel> by lazy {
         listOf(
@@ -201,10 +202,10 @@ object DevelopmentPreferences {
                                             ZinureGuard.FORCE_LANDSCAPE,
                                             DevelopmentPreferencesModel.TYPE_BOOLEAN),
 
-                // Zinure: the home screen in landscape (see ZinurePanel).
-                DevelopmentPreferencesModel("Classic Home Screen In Landscape",
-                                            "Show the long home list in landscape instead of the paged cards.",
-                                            CLASSIC_LANDSCAPE_HOME,
+                // Zinure: the home screen (see ZinurePanelView).
+                DevelopmentPreferencesModel("Classic Home Screen",
+                                            "Show Inure's long home list instead of the shelf of tiles that slides sideways.",
+                                            CLASSIC_HOME,
                                             DevelopmentPreferencesModel.TYPE_BOOLEAN)
         ).sortedBy {
             it.title

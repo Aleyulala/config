@@ -2,7 +2,6 @@ package app.simple.inure.ui.panels
 
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.res.Configuration
 import android.content.pm.PackageInfo
 import android.os.Bundle
 import android.util.Log
@@ -56,12 +55,11 @@ class Home : ScopedFragment() {
 
     private var data: List<Pair<Int, Int>>? = null
 
-    /** Zinure: the big cards, page by page, while the device is held sideways (and on TVs and PCs). */
+    /** Zinure: a shelf of tiles that slides sideways, as on a TV launcher (upright, sideways, on TVs and PCs). */
     private var panel: app.simple.inure.zinure.panel.ZinurePanelView? = null
 
     private fun usePanel(): Boolean {
-        return resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-                !DevelopmentPreferences.get(DevelopmentPreferences.CLASSIC_LANDSCAPE_HOME)
+        return !DevelopmentPreferences.get(DevelopmentPreferences.CLASSIC_HOME)
     }
 
     private fun getHomeLayout(): Int {
@@ -168,7 +166,7 @@ class Home : ScopedFragment() {
         }
     }
 
-    /** What a menu entry, a header button or a big card of the landscape home opens. */
+    /** What a menu entry, a header button or a tile of the Zinure home opens. */
     private fun onMenu(source: Int, icon: ImageView) {
         when (source) {
             R.string.apps -> {

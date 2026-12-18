@@ -20,13 +20,16 @@ import android.text.format.DateFormat
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.core.view.ViewCompat
@@ -43,17 +46,18 @@ import java.util.Locale
 import kotlin.math.max
 
 /**
- * Zinure's home screen when the device is held sideways, and on TVs and PCs, laid out like a
- * TV launcher: a big clock and the date at the top left, round buttons at the top right, a
- * row of small tiles, then rows of wide coloured cards under their names. Each row slides
- * sideways; the screen scrolls up and down. The backdrop takes the colour of the card that
- * has the focus.
+ * Zinure's home screen, held upright or sideways, and on TVs and PCs, laid out like a TV
+ * launcher: a big clock and the date at the top left, round buttons at the top right, then
+ * one shelf of small tiles: every entry of Inure's home menu, group after group, then the
+ * quick apps. The shelf sits a little above the middle of the free room under the clock; it
+ * slides sideways and shows the edge of its next tile at the right.
+ * The backdrop takes the colour of the tile that has the focus.
  *
- * Touch: slide a row, scroll the screen. Mouse: the wheel scrolls, a card under the pointer
- * lights up, right click is a long press. Gamepad, TV remote and keyboard: the arrows move
- * between cards (down and up keep the place across rows), A / Enter opens, L1 / R1 and
- * Page Up / Down slide a row by a screenful, Home / End go to the ends of a row, Y or Menu is
- * a long press (the app menu of an app card).
+ * Touch: slide the shelf. Mouse: the wheel slides the shelf, a tile under the pointer lights
+ * up, right click is a long press. Gamepad, TV remote and keyboard: left and right move
+ * between tiles, up goes to the round buttons, A / Enter opens, L1 / R1 and Page Up / Down
+ * slide by a screenful, Home / End go to the ends, Y or Menu is a long press (the app menu
+ * of an app tile).
  */
 class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : FrameLayout(context, attrs) {
 
@@ -69,13 +73,15 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
     }
 
     /** A row as shown: its name (or none) and its cards. */
-    class Shelf(val title: CharSequence?, val style: PanelTile.Style, val items: List<Item>)
+    class Shelf(val title: CharSequence?, val items: List<Item>)
 
     var callbacks: Callbacks? = null
 
     private val ui = ZinureUi(context)
     private val still = runCatching { AccessibilityPreferences.isAnimationReduced() }.getOrDefault(false)
-    private val side = ui.dpi(40)
+    private var side = ui.dpi(40)
+    private var gap = ui.dpi(16)
+    private lateinit var head: LinearLayout
 
     val scroll = NestedScrollView(context)
     private val column = LinearLayout(context)
@@ -122,7 +128,11 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         rowsBox.orientation = LinearLayout.VERTICAL
         rowsBox.clipChildren = false
         rowsBox.clipToPadding = false
+        // The free height under the clock is shared out above and below the shelf (the screen
+        // fills the window, so the weights have room to share when the shelf fits).
+        column.addView(Space(context), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, PanelLayout.ABOVE))
         column.addView(rowsBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        column.addView(Space(context), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f - PanelLayout.ABOVE))
 
         appButton.setOnClickListener { callbacks?.onHeader(R.string.app_name, appButton) }
         searchButton.setOnClickListener { callbacks?.onHeader(R.string.search, searchButton) }
@@ -137,11 +147,12 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
 
     private fun header(): View {
         val row = LinearLayout(context)
+        head = row
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.TOP
         row.clipChildren = false
         row.clipToPadding = false
-        row.setPadding(side, ui.dpi(10), side - ui.dpi(4), ui.dpi(6))
+        padHead()
         val time = LinearLayout(context)
         time.orientation = LinearLayout.VERTICAL
         val locale = Locale.getDefault()
@@ -199,8 +210,17 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         super.onDetachedFromWindow()
     }
 
+    private fun padHead() = head.setPadding(side, ui.dpi(10), side - ui.dpi(4), ui.dpi(6))
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        val screenDp = ((w - paddingLeft - paddingRight) / resources.displayMetrics.density).toInt()
+        val newSide = ui.dpi(PanelLayout.side(screenDp))
+        gap = ui.dpi(PanelLayout.gap(screenDp))
+        if (newSide != side) {
+            side = newSide
+            padHead()
+        }
         val inner = w - paddingLeft - paddingRight - side * 2
         if (inner > 0 && inner != contentWidth) {
             contentWidth = inner
@@ -214,7 +234,7 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         build()
     }
 
-    /** The quick apps, as the second row. */
+    /** The quick apps, at the end of the shelf. */
     fun setApps(list: List<PackageInfo>) {
         apps = list.map { pi ->
             val label = runCatching { pi.applicationInfo?.loadLabel(context.packageManager) }.getOrNull() ?: pi.packageName
@@ -223,28 +243,17 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         build()
     }
 
-    private fun title(group: Int): CharSequence? = when (group) {
-        PanelLayout.FIRST -> null
-        2 -> context.getString(R.string.zinure_panel_row_insights)
-        3 -> context.getString(R.string.zinure_panel_row_lists)
-        4 -> context.getString(R.string.zinure_panel_row_system)
-        else -> context.getString(R.string.zinure_panel_row_more)
-    }
-
+    /** One shelf: the menu's groups one after another, then the quick apps. */
     private fun build() {
         var colour = 0
-        val out = ArrayList<Shelf>()
-        val quick = context.getString(R.string.zinure_panel_row_quick)
-        menu.forEachIndexed { i, row ->
-            val items = row.entries.map { (icon, name) ->
-                Item(name, context.getString(name), icon, TINTS[colour++ % TINTS.size])
+        val items = ArrayList<Item>()
+        for (row in menu) {
+            for ((icon, name) in row.entries) {
+                items += Item(name, context.getString(name), icon, TINTS[colour++ % TINTS.size])
             }
-            val style = if (i == 0) PanelTile.Style.TILE else PanelTile.Style.POSTER
-            out += Shelf(title(row.group), style, items)
-            if (i == 0 && apps.isNotEmpty()) out += Shelf(quick, PanelTile.Style.TILE, apps)
         }
-        if (menu.isEmpty() && apps.isNotEmpty()) out += Shelf(quick, PanelTile.Style.TILE, apps)
-        shelves = out
+        items += apps
+        shelves = if (items.isEmpty()) emptyList() else listOf(Shelf(null, items))
         show()
     }
 
@@ -254,7 +263,9 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         rowsBox.removeAllViews()
         lists.clear()
         val widthDp = (contentWidth / resources.displayMetrics.density).toInt()
-        val gap = ui.dpi(16)
+        // Every row has the same card size, so the cards line up from row to row.
+        val w = PanelLayout.tileWidth(contentWidth, gap, PanelLayout.tiles(widthDp))
+        val h = (w * 0.74f).toInt() + ui.dpi(PanelTile.LABEL + PanelTile.GAP)
         shelves.forEachIndexed { r, shelf ->
             val holder = LinearLayout(context)
             holder.orientation = LinearLayout.VERTICAL
@@ -270,11 +281,6 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
                     setPadding(side, ui.dpi(4), side, 0)
                 })
             }
-            val tiles = shelf.style == PanelTile.Style.TILE
-            val across = if (tiles) PanelLayout.tiles(widthDp) else PanelLayout.posters(widthDp)
-            val w = (contentWidth - gap * (across - 1)) / across
-            val h = if (tiles) (w * 0.74f).toInt() + ui.dpi(PanelTile.LABEL_TILE + PanelTile.GAP)
-            else w * 9 / 16 + ui.dpi(PanelTile.LABEL_POSTER + PanelTile.GAP)
             val list = RecyclerView(context)
             list.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
             list.adapter = Cards(r, shelf, w)
@@ -336,17 +342,40 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         }
     }
 
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL && event.isFromSource(InputDevice.SOURCE_CLASS_POINTER) && wheel(event)) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    /** A mouse wheel (or a touchpad) slides the shelf sideways, a tile per notch. */
+    private fun wheel(event: MotionEvent): Boolean {
+        val list = lists.singleOrNull() ?: return false
+        val notches = event.getAxisValue(MotionEvent.AXIS_HSCROLL) - event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+        if (notches == 0f) return false
+        val tile = list.getChildAt(0)?.width ?: return false
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        val dx = (notches * (tile + gap)).toInt() * if (rtl) -1 else 1
+        if (still) list.scrollBy(dx, 0) else list.smoothScrollBy(dx, 0)
+        return true
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && key(event)) return true
         return super.dispatchKeyEvent(event)
     }
 
     private fun key(event: KeyEvent): Boolean {
-        val tile = findFocus() as? PanelTile ?: return false
+        val focused = findFocus()
+        if (focused is PanelButton) {
+            // Down from a round button: the tile below it (the screen may not scroll, so this is done here).
+            if (event.keyCode != KeyEvent.KEYCODE_DPAD_DOWN) return false
+            return focusNear(0, IntArray(2).also { focused.getLocationInWindow(it) }[0] + focused.width / 2f)
+        }
+        val tile = focused as? PanelTile ?: return false
         val size = cardsIn(tile.row)
         if (size == 0) return false
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val seen = max(1, (lists[tile.row].width - side * 2) / max(1, tile.width))
+        val seen = PanelLayout.seen(lists[tile.row].width - side * 2, tile.width, gap)
         return when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 val forward = (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl
@@ -356,14 +385,10 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
             }
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP -> {
                 val to = tile.row + if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
-                if (to < 0) return false // up to the title row's buttons
+                // Up from the first row: the round buttons of the title row.
+                if (to < 0) return tile.focusSearch(FOCUS_UP)?.takeIf { it !== tile }?.requestFocus(FOCUS_UP) == true
                 if (to >= lists.size) return true
-                val target = lists[to]
-                val x = IntArray(2).also { tile.getLocationInWindow(it) }[0] + tile.width / 2f
-                val cards = (0 until target.childCount).mapNotNull { target.getChildAt(it) as? PanelTile }
-                val centers = cards.map { c -> IntArray(2).also { c.getLocationInWindow(it) }[0] + c.width / 2f }
-                val i = PanelLayout.nearest(centers, x)
-                if (i >= 0) focus(to, cards[i].index)
+                focusNear(to, IntArray(2).also { tile.getLocationInWindow(it) }[0] + tile.width / 2f)
                 true
             }
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_PAGE_UP -> {
@@ -394,6 +419,17 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         }
     }
 
+    /** Gives the focus to the card of row [row] nearest across to [x] (a place in the window). */
+    private fun focusNear(row: Int, x: Float): Boolean {
+        val target = lists.getOrNull(row) ?: return false
+        val cards = (0 until target.childCount).mapNotNull { target.getChildAt(it) as? PanelTile }
+        val centers = cards.map { c -> IntArray(2).also { c.getLocationInWindow(it) }[0] + c.width / 2f }
+        val i = PanelLayout.nearest(centers, x)
+        if (i < 0) return false
+        focus(row, cards[i].index)
+        return true
+    }
+
     private inner class Cards(private val row: Int, private val shelf: Shelf, private val width: Int) : RecyclerView.Adapter<Cards.Holder>() {
 
         inner class Holder(val tile: PanelTile) : RecyclerView.ViewHolder(tile)
@@ -401,7 +437,7 @@ class ZinurePanelView @JvmOverloads constructor(context: Context, attrs: Attribu
         override fun getItemCount() = shelf.items.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val tile = PanelTile(parent.context, ui, shelf.style)
+            val tile = PanelTile(parent.context, ui)
             tile.layoutParams = RecyclerView.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT)
             tile.onLit = { backdrop.follow(it.tintRgb, still) }
             return Holder(tile)

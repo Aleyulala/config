@@ -35,14 +35,15 @@ import java.io.File
 import app.simple.inure.preferences.SharedPreferences as InurePrefs
 
 /**
- * Zinure's home screen held sideways (and on a TV), laid out like a TV launcher: the clock,
- * the rows that slide sideways, the classic list behind its setting, and the gamepad /
- * keyboard / mouse controls. Pictures are written to app/build/zinure-shots/.
+ * Zinure's home screen laid out like a TV launcher, held sideways, upright and on a TV: the
+ * clock, the one shelf of tiles that slides sideways (with the edge of the next tile showing),
+ * the classic list behind its setting, and the gamepad / keyboard / mouse / finger controls.
+ * Pictures are written to app/build/zinure-shots/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [29], application = Application::class, qualifiers = "tr-rTR-w852dp-h393dp-land-xxhdpi")
-class LandscapePanelTest {
+class HomePanelTest {
 
     private val out = File("build/zinure-shots").apply { mkdirs() }
 
@@ -75,7 +76,7 @@ class LandscapePanelTest {
         Shadows.shadowOf(ctx.packageManager).setPackagesForUid(ctx.applicationInfo.uid, ctx.packageName)
         AppearancePreferences.setTheme(theme)
         AccessibilityPreferences.setReduceAnimations(true)
-        DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_LANDSCAPE_HOME, classic)
+        DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_HOME, classic)
         val svc = Robolectric.buildService(app.simple.inure.services.DataLoaderService::class.java).create().get()
         Shadows.shadowOf(ctx).setComponentNameAndServiceForBindService(
                 android.content.ComponentName(ctx, app.simple.inure.services.DataLoaderService::class.java), svc.onBind(android.content.Intent()))
@@ -103,30 +104,53 @@ class LandscapePanelTest {
     }
 
     private fun panel(a: GamesPreview.Host): ZinurePanelView =
-        a.findViewById<ZinurePanelView>(R.id.zinure_panel).also { assertNotNull("landscape home is the TV-style panel", it) }
+        a.findViewById<ZinurePanelView>(R.id.zinure_panel).also { assertNotNull("the home screen is the TV-style panel", it) }
 
-    /** The rows of Inure's home are there, and every card that is seen shows its whole name. */
+    /**
+     * One shelf holds every group of Inure's home menu, one after another, and every tile that
+     * is seen shows its whole name.
+     */
     private fun checkRows(p: ZinurePanelView) {
         assertTrue("clock shown", p.clock.text.isNotEmpty())
         assertTrue("date shown", p.date.text.isNotEmpty())
-        assertTrue("the home menu groups are rows", p.rowCount >= 4)
-        assertEquals(PanelTile.Style.TILE, p.shelves[0].style)
-        assertNull(p.shelves[0].title)
-        assertEquals(p.context.getString(R.string.zinure_panel_row_insights), p.shelves[1].title)
-        assertEquals(PanelTile.Style.POSTER, p.shelves[1].style)
-        for (r in 0 until p.rowCount) {
-            var seen = 0
-            for (i in 0 until p.cardsIn(r)) {
-                val tile = p.tileAt(r, i) ?: continue
-                seen++
-                assertTrue("card $r/$i has room", tile.width > 0 && tile.art.height > 0)
-                val layout = tile.label.layout ?: continue
-                for (line in 0 until layout.lineCount) {
-                    assertEquals("“${tile.label.text}” is not cut", 0, layout.getEllipsisCount(line))
-                }
-            }
-            assertTrue("row $r shows cards", seen > 0)
+        assertEquals("one shelf", 1, p.rowCount)
+        assertNull("the shelf has no name", p.shelves.single().title)
+        val keys = p.shelves.single().items.map { it.key }
+        assertEquals("no entry twice", keys.size, keys.toSet().size)
+        // The first entry of the first group, entries of the groups that had rows of their own, and the last one.
+        assertEquals(R.string.apps, keys.first())
+        for (k in listOf(R.string.analytics, R.string.notes, R.string.tags, R.string.preferences)) {
+            assertTrue("“${p.context.getString(k)}” is on the shelf", k in keys)
         }
+        assertEquals(R.string.zinure_hider_title, keys.last())
+        assertTrue("the groups are in the menu's order", keys.indexOf(R.string.notes) < keys.indexOf(R.string.preferences))
+        var seen = 0
+        for (i in 0 until p.cardsIn(0)) {
+            val tile = p.tileAt(0, i) ?: continue
+            seen++
+            assertTrue("tile $i has room", tile.width > 0 && tile.art.height > 0)
+            val layout = tile.label.layout ?: continue
+            for (line in 0 until layout.lineCount) {
+                assertEquals("“${tile.label.text}” is not cut", 0, layout.getEllipsisCount(line))
+            }
+        }
+        assertTrue("the shelf shows tiles", seen > 0)
+        checkPlace(p)
+    }
+
+    /** The shelf is not stuck under the clock: it sits a little above the middle of the room left under it. */
+    private fun checkPlace(p: ZinurePanelView) {
+        val clockBottom = IntArray(2).also { p.date.getLocationInWindow(it) }[1] + p.date.height
+        val list = p.tileAt(0, 0)!!.parent as View
+        val top = IntArray(2).also { list.getLocationInWindow(it) }[1]
+        val bottom = top + list.height
+        val end = IntArray(2).also { p.getLocationInWindow(it) }[1] + p.height - p.paddingBottom
+        val above = top - clockBottom
+        val below = end - bottom
+        assertTrue("room above the shelf ($above px)", above > 0)
+        assertTrue("the whole shelf is on screen ($bottom ≤ $end)", bottom <= end)
+        assertTrue("more room below the shelf than above it ($above / $below)", above < below)
+        assertTrue("the shelf is not stuck under the clock ($above / $below)", above > (above + below) / 4)
     }
 
     @Test
@@ -151,6 +175,97 @@ class LandscapePanelTest {
         checkRows(panel(a))
     }
 
+    private fun onScreen(a: GamesPreview.Host, v: View): Pair<Int, Int> {
+        val at = IntArray(2).also { v.getLocationInWindow(it) }
+        return at[0] to at[0] + v.width
+    }
+
+    /** A finger sliding a row from [fromX] to [toX] at the height of [y] (pixels in the window). */
+    private fun swipe(a: GamesPreview.Host, y: Float, fromX: Float, toX: Float) {
+        val root = a.window.decorView
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, x: Float, t: Long) {
+            val e = MotionEvent.obtain(start, start + t, action, x, y, 0)
+            e.source = InputDevice.SOURCE_TOUCHSCREEN
+            root.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, fromX, 0)
+        val steps = 12
+        for (i in 1..steps) send(MotionEvent.ACTION_MOVE, fromX + (toX - fromX) * i / steps, i * 16L)
+        send(MotionEvent.ACTION_UP, toX, steps * 16L + 16)
+        // Let the fling settle.
+        repeat(40) {
+            ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+        idle()
+        lay(a)
+    }
+
+    private fun checkPeek(a: GamesPreview.Host, p: ZinurePanelView, whole: Int) {
+        val (w, _) = size(a)
+        // [whole] tiles are seen whole, and the edge of the next one shows at the right: the row slides on.
+        for (i in 0 until whole) assertTrue("tile $i is seen whole", onScreen(a, p.tileAt(0, i)!!).second <= w)
+        val next = p.tileAt(0, whole)
+        assertNotNull("the next tile is there", next)
+        val (left, right) = onScreen(a, next!!)
+        assertTrue("its edge shows ($left..$right in $w)", left < w && right > w)
+    }
+
+    @Test
+    @Config(qualifiers = "tr-rTR-w393dp-h852dp-port-xxhdpi")
+    fun uprightDark() {
+        val a = open(ThemeConstants.DARK_THEME)
+        shoot(a, "dikey-panel-koyu")
+        val p = panel(a)
+        checkRows(p)
+        checkPeek(a, p, 3)
+    }
+
+    @Test
+    @Config(qualifiers = "tr-rTR-w393dp-h852dp-port-xxhdpi")
+    fun uprightLight() {
+        val a = open(ThemeConstants.LIGHT_THEME)
+        shoot(a, "dikey-panel-acik")
+        checkRows(panel(a))
+    }
+
+    @Test
+    @Config(qualifiers = "tr-rTR-w393dp-h852dp-port-xxhdpi")
+    fun uprightShelfSlidesUnderTheFinger() {
+        val a = open(ThemeConstants.DARK_THEME)
+        val p = panel(a)
+        val (w, _) = size(a)
+        val last = p.cardsIn(0) - 1
+        assertTrue("more tiles than the screen holds", last >= 4)
+        val first = p.tileAt(0, 0)!!
+        val y = IntArray(2).also { first.art.getLocationInWindow(it) }[1] + first.art.height / 2f
+        // One swipe to the left: the shelf slides on, the screen stays.
+        swipe(a, y, w * 0.85f, w * 0.1f)
+        assertTrue("the shelf slid", p.tileAt(0, 0)?.let { onScreen(a, it).first < 0 } ?: true)
+        shoot(a, "dikey-panel-kaydirilmis")
+        // More swipes bring in the tiles at its end.
+        var swipes = 1
+        while (swipes < 12 && p.tileAt(0, last)?.let { onScreen(a, it).second <= w } != true) {
+            swipe(a, y, w * 0.85f, w * 0.1f)
+            swipes++
+        }
+        val end = p.tileAt(0, last)
+        assertNotNull("the last tile was brought in", end)
+        val (left, right) = onScreen(a, end!!)
+        assertTrue("the last tile is seen whole ($left..$right in $w)", left >= 0 && right <= w)
+        assertTrue("the screen did not scroll up or down", p.scroll.scrollY == 0)
+        shoot(a, "dikey-panel-sonu")
+    }
+
+    @Test
+    @Config(qualifiers = "tr-rTR-w393dp-h852dp-port-xxhdpi")
+    fun uprightClassicSettingBringsBackTheList() {
+        val a = open(ThemeConstants.DARK_THEME, classic = true)
+        assertNull(a.findViewById(R.id.zinure_panel))
+        assertNotNull(a.findViewById(R.id.home_menu))
+    }
+
     @Test
     fun classicSettingBringsBackTheList() {
         val a = open(ThemeConstants.DARK_THEME, classic = true)
@@ -173,7 +288,7 @@ class LandscapePanelTest {
     private fun at(p: ZinurePanelView): Pair<Int, Int> = (p.findFocus() as? PanelTile)?.let { it.row to it.index } ?: error("no card has the focus")
 
     @Test
-    fun gamepadMovesAlongAndAcrossRowsAndOpens() {
+    fun gamepadMovesAlongTheShelfAndOpens() {
         val a = open(ThemeConstants.DARK_THEME)
         ZinureInput.attach(a)
         val p = panel(a)
@@ -210,25 +325,15 @@ class LandscapePanelTest {
         // R1 slides by the cards seen, L1 back.
         press(a, KeyEvent.KEYCODE_BUTTON_R1)
         assertTrue("R1 moved ${at(p)}", at(p).second >= 4)
+        shoot(a, "yatay-panel-kumanda")
         press(a, KeyEvent.KEYCODE_BUTTON_L1)
         assertEquals(0 to 0, at(p))
 
-        // Down to the next row, below the same place; up again.
-        press(a, KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals(1 to 0, at(p))
+        // There is one shelf: down stays on it.
         press(a, KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals(1 to 1, at(p))
-        shoot(a, "yatay-panel-kumanda")
-        press(a, KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals("up keeps the place", 0, at(p).first)
-
-        // Down to the last row: the screen scrolls to show it.
-        repeat(p.rowCount) { press(a, KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals("down stops at the last row", p.rowCount - 1, at(p).first)
-        assertTrue("the screen scrolled down", p.scroll.scrollY > 0)
-        repeat(p.rowCount - 1) { press(a, KeyEvent.KEYCODE_DPAD_UP) }
-        assertEquals(0, at(p).first)
-        // One more up leaves the cards for the title row's buttons; down comes back.
+        press(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals("down keeps the focus", 0 to 1, at(p))
+        // Up leaves the tiles for the title row's buttons; down comes back.
         press(a, KeyEvent.KEYCODE_DPAD_UP)
         assertTrue(a.window.decorView.findFocus() is PanelButton)
         press(a, KeyEvent.KEYCODE_DPAD_DOWN)
@@ -299,9 +404,10 @@ class LandscapePanelTest {
     }
 
     @Test
-    fun mouseWheelScrollsTheScreen() {
+    fun mouseWheelSlidesTheShelf() {
         val a = open(ThemeConstants.DARK_THEME)
         val p = panel(a)
+        val before = onScreen(a, p.tileAt(0, 0)!!).first
         val props = arrayOf(MotionEvent.PointerProperties().apply {
             id = 0
             toolType = MotionEvent.TOOL_TYPE_MOUSE
@@ -316,6 +422,9 @@ class LandscapePanelTest {
         a.window.decorView.dispatchGenericMotionEvent(e)
         e.recycle()
         idle()
-        assertTrue("the wheel scrolled the rows up", p.scroll.scrollY > 0)
+        lay(a)
+        val after = p.tileAt(0, 0)?.let { onScreen(a, it).first }
+        assertTrue("the wheel slid the shelf ($before → $after)", after == null || after < before)
+        assertEquals("the screen did not scroll up or down", 0, p.scroll.scrollY)
     }
 }
