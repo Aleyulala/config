@@ -5,15 +5,23 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import app.simple.inure.R
-import app.simple.inure.constants.Warnings
 import app.simple.inure.decorations.overscroll.VerticalListViewHolder
 import app.simple.inure.decorations.ripple.DynamicRippleConstraintLayout
 import app.simple.inure.decorations.toggles.CheckBox
 import app.simple.inure.decorations.typeface.TypeFaceTextView
 import app.simple.inure.preferences.DevelopmentPreferences
 import app.simple.inure.util.RecyclerViewUtils
+import app.simple.inure.zinure.ui.ZinureDevStrings
 
 class AdapterDevelopmentPreferences : RecyclerView.Adapter<VerticalListViewHolder>() {
+
+    // Zinure: the toggles with translated texts, in the order of the shown titles.
+    private var items = DevelopmentPreferences.developmentPreferences
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        items = ZinureDevStrings.sorted(recyclerView.context, DevelopmentPreferences.developmentPreferences)
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VerticalListViewHolder {
         return when (viewType) {
@@ -35,14 +43,14 @@ class AdapterDevelopmentPreferences : RecyclerView.Adapter<VerticalListViewHolde
         val position = position - 1
 
         if (holder is Holder) {
-            holder.title.text = DevelopmentPreferences.developmentPreferences[position].title
-            holder.description.text = DevelopmentPreferences.developmentPreferences[position].description
+            val item = items[position]
+            holder.title.text = ZinureDevStrings.title(holder.itemView.context, item)
+            holder.description.text = ZinureDevStrings.description(holder.itemView.context, item)
 
-            holder.checkBox.isChecked = DevelopmentPreferences
-                .get(DevelopmentPreferences.developmentPreferences[position].key)
+            holder.checkBox.isChecked = DevelopmentPreferences.get(item.key)
 
             holder.checkBox.setOnCheckedChangeListener {
-                DevelopmentPreferences.set(DevelopmentPreferences.developmentPreferences[position].key, it)
+                DevelopmentPreferences.set(item.key, it)
             }
 
             holder.container.setOnClickListener {
@@ -52,7 +60,7 @@ class AdapterDevelopmentPreferences : RecyclerView.Adapter<VerticalListViewHolde
     }
 
     override fun getItemCount(): Int {
-        return DevelopmentPreferences.developmentPreferences.size.plus(1)
+        return items.size.plus(1)
     }
 
     override fun getItemViewType(position: Int): Int {
@@ -67,7 +75,7 @@ class AdapterDevelopmentPreferences : RecyclerView.Adapter<VerticalListViewHolde
         private val text: TypeFaceTextView = itemView.findViewById(R.id.text)
 
         init {
-            text.text = Warnings.DEVELOPMENT_FEATURES_WARNING
+            text.setText(R.string.zinure_dev_warning)
         }
     }
 
