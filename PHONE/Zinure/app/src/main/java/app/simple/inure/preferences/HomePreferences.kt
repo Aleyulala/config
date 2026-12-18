@@ -26,6 +26,7 @@ object HomePreferences {
     const val IS_ZINURE_BACKUP_VISIBLE = "is_zinure_backup_visible"
     const val IS_ZINURE_FILES_VISIBLE = "is_zinure_files_visible"
     const val IS_ZINURE_ARCHIVE_VISIBLE = "is_zinure_archive_visible"
+    const val IS_ZINURE_GAMES_VISIBLE = "is_zinure_games_visible"
 
     // ---------------------------------------------------------------------------------------------------------- //
 

@@ -251,6 +251,11 @@ class HomeViewModel(application: Application) :
 
             list.add(Pair(R.drawable.ic_app_icon, R.string.apps))
 
+            // Zinure: games, next to the apps; hidden from the app drawer, opened from here
+            if (HomePreferences.isPanelVisible(HomePreferences.IS_ZINURE_GAMES_VISIBLE)) {
+                list.add(Pair(R.drawable.zinure_ic_games, R.string.zinure_games_title))
+            }
+
             if (HomePreferences.isPanelVisible(HomePreferences.IS_TERMINAL_VISIBLE)) {
                 list.add(Pair(R.drawable.ic_terminal, R.string.terminal))
             }
@@ -362,6 +367,7 @@ class HomeViewModel(application: Application) :
         viewModelScope.launch(Dispatchers.IO) {
             val list = arrayListOf<VisibilityCustomizationModel>()
 
+            list.add(VisibilityCustomizationModel(R.string.zinure_games_title, R.drawable.zinure_ic_games, HomePreferences.IS_ZINURE_GAMES_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.terminal, R.drawable.ic_terminal, HomePreferences.IS_TERMINAL_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.usage_statistics, R.drawable.ic_stats, HomePreferences.IS_USAGE_STATISTICS_VISIBLE))
             list.add(VisibilityCustomizationModel(R.string.analytics, R.drawable.ic_analytics, HomePreferences.IS_ANALYTICS_VISIBLE))
@@ -423,6 +429,7 @@ class HomeViewModel(application: Application) :
             HomePreferences.IS_ZINURE_BACKUP_VISIBLE,
             HomePreferences.IS_ZINURE_FILES_VISIBLE,
             HomePreferences.IS_ZINURE_ARCHIVE_VISIBLE,
+            HomePreferences.IS_ZINURE_GAMES_VISIBLE,
             HomePreferences.IS_PREFERENCES_VISIBLE
                 -> {
                 loadItems()
