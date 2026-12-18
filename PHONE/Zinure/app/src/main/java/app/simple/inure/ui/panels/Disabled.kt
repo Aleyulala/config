@@ -16,6 +16,8 @@ import app.simple.inure.dialogs.app.AppMenu
 import app.simple.inure.extensions.fragments.ScopedFragment
 import app.simple.inure.interfaces.adapters.AdapterCallbacks
 import app.simple.inure.viewmodels.panels.HomeViewModel
+import app.simple.inure.zinure.profiles.ProfileAppMenu
+import app.simple.inure.zinure.profiles.ProfilePicker
 
 class Disabled : ScopedFragment() {
 
@@ -41,6 +43,14 @@ class Disabled : ScopedFragment() {
             showLoader(manualOverride = true)
         }
 
+        homeViewModel.getDisabledProblem().observe(viewLifecycleOwner) {
+            if (!it.isNullOrEmpty()) {
+                hideLoader()
+                showWarning(it, false)
+                homeViewModel.clearDisabledProblem()
+            }
+        }
+
         homeViewModel.getDisabledApps().observe(viewLifecycleOwner) {
             postponeEnterTransition()
             hideLoader()
@@ -54,16 +64,22 @@ class Disabled : ScopedFragment() {
 
             adapterDisabled?.setOnItemClickListener(object : AdapterCallbacks {
                 override fun onAppClicked(packageInfo: PackageInfo, icon: ImageView) {
-                    openAppInfo(packageInfo, icon)
+                    // Zinure: another profile's app gets that profile's actions, not App Info
+                    // (whose actions all go to this profile).
+                    ProfilePicker.userOf(packageInfo)?.let { user ->
+                        ProfileAppMenu.show(this@Disabled, packageInfo, user) { reloadDisabled() }
+                    } ?: openAppInfo(packageInfo, icon)
                 }
 
                 override fun onAppLongPressed(packageInfo: PackageInfo, icon: ImageView) {
-                    AppMenu.newInstance(packageInfo)
+                    ProfilePicker.userOf(packageInfo)?.let { user ->
+                        ProfileAppMenu.show(this@Disabled, packageInfo, user) { reloadDisabled() }
+                    } ?: AppMenu.newInstance(packageInfo)
                         .show(childFragmentManager, AppMenu.TAG)
                 }
             })
 
-            bottomRightCornerMenu?.initBottomMenuWithRecyclerView(BottomMenuConstants.getGenericBottomMenuItems(), recyclerView) { id, _ ->
+            bottomRightCornerMenu?.initBottomMenuWithRecyclerView(BottomMenuConstants.getDisabledMenuItems(), recyclerView) { id, _ ->
                 when (id) {
                     R.drawable.ic_settings -> {
                         openFragmentSlide(Preferences.newInstance(), Preferences.TAG)
@@ -75,9 +91,17 @@ class Disabled : ScopedFragment() {
                         showLoader(manualOverride = true)
                         homeViewModel.refreshPackageData()
                     }
+                    R.drawable.ic_people -> {
+                        ProfilePicker.show(this@Disabled, ProfilePicker.DISABLED) { reloadDisabled() }
+                    }
                 }
             }
         }
+    }
+
+    private fun reloadDisabled() {
+        showLoader(manualOverride = true)
+        homeViewModel.refreshDisabledApps()
     }
 
     companion object {

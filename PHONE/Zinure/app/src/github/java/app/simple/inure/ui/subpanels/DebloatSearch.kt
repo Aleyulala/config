@@ -20,6 +20,8 @@ import app.simple.inure.util.ConditionUtils.invert
 import app.simple.inure.util.ViewUtils.gone
 import app.simple.inure.util.ViewUtils.visible
 import app.simple.inure.viewmodels.panels.DebloatViewModel
+import app.simple.inure.zinure.profiles.ProfileAppMenu
+import app.simple.inure.zinure.profiles.ProfilePicker
 
 class DebloatSearch : KeyboardScopedFragment() {
 
@@ -72,7 +74,9 @@ class DebloatSearch : KeyboardScopedFragment() {
                 }
 
                 override fun onBloatLongPressed(bloat: Bloat) {
-                    childFragmentManager.showAppMenu(bloat.packageInfo)
+                    ProfilePicker.userOf(bloat.packageInfo)?.let { user ->
+                        ProfileAppMenu.show(this@DebloatSearch, bloat.packageInfo, user) { debloatViewModel.refreshBloatList() }
+                    } ?: childFragmentManager.showAppMenu(bloat.packageInfo)
                 }
             })
             recyclerView.adapter = adapterDebloat

@@ -30,6 +30,7 @@ import app.simple.inure.util.IntentHelper.openInBrowser
 import app.simple.inure.util.RecyclerViewUtils
 import app.simple.inure.util.TextViewUtils.makeLinksClickable
 import app.simple.inure.utils.DebloatUtils.setBloatFlags
+import app.simple.inure.zinure.profiles.ProfilePicker
 
 class AdapterDebloat(private val bloats: ArrayList<Bloat>, private val header: Boolean = true, private val keyword: String = "") : RecyclerView.Adapter<VerticalListViewHolder>() {
 
@@ -118,7 +119,8 @@ class AdapterDebloat(private val bloats: ArrayList<Bloat>, private val header: B
                 }
 
                 holder.totalSelected.text = holder.totalSelected.context.getString(R.string.selected_apps, bloats.count { it.isSelected })
-                holder.total.text = holder.total.context.getString(R.string.total_apps, bloats.size)
+                holder.total.text = holder.total.context.getString(R.string.total_apps, bloats.size) +
+                        ProfilePicker.suffix(holder.total.context, ProfilePicker.userOf(bloats.firstOrNull()?.packageInfo))
                 holder.uadSubtitle.setOnClickListener {
                     UAD_REPO_LINK.asUri().openInBrowser(holder.uadSubtitle.context)
                 }

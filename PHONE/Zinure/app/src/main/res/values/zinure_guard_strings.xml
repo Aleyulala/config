@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zinure_dev_device_admin">Device administrator</string>
+    <string name="zinure_dev_device_admin_desc">Makes Zinure a device administrator; it locks, wipes and watches nothing. Some phones close administrator apps less often in the background (this is not a promise). Note: while this is on, Zinure cannot be uninstalled; to uninstall Zinure, switch this off first.</string>
+    <string name="zinure_dev_keep_adb_wifi">Keep wireless debugging on</string>
+    <string name="zinure_dev_keep_adb_wifi_desc">When wireless debugging goes off, Zinure switches it on again (Android 11 and later, on Wi-Fi). Developer options must stay on; Zinure never switches them on itself (USB debugging is not needed). Needs a one-time grant through Shizuku or root.</string>
+    <string name="zinure_dev_keep_accessibility">Keep accessibility permissions on</string>
+    <string name="zinure_dev_keep_accessibility_desc">If Android or the battery manager takes away the accessibility permission of an app you gave it to, Zinure gives it back; apps you allow later are kept too. You do not need to switch anything else off. (To take an app\'s permission away for good yourself, switch this off first.) Needs a one-time grant through Shizuku or root.</string>
+    <string name="zinure_dev_force_landscape">Force apps to landscape</string>
+    <string name="zinure_dev_force_landscape_desc">Every app opens in landscape (portrait-only apps too), however you hold the phone; it can be turned either way. Zinure does this with an invisible one-pixel window in the corner of the screen and asks once for \"Display over other apps\" (with Shizuku running it grants this itself). Switching it off puts everything back. The lock screen may stay in portrait.</string>
+
+    <string name="zinure_guard_together">Zinure\'s Development switches can all stay on together; you do not need to switch one off to switch another on.</string>
+    <string name="zinure_guard_admin_title">Device administrator</string>
+    <string name="zinure_guard_admin_explain">Zinure uses no administrator policy: nothing is locked, wiped or watched. It only asks Android to keep it running. To uninstall Zinure later, switch this off in Zinure first.</string>
+    <string name="zinure_guard_adb_title">Wireless debugging</string>
+    <string name="zinure_guard_adb_old">Wireless debugging is in Android 11 and later only.</string>
+    <string name="zinure_guard_adb_on">Wireless debugging will be switched on again when it goes off.\n\n• Developer options must be on (USB debugging is not needed).\n• On a Wi-Fi network Android does not trust yet, Android asks first; tick \"Always allow on this network\" once.\n• On Vivo, allow Zinure to start on its own and to run in the background, or the phone may close it.</string>
+    <string name="zinure_guard_a11y_title">Accessibility permissions</string>
+    <string name="zinure_guard_a11y_on">Apps on your phone hold %1$d accessibility permissions now. If one is taken away, Zinure gives it back; apps you allow later are kept too. You do not need to switch anything off.\n\nOn Vivo, allow Zinure to start on its own and to run in the background, or the phone may close it.</string>
+    <string name="zinure_guard_landscape_title">Force landscape</string>
+    <string name="zinure_guard_landscape_on">Every app will open in landscape; the phone can be turned either way.\n\n• Some apps made only for portrait may look cramped in landscape; if so, switch this off.\n• On Vivo, allow Zinure to start on its own and to run in the background, or the phone may close it and the screen turns back.</string>
+    <string name="zinure_guard_landscape_permission">Zinure needs \"Display over other apps\". Switch it on for Zinure on the screen that opens and come back; the setting then turns on by itself.</string>
+    <string name="zinure_guard_landscape_no_screen">The permission screen could not be opened. Grant \"Display over other apps\" in Settings → Apps → Zinure, then switch this on again.</string>
+    <string name="zinure_guard_permission_title">Permission needed</string>
+    <string name="zinure_guard_permission_needed">Zinure needs WRITE_SECURE_SETTINGS once, granted through Shizuku or root. It could not be granted:\n%1$s\n\nFrom a computer you can grant it with:\n%2$s</string>
+    <string name="zinure_guard_failed">Failed: %1$s</string>
+
+    <string name="zinure_guard_channel">Zinure guard</string>
+    <string name="zinure_guard_n_title">Zinure keeps settings on</string>
+    <string name="zinure_guard_n_adb_on">Wireless debugging: kept on</string>
+    <string name="zinure_guard_n_adb_wifi">Wireless debugging: waiting for Wi-Fi</string>
+    <string name="zinure_guard_n_adb_dev">Wireless debugging: switch developer options on</string>
+    <string name="zinure_guard_n_a11y">Accessibility: %1$d permissions kept</string>
+    <string name="zinure_guard_n_landscape">Landscape: every app opens in landscape</string>
+    <string name="zinure_guard_n_landscape_permission">Landscape: \"display over other apps\" is missing</string>
+    <string name="zinure_guard_n_permission">The permission to write settings is missing</string>
+</resources>

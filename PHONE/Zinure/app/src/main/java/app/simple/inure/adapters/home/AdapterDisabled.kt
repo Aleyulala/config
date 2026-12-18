@@ -17,6 +17,7 @@ import app.simple.inure.interfaces.adapters.AdapterCallbacks
 import app.simple.inure.util.AdapterUtils.setAppVisualStates
 import app.simple.inure.util.InfoStripUtils.setAppInfo
 import app.simple.inure.util.RecyclerViewUtils
+import app.simple.inure.zinure.profiles.ProfilePicker
 import com.bumptech.glide.Glide
 
 class AdapterDisabled : RecyclerView.Adapter<VerticalListViewHolder>() {
@@ -62,7 +63,8 @@ class AdapterDisabled : RecyclerView.Adapter<VerticalListViewHolder>() {
                 true
             }
         } else if (holder is Header) {
-            holder.total.text = String.format(holder.itemView.context.getString(R.string.total_apps), apps.size)
+            holder.total.text = String.format(holder.itemView.context.getString(R.string.total_apps), apps.size) +
+                    ProfilePicker.suffix(holder.itemView.context, ProfilePicker.userOf(apps.firstOrNull()))
         }
     }
 
