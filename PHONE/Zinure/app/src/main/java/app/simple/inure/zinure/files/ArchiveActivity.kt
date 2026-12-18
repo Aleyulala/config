@@ -37,8 +37,6 @@ import java.util.Locale
  */
 class ArchiveActivity : ZinureToolActivity() {
 
-    private lateinit var archiveInfo: ZinureUi.Info
-    private lateinit var placeInfo: ZinureUi.Info
     private lateinit var sectionTitle: TextView
     private lateinit var adapter: ZinureUi.RowAdapter
 
@@ -107,10 +105,8 @@ class ArchiveActivity : ZinureToolActivity() {
         adapter = ui.RowAdapter()
         val list = ui.list().apply { adapter = this@ArchiveActivity.adapter }
         screen(R.drawable.ic_compress, R.string.zinure_archive_title, R.string.zinure_archive_hint, list, R.string.zinure_ui_empty_folder) {
-            // Konum: tap to choose internal storage, a memory card or a USB drive.
-            placeInfo = info(R.string.zinure_ui_place, accent = true).apply { onClick { if (!busy) chooseVolume() } }
-            archiveInfo = info(R.string.zinure_ui_archive, accent = true).apply { onClick { if (!busy) chooseSource() } }
-            addView(ui.section(getString(R.string.zinure_ui_files)).also { sectionTitle = it.findViewById(R.id.zinure_section_title) })
+            // The list's title says where it is: the folder, or the open archive.
+            sectionTitle = section(R.string.zinure_ui_files)
         }
         // Folders are read with Zinure's own access here; the shell is only for other profiles.
         modeView.text = getString(if (areStoragePermissionsGranted()) R.string.zinure_archive_access_local else R.string.zinure_archive_access_none)
@@ -423,15 +419,22 @@ class ArchiveActivity : ZinureToolActivity() {
             kind == ArchiveFormat.Kind.ZIP -> getString(R.string.zinure_archive_info_zip, entries.size)
             else -> getString(R.string.zinure_archive_info_ro, kindLabel(), entries.size)
         }
-        archiveInfo.text = if (detail == null) name else "$name\n$detail"
-        archiveInfo.enabled = !busy
-        placeInfo.text = (localOrigin?.absolutePath ?: dir?.absolutePath) ?: getString(R.string.zinure_archive_place_none)
-        placeInfo.visible = localOrigin != null || local == null
-        placeInfo.enabled = !busy
-        sectionTitle.setText(if (local != null) R.string.zinure_ui_contents else R.string.zinure_ui_files)
-        // Inure's floating menu: what can be done here now. Going up is the ".." line.
+        // Where the list is, as its title (the lines above it are gone): the open archive, else the folder.
+        sectionTitle.text = when {
+            local != null -> if (detail == null) name else "$name · $detail"
+            else -> dir?.absolutePath ?: getString(R.string.zinure_ui_files)
+        }
+        // Inure's floating menu: what can be done here now. "Yukarı" and the ".." line go up.
         val menu = ArrayList<MenuItem>()
+        val d = dir
+        if (local != null) {
+            menu.add(upItem { leaveArchive() })
+        } else if (d != null && !isTop(d)) {
+            menu.add(upItem { goUp() })
+        }
         if (local == null) {
+            // "Konum" as a button: internal storage, memory card, USB.
+            menu.add(MenuItem(R.drawable.ic_sd_storage, R.string.zinure_ui_place) { chooseVolume() })
             if (clip != null) {
                 if (dir != null) menu.add(MenuItem(R.drawable.zinure_ic_paste, R.string.zinure_files_m_paste) { paste() })
                 menu.add(MenuItem(R.drawable.ic_close, R.string.zinure_files_m_cancel) {

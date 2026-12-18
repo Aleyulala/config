@@ -49,7 +49,7 @@ import java.util.Locale
 
 /**
  * Zinure: shared parts of the tool screens: language, Inure's theme and look
- * through [ZinureUi] (header, fact rows, tiles, the floating menu, dialogs),
+ * through [ZinureUi] (header, section titles, tiles, the floating menu, dialogs),
  * the log, the privileged shell and a file picker.
  */
 abstract class ZinureToolActivity : AppCompatActivity() {
@@ -57,7 +57,11 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     protected lateinit var ui: ZinureUi
     protected lateinit var modeView: TextView
     protected lateinit var logView: TextView
-    private var lastLog: ZinureUi.Info? = null
+    private var lastLog: TextView? = null
+    /** The screen's explanation, shown by "Yardım" ([helpText]). */
+    private var helpRes: Int? = null
+    /** Whether "Yardım" also says how Zinure reaches other profiles ([modeView]). */
+    private var helpShowsAccess = false
     private var logScroll: NestedScrollView? = null
     private lateinit var busyView: ProgressBar
     private lateinit var menuView: FloatingMenuRecyclerView
@@ -107,14 +111,9 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     /** An action of the screen: icon over a short label, placed with [grid]. */
     protected fun tile(icon: Int, textRes: Int) = ui.tile(icon, textRes)
 
-    /** A fact of the screen, added to this column; [accent] for values that change or can be tapped. */
-    protected fun LinearLayout.info(headingRes: Int, accent: Boolean = false): ZinureUi.Info =
-        ui.info(headingRes, accent).also { addView(it.view) }
-
-    /** A section title with Inure's accent dot. */
-    protected fun LinearLayout.section(textRes: Int) {
-        addView(ui.section(getString(textRes)))
-    }
+    /** A section title with Inure's accent dot; its text view, for screens that say where they are in it. */
+    protected fun LinearLayout.section(textRes: Int): TextView =
+        ui.section(getString(textRes)).also { addView(it) }.findViewById(R.id.zinure_section_title)
 
     /** A quiet explanation that opens on a tap. */
     protected fun LinearLayout.paragraph(textRes: Int) {
@@ -144,7 +143,10 @@ abstract class ZinureToolActivity : AppCompatActivity() {
 
     /** The ".." line of a folder list. */
     protected fun parentRow(subRes: Int = R.string.zinure_files_parent) =
-        ZinureUi.Row(R.drawable.ic_folder_up, "..", getString(subRes), accent = true, tag = ZinureUi.PARENT)
+        ZinureUi.Row(R.drawable.zinure_ic_folder_up, "..", getString(subRes), accent = true, tag = ZinureUi.PARENT)
+
+    /** "Yukarı" in the floating menu, as before the ".." line (both go one level up). */
+    protected fun upItem(action: () -> Unit) = MenuItem(R.drawable.zinure_ic_folder_up, R.string.zinure_files_up, action)
 
     /**
      * A file line as Inure's app rows: the icon and colour of its kind, the name, its kind
@@ -280,6 +282,26 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     protected open val searchesElsewhere = false
     protected open fun search() {}
 
+    /** "Yardım": what the screen does; by default its hint. */
+    protected open fun helpText(): CharSequence = helpRes?.let { getString(it) }.orEmpty()
+
+    private fun showHelp() {
+        // How Zinure reaches other profiles, under the explanation (it was a line on the screen).
+        val access = if (helpShowsAccess && modeView.text.isNotEmpty()) {
+            "\n\n" + getString(R.string.zinure_ui_access) + ": " + modeView.text
+        } else ""
+        val text = ui.text(15f, ui.c.secondary).apply {
+            text = helpText().toString() + access
+            setTextIsSelectable(true)
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        dialog()
+            .setTitle(R.string.zinure_ui_help)
+            .setView(NestedScrollView(this).apply { addView(text) })
+            .setPositiveButton(R.string.zinure_share_close, null)
+            .show()
+    }
+
     /** "Tercihler": the screen's own choices (text, action); the log is added after them. */
     protected open fun preferences(): List<Pair<Int, () -> Unit>> = emptyList()
 
@@ -312,7 +334,10 @@ abstract class ZinureToolActivity : AppCompatActivity() {
      */
     protected fun setMenu(items: List<MenuItem>, standard: Boolean = true) {
         if (!::menuView.isInitialized) return
-        val all = ArrayList(items)
+        val all = ArrayList<MenuItem>()
+        // As Inure's Debloat: "Yardım" first, then the screen's own buttons.
+        if (standard && helpRes != null) all.add(MenuItem(R.drawable.ic_help, R.string.zinure_ui_help) { showHelp() })
+        all.addAll(items)
         if (standard) {
             if (all.isNotEmpty()) all.add(divider)
             all.add(MenuItem(R.drawable.ic_refresh, R.string.refresh) { onRefresh() })
@@ -341,13 +366,13 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     }
 
     /**
-     * The screen, laid out as Inure's own: back arrow and the title in the accent,
-     * a divider, then a column of facts: [hintRes], access mode, the log's last
-     * line (a tap shows the whole log) and what [content] adds. With a [list] the
+     * The screen, laid out as Inure's own: the screen's icon and title with the log's
+     * last line under it (a tap shows the whole log), then what [content] adds. [hintRes]
+     * and the access mode are behind "Yardım" in the floating menu. With a [list] the
      * column scrolls above its rows; [emptyRes] shows while it has none. With
-     * [logInline] the whole log is shown at the end instead. [showAccess] false
-     * for screens that need no shell. Actions go in tiles or the floating menu
-     * ([setMenu]).
+     * [logInline] the hint and the whole log are shown on the screen instead.
+     * [showAccess] false for screens that need no shell. Actions go in tiles or the
+     * floating menu ([setMenu]).
      */
     protected fun screen(
             iconRes: Int, titleRes: Int, hintRes: Int?, list: ListView? = null, emptyRes: Int? = null,
@@ -367,6 +392,17 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             doOnLayout { fitTitle(this) }
             isSelected = true // marquee for what still does not fit, as Inure's headers
         }
+        // Under the title the log's last line (Debloat has its source there); a tap shows all.
+        findViewById<View>(R.id.zinure_subtitle_row).apply {
+            visibility = if (logInline) View.GONE else View.VISIBLE
+            setOnClickListener { showLog() }
+            contentDescription = getString(R.string.zinure_ui_log)
+        }
+        findViewById<ImageView>(R.id.zinure_subtitle_icon).imageTintList = ColorStateList.valueOf(ui.c.secondary)
+        if (!logInline) {
+            lastLog = findViewById<TextView>(R.id.zinure_subtitle).apply { text = getString(R.string.zinure_ui_log_empty) }
+        }
+        helpRes = hintRes
         busyView = findViewById<ProgressBar>(R.id.zinure_busy).apply {
             indeterminateTintList = ColorStateList.valueOf(ui.c.accent)
             contentDescription = getString(R.string.zinure_ui_working)
@@ -396,18 +432,11 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             })
             screenList = list
         }
-        if (hintRes != null) column.paragraph(hintRes)
-        ui.info(R.string.zinure_ui_access, accent = true).also {
-            it.text = getString(R.string.zinure_mode_unknown)
-            modeView = it.data
-            if (showAccess) column.addView(it.view)
-        }
-        if (!logInline) {
-            lastLog = column.info(R.string.zinure_ui_log).apply {
-                text = getString(R.string.zinure_ui_log_empty)
-                onClick { showLog() }
-            }
-        }
+        // The hint is behind "Yardım" in the floating menu; a screen without that menu keeps it here.
+        if (hintRes != null && logInline) column.paragraph(hintRes)
+        // The access mode is not a line on the screen any more: "Yardım" tells it.
+        modeView = ui.text(15f, ui.c.secondary).apply { text = getString(R.string.zinure_mode_unknown) }
+        helpShowsAccess = showAccess
         column.content()
         if (logInline) {
             column.section(R.string.zinure_ui_log)

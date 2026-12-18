@@ -75,44 +75,6 @@ class ZinureUi(private val ctx: Context) {
 
     // ---------------------------------------------------------------- pieces of a screen
 
-    /** One fact of a screen (bold name, value under it), as Inure's App information rows. */
-    inner class Info(headingRes: Int, accent: Boolean) {
-        val view: View = piece(if (accent) R.layout.zinure_info_row_accent else R.layout.zinure_info_row)
-        private val heading: TextView = view.findViewById(R.id.zinure_info_heading)
-        val data: TextView = view.findViewById(R.id.zinure_info_data)
-
-        init {
-            heading.setText(headingRes)
-            view.isClickable = false
-        }
-
-        var text: CharSequence
-            get() = data.text
-            set(value) {
-                data.text = value
-                view.contentDescription = "${heading.text}: $value"
-            }
-
-        fun onClick(action: () -> Unit) {
-            view.setOnClickListener { action() }
-        }
-
-        var enabled: Boolean
-            get() = view.isEnabled
-            set(value) {
-                view.isEnabled = value
-                view.alpha = if (value) 1f else 0.5f
-            }
-
-        var visible: Boolean
-            get() = view.visibility == View.VISIBLE
-            set(value) {
-                view.visibility = if (value) View.VISIBLE else View.GONE
-            }
-    }
-
-    fun info(headingRes: Int, accent: Boolean = false) = Info(headingRes, accent)
-
     /** A section title with Inure's accent dot. */
     fun section(text: CharSequence): View = piece(R.layout.zinure_section).apply {
         findViewById<TextView>(R.id.zinure_section_title).text = text
@@ -146,10 +108,10 @@ class ZinureUi(private val ctx: Context) {
             }
 
         init {
-            view.findViewById<View>(R.id.zinure_tile_square).backgroundTintList = ColorStateList.valueOf(c.accent)
+            // As Inure's App information grid: the icon alone, in the text colour, no square under it.
             view.findViewById<ImageView>(R.id.zinure_tile_icon).apply {
                 setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(c.onAccent)
+                imageTintList = ColorStateList.valueOf(c.primary)
             }
             text = ctx.getString(textRes)
         }
@@ -180,7 +142,9 @@ class ZinureUi(private val ctx: Context) {
             val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             chunk.forEach { line.addView(it.view) }
             // Empty places keep the columns aligned.
-            repeat(columns - chunk.size) { line.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)) }
+            repeat(columns - chunk.size) {
+                line.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dpi(15), 0, dpi(15), 0) })
+            }
             addView(line, LinearLayout.LayoutParams(-1, -2))
         }
     }

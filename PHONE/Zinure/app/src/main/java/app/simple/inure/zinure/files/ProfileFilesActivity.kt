@@ -42,8 +42,8 @@ import java.util.Locale
  */
 class ProfileFilesActivity : ZinureToolActivity() {
 
-    private lateinit var userInfo: ZinureUi.Info
-    private lateinit var placeInfo: ZinureUi.Info
+    /** The list's title: where it is ("Dosyalar" until a folder is open). */
+    private lateinit var placeTitle: TextView
     private lateinit var adapter: ZinureUi.RowAdapter
 
     private var shell: PrivShell? = null
@@ -88,9 +88,7 @@ class ProfileFilesActivity : ZinureToolActivity() {
         adapter = ui.RowAdapter()
         val list = ui.list().apply { adapter = this@ProfileFilesActivity.adapter }
         screen(R.drawable.ic_people, R.string.zinure_files_title, R.string.zinure_files_hint, list, R.string.zinure_ui_empty_folder) {
-            userInfo = info(R.string.zinure_ui_user, accent = true).apply { onClick { if (!busy) chooseUser() } }
-            placeInfo = info(R.string.zinure_ui_place)
-            section(R.string.zinure_ui_files)
+            placeTitle = section(R.string.zinure_ui_files)
         }
 
         // Taps go through what the line stands for, never through its position.
@@ -134,21 +132,25 @@ class ProfileFilesActivity : ZinureToolActivity() {
     override fun onBusyChanged() = refreshLabels()
 
     private fun refreshLabels() {
-        userInfo.text = when {
+        // The profile and the folder are the list's title (the lines above it are gone).
+        val who = when {
             volumeLabel != null -> getString(R.string.zinure_files_card_user, user, volumeLabel)
             user == myUser() -> "$user ${getString(R.string.zinure_files_this_profile)}"
             else -> user.toString()
         }
-        placeInfo.visible = path != null
-        placeInfo.text = when {
-            path == null -> ""
+        val where = when {
+            path == null -> null
             route == Route.MEDIA -> getString(R.string.zinure_files_media_path, user, path)
             route == Route.XFER -> getString(R.string.zinure_xfer_path, user, path)
             else -> path!!
         }
-        userInfo.enabled = !busy
-        // Inure's floating menu: what can be done here now. Going up is the ".." line.
+        placeTitle.text = if (where == null) getString(R.string.zinure_ui_files) else where
+        placeTitle.contentDescription = getString(R.string.zinure_ui_user) + " " + who + ". " + placeTitle.text
+        // Inure's floating menu: what can be done here now. "Yukarı" and the ".." line go up.
         val menu = ArrayList<MenuItem>()
+        if (path != null && path != root) menu.add(upItem { goUp() })
+        // "Kullanıcı" in the menu too, as a button (also while pasting into another profile).
+        menu.add(MenuItem(R.drawable.ic_person, R.string.zinure_ui_user) { chooseUser() })
         if (clip != null) {
             if (path != null) menu.add(MenuItem(R.drawable.zinure_ic_paste, R.string.zinure_files_m_paste) { paste() })
             menu.add(MenuItem(R.drawable.ic_close, R.string.zinure_files_m_cancel) {

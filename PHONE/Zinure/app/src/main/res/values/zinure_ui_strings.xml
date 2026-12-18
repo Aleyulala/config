@@ -39,4 +39,5 @@
     <string name="zinure_kind_pdf">PDF document</string>
     <string name="zinure_kind_text">Text</string>
     <string name="zinure_kind_other">File</string>
+    <string name="zinure_ui_help">Help</string>
 </resources>

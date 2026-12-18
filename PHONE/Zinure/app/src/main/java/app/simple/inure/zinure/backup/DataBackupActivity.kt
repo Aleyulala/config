@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.lifecycleScope
 import app.simple.inure.R
@@ -26,8 +27,8 @@ import kotlinx.coroutines.withContext
  */
 class DataBackupActivity : ZinureToolActivity() {
 
-    private lateinit var userInfo: ZinureUi.Info
-    private lateinit var appInfo: ZinureUi.Info
+    /** "Yedek" with the chosen app and user after it (the lines above it are gone). */
+    private lateinit var backupTitle: TextView
     private lateinit var startButton: ZinureUi.Tile
     private lateinit var grantButton: ZinureUi.Tile
     private lateinit var restoreButton: ZinureUi.Tile
@@ -47,17 +48,13 @@ class DataBackupActivity : ZinureToolActivity() {
 
     private fun buildUi() {
         screen(R.drawable.ic_archive, R.string.zinure_backup_title, R.string.zinure_backup_hint) {
-            userInfo = info(R.string.zinure_ui_user, accent = true).apply { onClick { chooseUser() } }
-            appInfo = info(R.string.zinure_ui_app, accent = true).apply { onClick { chooseApp() } }
-
-            section(R.string.zinure_ui_backup)
+            backupTitle = section(R.string.zinure_ui_backup)
             startButton = tile(R.drawable.ic_archive, R.string.zinure_start_backup)
             restoreButton = tile(R.drawable.ic_restore, R.string.zinure_ui_t_restore)
             grantButton = tile(R.drawable.ic_sd_storage, R.string.zinure_ui_t_grant)
             grid(startButton, restoreButton, grantButton)
 
             section(R.string.zinure_xapk_section)
-            paragraph(R.string.zinure_xapk_hint)
             val exportButton = tile(R.drawable.ic_save, R.string.zinure_ui_t_export)
             val convertButton = tile(R.drawable.ic_sync, R.string.zinure_ui_t_convert)
             val installButton = tile(R.drawable.ic_downloading, R.string.zinure_ui_t_install)
@@ -82,14 +79,15 @@ class DataBackupActivity : ZinureToolActivity() {
 
     override fun onBusyChanged() = refreshLabels()
 
-    // The floating menu: Yenile checks access again, Ara searches the apps, Tercihler has the choices.
+    // The floating menu: Kullanıcı and Uygulama choose, Yenile checks access again, Tercihler has the choices.
     override fun onRefresh() {
         grantButton.isEnabled = !areStoragePermissionsGranted()
         super.onRefresh()
     }
 
-    override val searchesElsewhere = true
-    override fun search() = chooseApp()
+    // "Yardım": the backup hint and the XAPK one.
+    override fun helpText(): CharSequence = getString(R.string.zinure_backup_hint) + "\n\n" +
+            getString(R.string.zinure_xapk_section) + "\n" + getString(R.string.zinure_xapk_hint)
 
     override fun preferences(): List<Pair<Int, () -> Unit>> = listOf(
             R.string.zinure_choose_user to { chooseUser() },
@@ -97,12 +95,13 @@ class DataBackupActivity : ZinureToolActivity() {
     )
 
     private fun refreshLabels() {
-        setMenu(emptyList())
-        userInfo.text = if (userName.isNotEmpty()) "$user ($userName)" else user.toString()
-        appInfo.text = targetPackage ?: getString(R.string.zinure_ui_not_chosen)
+        setMenu(listOf(
+                MenuItem(R.drawable.ic_person, R.string.zinure_ui_user) { chooseUser() },
+                MenuItem(R.drawable.ic_apps, R.string.zinure_ui_app) { chooseApp() },
+        ))
+        val who = if (userName.isNotEmpty()) "$user ($userName)" else user.toString()
+        backupTitle.text = getString(R.string.zinure_backup_for, targetPackage ?: getString(R.string.zinure_backup_no_app), who)
         startButton.isEnabled = !busy && targetPackage != null
-        userInfo.enabled = !busy
-        appInfo.enabled = !busy
         restoreButton.isEnabled = !busy
         xapkButtons.forEach { it.isEnabled = !busy }
         xapkButtons[0].isEnabled = !busy && targetPackage != null

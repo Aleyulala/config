@@ -74,6 +74,13 @@ Taban: Inure `master`, commit `4775ea07d` (sürüm 107.3.4).
     - **Görünüm:** Zinure ekranlarının başlığında, Inure'nin "Pil Optimizasyonu" gibi ekranlarındaki gibi ekranın kendi simgesi var (dokununca geri gider); uzun başlıklar tek satıra sığacak kadar küçülüyor. Dosya listeleri Inure'nin uygulama listesi gibi: her dosya, türünün renginde yuvarlak köşeli büyük bir kare simgeyle (arşiv, APK, görsel, video, ses, PDF, metin, diğer) ve üç satırla görünüyor: kalın ad, türü ("Görsel · JPG"), vurgu renginde boyut | tarih. "Verisiyle yedekle"deki düğmeler de büyük, vurgu renkli kareler.
     - **Türkçe:** Ayarlar → Gelişim ekranındaki 27 ayarın adı ve açıklaması Türkçe (İngilizce dil seçiliyken İngilizce); liste seçili dile göre alfabetik sıralanıyor.
     - **Doğrulanmadı:** hiçbiri telefonda denenmedi. Özellikle eklentinin Island'a kurulup kurulamadığı (`pm install-create --user` Island'ın kısıtlarına takılabilir), `/data/local/tmp` yolu, eklentiye bağlanma ve hafıza kartının telefonda görünmesi denenmedi. Görünüm yalnız bilgisayarda Robolectric ön izlemesiyle denetlendi.
+26. **Debloat düzeni: sade başlık, menüde düğmeler (1.5.1).**
+    - **Başlık:** Zinure ekranlarının başlığının altında, Inure'nin Debloat ekranındaki gibi tek satırlık bir alt yazı var: günlüğün son satırı (dokununca günlüğün tamamı açılıyor). Başlığın altındaki bilgi satırları (Kullanıcı, Konum, Arşiv, Uygulama, Erişim) kaldırıldı.
+    - **Liste başlığı:** "Profiller arası dosyalar"da ve "Arşivler"de listenin başlığı artık bulunulan yeri söylüyor (açık klasörün yolu ya da açık arşivin adı, türü ve öğe sayısı). "Verisiyle yedekle"de "Yedek" başlığı seçili uygulamayı ve kullanıcıyı söylüyor.
+    - **Alttaki kayan menü:** en başta "Yardım" (ekranın açıklaması ve Zinure'nin öbür profillere nasıl ulaştığı; eskiden ekranda yazıyordu), sonra ekranın kendi düğmeleri, sonra Yenile | Tercihler | Ara. Kullanıcı, Konum ve Uygulama seçimi bu menüde düğme oldu. "Yukarı" (üst klasöre git) düğmesi 1.4.0'daki gibi yeniden menüde; listedeki ".." satırı da duruyor. Menü sığmazsa yana kaydırılıyor.
+    - **Düğmeler:** "Verisiyle yedekle"deki Yedek ve XAPK düğmeleri, Inure'nin Uygulama bilgileri ekranındaki gibi zeminsiz: yalnız simge, altında kısa ad.
+    - **".." simgesi:** üst klasör simgesi, öbür klasör simgeleriyle aynı şekilden çiziliyor; ok, çizim yönünden bağımsız olarak klasörün içinden oyuluyor.
+    - **Doğrulanmadı:** telefonda denenmedi; görünüm yalnız bilgisayarda Robolectric ön izlemesiyle denetlendi.
 
 ## Kullanılan ek kütüphaneler (1.2.0)
 

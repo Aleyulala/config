@@ -39,4 +39,5 @@
     <string name="zinure_kind_pdf">PDF belgesi</string>
     <string name="zinure_kind_text">Metin</string>
     <string name="zinure_kind_other">Dosya</string>
+    <string name="zinure_ui_help">Yardım</string>
 </resources>
