@@ -11,6 +11,10 @@ import java.io.FileOutputStream
  *
  * FAKE_XFER: folder with u<user>/ = shared storage of that user (no folder =
  * Zinure not installed there). FAKE_NOACCESS: users whose copy lacks storage access.
+ * FAKE_AUTHS (optional): which providers are installed in which user, as
+ * "user:authority:versionCode,…"; without it only the 1.4.x authority
+ * app.zinure.xfer answers, in every user that has a folder. With it,
+ * FAKE_NOACCESS entries may also be "user:authority".
  */
 object XferFakeContent {
 
@@ -28,10 +32,17 @@ object XferFakeContent {
         val segments = uri.removePrefix("content://").split('/').drop(1).filter { it.isNotEmpty() }
         val user = opts["user"]?.toIntOrNull() ?: 0
         val home = File(System.getenv("FAKE_XFER") ?: return, "u$user")
-        val noAccess = System.getenv("FAKE_NOACCESS")?.split(',')?.contains(user.toString()) == true
+        val blocked = System.getenv("FAKE_NOACCESS")?.split(',') ?: emptyList()
+        val noAccess = user.toString() in blocked || "$user:$auth" in blocked
+        val installed = System.getenv("FAKE_AUTHS")?.split(',')?.map { it.split(':') }
+        val version = if (installed == null) {
+            if (auth == "app.zinure.xfer") 10740L else null
+        } else {
+            installed.firstOrNull { it.size == 3 && it[0] == user.toString() && it[1] == auth }?.get(2)?.toLongOrNull()
+        }
         try {
-            if (auth != "app.zinure.xfer" || !home.isDirectory) throw IllegalStateException("Could not find provider: $auth")
-            val service = XferFiles.Service(home, user, 10740L) { !noAccess }
+            if (version == null || !home.isDirectory) throw IllegalStateException("Could not find provider: $auth")
+            val service = XferFiles.Service(home, user, version) { !noAccess }
             when (cmd) {
                 "query" -> {
                     val t = service.query(segments)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: ana sayfa (TV başlatıcısı düzeni) ve kumanda/TV desteği -->
+<resources>
+    <string name="zinure_dev_classic_home">Eski görünüm</string>
+    <string name="zinure_dev_classic_home_desc">Ana sayfa, Uygulamalar, Oyunlar, Gizleyici, Arşivler ve Profiller arası dosyalar, TV başlatıcısı gibi yana kayan kutucuk rafı yerine eski uzun liste olarak gösterilir (dikeyde de yatayda da).</string>
+</resources>

@@ -11,6 +11,7 @@ import app.simple.inure.decorations.ripple.DynamicRippleTextView
 import app.simple.inure.dialogs.miscellaneous.Warning.Companion.TAG
 import app.simple.inure.extensions.fragments.ScopedBottomSheetFragment
 import app.simple.inure.popups.home.PopupMenuLayout
+import app.simple.inure.preferences.DevelopmentPreferences
 import app.simple.inure.preferences.HomePreferences
 import app.simple.inure.ui.preferences.subscreens.HomeCustomization
 
@@ -34,6 +35,13 @@ class HomeMenu : ScopedBottomSheetFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         updateLayout()
+
+        // Zinure: "Menü düzeni" (list or grid) only shapes the classic home; the shelf of tiles
+        // has no use for it, so it is shown only while "Eski ana sayfa" is on.
+        if (!DevelopmentPreferences.get(DevelopmentPreferences.CLASSIC_HOME)) {
+            view.findViewById<View>(R.id.dialog_interval_container).visibility = View.GONE
+            (visibility.layoutParams as ViewGroup.MarginLayoutParams).topMargin = 0
+        }
 
         layout.setOnClickListener {
             PopupMenuLayout(layout)

@@ -12,6 +12,8 @@ import app.simple.inure.dialogs.app.AppMenu.Companion.showAppMenu
 import app.simple.inure.extensions.fragments.ScopedFragment
 import app.simple.inure.models.Bloat
 import app.simple.inure.viewmodels.panels.DebloatViewModel
+import app.simple.inure.zinure.profiles.ProfileAppMenu
+import app.simple.inure.zinure.profiles.ProfilePicker
 
 class DebloatChecklist : ScopedFragment() {
 
@@ -39,7 +41,9 @@ class DebloatChecklist : ScopedFragment() {
                 }
 
                 override fun onBloatLongPressed(bloat: Bloat) {
-                    childFragmentManager.showAppMenu(bloat.packageInfo)
+                    ProfilePicker.userOf(bloat.packageInfo)?.let { user ->
+                        ProfileAppMenu.show(this@DebloatChecklist, bloat.packageInfo, user) { debloatViewModel.refreshBloatList() }
+                    } ?: childFragmentManager.showAppMenu(bloat.packageInfo)
                 }
             })
         }

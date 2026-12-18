@@ -1,0 +1,33 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+// Zinure bridge: XferFiles (plain Kotlin, JVM-tested) and XferProvider, used by
+// the app and by the small bridge APK (:bridge) installed in other profiles.
+// No dependencies besides the Kotlin standard library.
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace = 'app.zinure.xfer'
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 23
+    }
+
+    buildFeatures {
+        buildConfig = false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlin {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+        }
+    }
+}

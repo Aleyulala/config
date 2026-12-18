@@ -6,6 +6,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import app.simple.inure.R
+import app.simple.inure.constants.ShortcutConstants
 import app.simple.inure.constants.ShortcutConstants.ANALYTICS_ACTION
 import app.simple.inure.constants.ShortcutConstants.ANALYTICS_ID
 import app.simple.inure.constants.ShortcutConstants.APPS_ACTION
@@ -74,6 +75,10 @@ class ShortcutsViewModel(application: Application) : WrappedViewModel(applicatio
                     Shortcut(R.drawable.sc_search, SEARCH_ID, SEARCH_ACTION, R.string.search),
                     Shortcut(R.drawable.sc_tags, TAGS_ID, TAGS_ACTION, R.string.tags),
                     Shortcut(R.drawable.sc_open_source, FOSS_ID, FOSS_ACTION, R.string.foss),
+                    // Zinure's own screens.
+                    Shortcut(R.drawable.sc_zinure_backup, ShortcutConstants.ZINURE_BACKUP_ID, ShortcutConstants.ZINURE_BACKUP_ACTION, R.string.zinure_backup_title),
+                    Shortcut(R.drawable.sc_zinure_files, ShortcutConstants.ZINURE_FILES_ID, ShortcutConstants.ZINURE_FILES_ACTION, R.string.zinure_files_title),
+                    Shortcut(R.drawable.sc_zinure_archives, ShortcutConstants.ZINURE_ARCHIVES_ID, ShortcutConstants.ZINURE_ARCHIVES_ACTION, R.string.zinure_archive_title),
             )
 
             if (DevelopmentPreferences.get(DevelopmentPreferences.MUSIC)) {

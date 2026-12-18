@@ -8,7 +8,7 @@
         <intent
             android:action="open_apps"
             android:targetClass="app.simple.inure.activities.app.MainActivity"
-            android:targetPackage="app.simple.inure" />
+            android:targetPackage="app.zinure" />
     </shortcut>
 
     <shortcut
@@ -20,7 +20,7 @@
         <intent
             android:action="open_stats"
             android:targetClass="app.simple.inure.activities.app.MainActivity"
-            android:targetPackage="app.simple.inure" />
+            android:targetPackage="app.zinure" />
     </shortcut>
 
     <shortcut
@@ -32,7 +32,7 @@
         <intent
             android:action="open_terminal"
             android:targetClass="app.simple.inure.terminal.Term"
-            android:targetPackage="app.simple.inure" />
+            android:targetPackage="app.zinure" />
 
 
     </shortcut>
@@ -46,6 +46,6 @@
         <intent
             android:action="open_batch"
             android:targetClass="app.simple.inure.activities.app.MainActivity"
-            android:targetPackage="app.simple.inure" />
+            android:targetPackage="app.zinure" />
     </shortcut>
 </shortcuts>
