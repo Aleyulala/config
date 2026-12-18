@@ -1,8 +1,11 @@
 package app.simple.inure.zinure.files
 
 import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.exception.ZipException
+import org.apache.commons.compress.PasswordRequiredException
 import org.apache.commons.compress.archivers.ArchiveEntry
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.apache.commons.compress.archivers.sevenz.SevenZMethod
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
@@ -18,6 +21,10 @@ import java.io.InputStream
  * zip4j; tar, tar.gz, tar.bz2, tar.xz and 7z through Apache Commons Compress;
  * single .gz/.bz2/.xz files are unpacked to one file.
  *
+ * ZIP and 7z may be encrypted: [needsPassword] tells, [checkPassword] tries one, and
+ * [list], [extract] and [peek] take it. The password is a CharArray the caller wipes;
+ * it is never stored, logged or given to a shell.
+ *
  * RAR is not supported: the only Java RAR reader is based on UnRAR, whose
  * licence does not allow it in a GPL app. ISO images are not supported yet.
  */
@@ -29,6 +36,86 @@ object ArchiveFormat {
     }
 
     data class Entry(val name: String, val size: Long, val isDirectory: Boolean, val time: Long)
+
+    /** The archive needs a password: none was given, or ([wrong]) the one given does not open it. */
+    class PasswordException(val wrong: Boolean) : IOException(if (wrong) "wrong password" else "password needed")
+
+    private fun sevenZ(file: File, password: CharArray?): SevenZFile =
+        SevenZFile.builder().setFile(file).apply { if (password != null) setPassword(password) }.get()
+
+    /** Runs [block]; a missing or rejected password comes out as [PasswordException]. */
+    private inline fun <T> guarded(password: CharArray?, block: () -> T): T = try {
+        block()
+    } catch (e: PasswordRequiredException) {
+        throw PasswordException(wrong = password != null)
+    } catch (e: ZipException) {
+        if (e.type == ZipException.Type.WRONG_PASSWORD || (password != null && e.type == ZipException.Type.CHECKSUM_MISMATCH)) {
+            throw PasswordException(wrong = password != null)
+        }
+        throw e
+    }
+
+    /** Whether reading [file] needs a password: an encrypted ZIP entry, 7z data or 7z header. */
+    fun needsPassword(file: File, kind: Kind = detect(file)): Boolean = when (kind) {
+        Kind.ZIP -> try {
+            ZipFile(file).use { it.isEncrypted }
+        } catch (e: ZipException) {
+            false
+        }
+        Kind.SEVEN_Z -> try {
+            sevenZ(file, null).use { z -> encryptedNames(z).isNotEmpty() }
+        } catch (e: PasswordRequiredException) {
+            true
+        }
+        else -> false
+    }
+
+    /**
+     * The 7z entries whose data is encrypted, with their sizes. An entry tells its methods
+     * only once [SevenZFile.getNextEntry] reached it, so they are walked (no data is read).
+     */
+    private fun encryptedNames(z: SevenZFile): Map<String, Long> {
+        val out = LinkedHashMap<String, Long>()
+        while (true) {
+            val e = z.nextEntry ?: break
+            val aes = e.hasStream() && runCatching { e.contentMethods?.any { it.method == SevenZMethod.AES256SHA256 } == true }.getOrDefault(false)
+            if (aes) out[e.name] = e.size
+        }
+        return out
+    }
+
+    /**
+     * Whether [password] opens [file]: the smallest encrypted entry is read to its end, so
+     * its checksum (and for AES its code) is checked; a header or checksum test alone lets
+     * a wrong password through now and then. A damaged archive also answers false.
+     */
+    fun checkPassword(file: File, password: CharArray, kind: Kind = detect(file)): Boolean {
+        if (password.isEmpty()) return false
+        val buf = ByteArray(1 shl 16)
+        return try {
+            when (kind) {
+                Kind.ZIP -> ZipFile(file, password).use { z ->
+                    val h = z.fileHeaders.filter { it.isEncrypted && !it.isDirectory }.minByOrNull { it.compressedSize } ?: return true
+                    z.getInputStream(h).use { while (it.read(buf) >= 0) Unit }
+                    true
+                }
+                Kind.SEVEN_Z -> sevenZ(file, password).use { z ->
+                    val target = sevenZ(file, password).use { encryptedNames(it) }.minByOrNull { it.value }?.key ?: return true
+                    var e = z.nextEntry
+                    while (e != null && !(e.name == target && e.hasStream())) e = z.nextEntry
+                    if (e == null) {
+                        false
+                    } else {
+                        z.getInputStream(e).use { while (it.read(buf) >= 0) Unit }
+                        true
+                    }
+                }
+                else -> true
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     private val archiveEnds = listOf(".zip", ".jar", ".apk", ".apks", ".apkm", ".xapk", ".aab", ".tar", ".tgz", ".tar.gz", ".gz",
                                      ".bz2", ".tbz", ".tbz2", ".tar.bz2", ".xz", ".txz", ".tar.xz", ".7z", ".rar", ".iso")
@@ -92,14 +179,16 @@ object ArchiveFormat {
 
     private fun entryOf(e: ArchiveEntry) = Entry(e.name, e.size, e.isDirectory, e.lastModifiedDate?.time ?: 0L)
 
-    fun list(file: File, kind: Kind = detect(file)): List<Entry> = when (kind) {
-        Kind.ZIP -> ZipFile(file).use { z ->
+    fun list(file: File, kind: Kind = detect(file), password: CharArray? = null): List<Entry> = guarded(password) { listAll(file, kind, password) }
+
+    private fun listAll(file: File, kind: Kind, password: CharArray?): List<Entry> = when (kind) {
+        Kind.ZIP -> ZipFile(file, password).use { z ->
             z.fileHeaders.map { Entry(it.fileName, it.uncompressedSize, it.isDirectory, it.lastModifiedTimeEpoch) }
         }
         Kind.TAR, Kind.TAR_GZ, Kind.TAR_BZ2, Kind.TAR_XZ -> tarStream(file, kind).use { s ->
             generateSequence { s.nextEntry }.map { entryOf(it) }.toList()
         }
-        Kind.SEVEN_Z -> SevenZFile.builder().setFile(file).get().use { z ->
+        Kind.SEVEN_Z -> sevenZ(file, password).use { z ->
             z.entries.map { Entry(it.name, it.size, it.isDirectory, if (it.hasLastModifiedDate) it.lastModifiedDate.time else 0L) }
         }
         Kind.GZ, Kind.BZ2, Kind.XZ -> listOf(Entry(singleName(file), -1, false, file.lastModified()))
@@ -125,7 +214,10 @@ object ArchiveFormat {
      * Extracts [only] (entry names; null = everything) into [dir]. Returns how many
      * files were written and how many entries were skipped as unsafe.
      */
-    fun extract(file: File, dir: File, only: Set<String>? = null, kind: Kind = detect(file)): Pair<Int, Int> {
+    fun extract(file: File, dir: File, only: Set<String>? = null, kind: Kind = detect(file), password: CharArray? = null): Pair<Int, Int> =
+        guarded(password) { extractAll(file, dir, only, kind, password) }
+
+    private fun extractAll(file: File, dir: File, only: Set<String>?, kind: Kind, password: CharArray?): Pair<Int, Int> {
         dir.mkdirs()
         var written = 0
         var skipped = 0
@@ -145,7 +237,7 @@ object ArchiveFormat {
             written++
         }
         when (kind) {
-            Kind.ZIP -> ZipFile(file).use { z ->
+            Kind.ZIP -> ZipFile(file, password).use { z ->
                 for (h in z.fileHeaders) {
                     if (h.isDirectory) write(h.fileName, true, java.io.ByteArrayInputStream(ByteArray(0)))
                     else z.getInputStream(h).use { write(h.fileName, false, it) }
@@ -164,7 +256,7 @@ object ArchiveFormat {
                     write(e.name, e.isDirectory, s)
                 }
             }
-            Kind.SEVEN_Z -> SevenZFile.builder().setFile(file).get().use { z ->
+            Kind.SEVEN_Z -> sevenZ(file, password).use { z ->
                 while (true) {
                     val e = z.nextEntry ?: break
                     write(e.name, e.isDirectory, z.getInputStream(e))
@@ -190,9 +282,12 @@ object ArchiveFormat {
     }
 
     /** First [max] bytes of one entry, for the text viewer. */
-    fun peek(file: File, name: String, max: Int, kind: Kind = detect(file)): ByteArray {
+    fun peek(file: File, name: String, max: Int, kind: Kind = detect(file), password: CharArray? = null): ByteArray =
+        guarded(password) { peekAt(file, name, max, kind, password) }
+
+    private fun peekAt(file: File, name: String, max: Int, kind: Kind, password: CharArray?): ByteArray {
         when (kind) {
-            Kind.ZIP -> ZipFile(file).use { z ->
+            Kind.ZIP -> ZipFile(file, password).use { z ->
                 val h = z.getFileHeader(name) ?: throw IOException("not found: $name")
                 return z.getInputStream(h).use { readUpTo(it, max) }
             }
@@ -202,7 +297,7 @@ object ArchiveFormat {
                     if (e.name == name) return readUpTo(s, max)
                 }
             }
-            Kind.SEVEN_Z -> SevenZFile.builder().setFile(file).get().use { z ->
+            Kind.SEVEN_Z -> sevenZ(file, password).use { z ->
                 while (true) {
                     val e = z.nextEntry ?: break
                     if (e.name == name) return readUpTo(z.getInputStream(e), max)

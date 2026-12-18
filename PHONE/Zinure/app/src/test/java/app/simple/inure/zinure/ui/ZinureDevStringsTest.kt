@@ -30,7 +30,9 @@ class ZinureDevStringsTest {
         val tr = context(Locale("tr", "TR"))
         val en = context(Locale.ENGLISH)
         val all = DevelopmentPreferences.developmentPreferences
-        assertTrue(all.size >= 27)
+        assertTrue(all.size >= 30)
+        // Zinure's own switches are in the list.
+        assertTrue(all.map { it.key }.containsAll(app.simple.inure.zinure.guard.ZinureGuard.keys))
         for (m in all) {
             val title = ZinureDevStrings.title(tr, m)
             val description = ZinureDevStrings.description(tr, m)

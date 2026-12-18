@@ -178,4 +178,13 @@
     <string name="zinure_xfer_remove_yes">Kaldır</string>
     <string name="zinure_xfer_removed">Tam Zinure kopyası %1$d numaralı kullanıcıdan kaldırıldı: %2$s</string>
     <string name="zinure_xfer_remove_failed">Tam Zinure kopyası %1$d numaralı kullanıcıdan kaldırılamadı: %2$s</string>
+    <string name="zinure_archive_pw_title">Şifre</string>
+    <string name="zinure_archive_pw_message">%1$s şifreyle korunuyor. Şifre yalnız arşiv açıkken bellekte durur; kaydedilmez.</string>
+    <string name="zinure_archive_pw_hint">Arşiv şifresi</string>
+    <string name="zinure_archive_pw_open">Aç</string>
+    <string name="zinure_archive_pw_wrong">Şifre yanlış (ya da arşiv bozuk). Tekrar deneyin.</string>
+    <string name="zinure_archive_pw_skipped">Şifre girilmedi: adlar gösterilebilir ama korunan dosyalar açılamaz.</string>
+    <string name="zinure_archive_pw_needed">Bu arşiv şifresini istiyor. Arşivi yeniden açıp şifreyi girin.</string>
+    <string name="zinure_archive_pw_ok">Şifre kabul edildi. Şifreli arşiv yalnız okunur açılır.</string>
+    <string name="zinure_archive_info_locked">%1$s · %2$d öğe · şifreli · yalnız okunur</string>
 </resources>

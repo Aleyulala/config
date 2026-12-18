@@ -178,4 +178,13 @@
     <string name="zinure_xfer_remove_yes">Remove</string>
     <string name="zinure_xfer_removed">The full Zinure copy was removed from user %1$d: %2$s</string>
     <string name="zinure_xfer_remove_failed">The full Zinure copy could not be removed from user %1$d: %2$s</string>
+    <string name="zinure_archive_pw_title">Password</string>
+    <string name="zinure_archive_pw_message">%1$s is protected with a password. The password stays in memory only while the archive is open; it is not saved.</string>
+    <string name="zinure_archive_pw_hint">Archive password</string>
+    <string name="zinure_archive_pw_open">Open</string>
+    <string name="zinure_archive_pw_wrong">Wrong password (or the archive is damaged). Try again.</string>
+    <string name="zinure_archive_pw_skipped">No password given: names can be shown, the protected files cannot be opened.</string>
+    <string name="zinure_archive_pw_needed">This archive needs its password. Open it again and enter the password.</string>
+    <string name="zinure_archive_pw_ok">Password accepted. A protected archive is opened read only.</string>
+    <string name="zinure_archive_info_locked">%1$s · %2$d entries · password · read only</string>
 </resources>

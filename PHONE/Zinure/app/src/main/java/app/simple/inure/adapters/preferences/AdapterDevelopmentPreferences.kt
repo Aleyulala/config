@@ -3,6 +3,7 @@ package app.simple.inure.adapters.preferences
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.RecyclerView
 import app.simple.inure.R
 import app.simple.inure.decorations.overscroll.VerticalListViewHolder
@@ -11,9 +12,11 @@ import app.simple.inure.decorations.toggles.CheckBox
 import app.simple.inure.decorations.typeface.TypeFaceTextView
 import app.simple.inure.preferences.DevelopmentPreferences
 import app.simple.inure.util.RecyclerViewUtils
+import app.simple.inure.zinure.guard.ZinureGuard
 import app.simple.inure.zinure.ui.ZinureDevStrings
 
-class AdapterDevelopmentPreferences : RecyclerView.Adapter<VerticalListViewHolder>() {
+/** [activity]: Zinure's own switches ask Android or the shell through it (see ZinureGuard). */
+class AdapterDevelopmentPreferences(private val activity: FragmentActivity) : RecyclerView.Adapter<VerticalListViewHolder>() {
 
     // Zinure: the toggles with translated texts, in the order of the shown titles.
     private var items = DevelopmentPreferences.developmentPreferences
@@ -47,16 +50,33 @@ class AdapterDevelopmentPreferences : RecyclerView.Adapter<VerticalListViewHolde
             holder.title.text = ZinureDevStrings.title(holder.itemView.context, item)
             holder.description.text = ZinureDevStrings.description(holder.itemView.context, item)
 
-            holder.checkBox.isChecked = DevelopmentPreferences.get(item.key)
+            val context = holder.itemView.context
+            holder.checkBox.isChecked = ZinureGuard.shown(context, item.key)
 
             holder.checkBox.setOnCheckedChangeListener {
-                DevelopmentPreferences.set(item.key, it)
+                // Zinure: its own switches act (and may not be possible); the switch then shows what is true.
+                if (ZinureGuard.isGuardKey(item.key)) {
+                    // The answer may come seconds later; by then this row may show another setting.
+                    val key = item.key
+                    ZinureGuard.toggled(activity, key, it) {
+                        refresh(key)
+                        // Android removes an administrator a moment later: look again then.
+                        activity.window?.decorView?.postDelayed({ refresh(key) }, 800L)
+                    }
+                } else {
+                    DevelopmentPreferences.set(item.key, it)
+                }
             }
 
             holder.container.setOnClickListener {
                 holder.checkBox.toggle()
             }
         }
+    }
+
+    private fun refresh(key: String) {
+        val at = items.indexOfFirst { it.key == key }
+        if (at >= 0) notifyItemChanged(at + 1)
     }
 
     override fun getItemCount(): Int {

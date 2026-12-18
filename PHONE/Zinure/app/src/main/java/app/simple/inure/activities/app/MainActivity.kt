@@ -67,6 +67,9 @@ class MainActivity : BaseActivity() {
         // AndroidBug5497Workaround.assistActivity(this)
         ThemeManager.addListener(this)
 
+        // Zinure: the "keep on" guard runs again after a force stop (a restart starts it on its own).
+        app.simple.inure.zinure.guard.ZinureGuard.sync(this)
+
         container = findViewById(R.id.app_container)
         content = findViewById(android.R.id.content)
 

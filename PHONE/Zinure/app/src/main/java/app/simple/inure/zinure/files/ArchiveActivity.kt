@@ -17,6 +17,7 @@ import app.simple.inure.zinure.priv.PrivShell
 import app.simple.inure.zinure.ui.ZinureUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,6 +62,15 @@ class ArchiveActivity : ZinureToolActivity() {
     /** The rows on screen: [entries] that pass the search. */
     private var shownEntries = listOf<ArchiveFormat.Entry>()
     private var editor: ZipEditor? = null
+
+    /**
+     * The open archive's password, only while it is open: never saved, logged or given to
+     * a shell, and wiped (zeros) when the archive is closed or the screen goes.
+     */
+    private var password: CharArray? = null
+
+    /** The open archive is encrypted (opened read only). */
+    private var locked = false
     private var sourceName = ""
     private var supported = true
 
@@ -229,7 +239,14 @@ class ArchiveActivity : ZinureToolActivity() {
             .show()
     }
 
+    private fun wipePassword() {
+        password?.fill('\u0000')
+        password = null
+        locked = false
+    }
+
     private fun closeArchive() {
+        wipePassword()
         local = null
         editor = null
         entries = emptyList()
@@ -406,6 +423,7 @@ class ArchiveActivity : ZinureToolActivity() {
             Thread { runCatching { ZinureStage.cleanup(sh, s, p) } }.start()
         }
         File(cacheDir, "zinure-archive").deleteRecursively()
+        wipePassword()
         super.onDestroy()
     }
 
@@ -416,6 +434,7 @@ class ArchiveActivity : ZinureToolActivity() {
         val name = if (sourceName.isEmpty()) getString(R.string.zinure_archive_none) else sourceName + if (ed?.changed == true) "  •" else ""
         val detail = when {
             local == null -> null
+            locked -> getString(R.string.zinure_archive_info_locked, kindLabel(), entries.size)
             kind == ArchiveFormat.Kind.ZIP -> getString(R.string.zinure_archive_info_zip, entries.size)
             else -> getString(R.string.zinure_archive_info_ro, kindLabel(), entries.size)
         }
@@ -685,11 +704,29 @@ class ArchiveActivity : ZinureToolActivity() {
         kind = k
         editor = null
         entries = emptyList()
+        wipePassword()
+        if (k == ArchiveFormat.Kind.ZIP || k == ArchiveFormat.Kind.SEVEN_Z) {
+            locked = withContext(Dispatchers.IO) { ArchiveFormat.needsPassword(file, k) }
+            if (locked) {
+                password = askPassword(file, name, k)
+                log(getString(if (password == null) R.string.zinure_archive_pw_skipped else R.string.zinure_archive_pw_ok))
+            }
+        }
         when (k) {
             ArchiveFormat.Kind.RAR -> log(getString(R.string.zinure_archive_rar))
             ArchiveFormat.Kind.ISO -> log(getString(R.string.zinure_archive_iso))
             ArchiveFormat.Kind.UNKNOWN -> log(getString(R.string.zinure_archive_unknown, name))
-            ArchiveFormat.Kind.ZIP -> {
+            // An encrypted ZIP is read like the others, without the editor.
+            ArchiveFormat.Kind.ZIP, ArchiveFormat.Kind.SEVEN_Z -> if (locked) {
+                entries = try {
+                    withContext(Dispatchers.IO) { ArchiveFormat.list(file, k, password) }
+                } catch (e: ArchiveFormat.PasswordException) {
+                    log(getString(R.string.zinure_archive_pw_needed))
+                    emptyList()
+                }
+            } else if (k == ArchiveFormat.Kind.SEVEN_Z) {
+                entries = withContext(Dispatchers.IO) { ArchiveFormat.list(file, k) }
+            } else {
                 val ed = withContext(Dispatchers.IO) { ZipEditor(file, File(workDir(), "edit")) }
                 editor = ed
                 entries = withContext(Dispatchers.IO) { ed.entries() }
@@ -697,6 +734,67 @@ class ArchiveActivity : ZinureToolActivity() {
             else -> entries = withContext(Dispatchers.IO) { ArchiveFormat.list(file, k) }
         }
         showEntries()
+    }
+
+    /**
+     * Asks for [file]'s password until one opens it (checked by reading a protected entry
+     * to its end) or the user gives up (null). The text is taken out of the field as chars
+     * and the field is cleared, so no String of it is made.
+     */
+    private suspend fun askPassword(file: File, name: String, k: ArchiveFormat.Kind): CharArray? {
+        var wrong = false
+        while (true) {
+            val pw = promptPassword(name, wrong) ?: return null
+            if (withContext(Dispatchers.IO) { ArchiveFormat.checkPassword(file, pw, k) }) return pw
+            pw.fill('\u0000')
+            wrong = true
+        }
+    }
+
+    private suspend fun promptPassword(name: String, wrong: Boolean): CharArray? = kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+        val field = ui.search(R.string.zinure_archive_pw_hint).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            typeface = android.graphics.Typeface.DEFAULT
+            isSaveEnabled = false
+        }
+        fun take(): CharArray {
+            val t = field.text
+            val out = CharArray(t.length)
+            t.getChars(0, t.length, out, 0)
+            t.clear()
+            return out
+        }
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(ui.text(14f, if (wrong) ui.c.accentOnCard else ui.c.secondary).apply {
+                text = getString(if (wrong) R.string.zinure_archive_pw_wrong else R.string.zinure_archive_pw_message, name)
+                setPadding(0, 0, 0, dp(10))
+            })
+            addView(field, android.widget.LinearLayout.LayoutParams(-1, -2))
+        }
+        var answered = false
+        val d = dialog()
+            .setTitle(R.string.zinure_archive_pw_title)
+            .setView(box)
+            .setPositiveButton(R.string.zinure_archive_pw_open) { _, _ ->
+                answered = true
+                if (cont.isActive) cont.resume(take()) else take().fill('\u0000')
+            }
+            .setNegativeButton(R.string.zinure_files_m_cancel, null)
+            .setOnDismissListener {
+                if (!answered) {
+                    field.text.clear()
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+            .create()
+        d.setOnShowListener {
+            field.requestFocus()
+            field.post { getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
+        }
+        cont.invokeOnCancellation { runOnUiThread { d.dismiss() } }
+        d.show()
     }
 
     /** The list: the open archive's entries, else the folder; ".." on top of both. */
@@ -729,6 +827,11 @@ class ArchiveActivity : ZinureToolActivity() {
         val file = local
         when {
             ed != null -> work { reloadZip() }
+            // An encrypted archive is read again with the password it was opened with.
+            file != null && locked && password != null -> work {
+                entries = withContext(Dispatchers.IO) { ArchiveFormat.list(file, kind, password) }
+                showEntries()
+            }
             file != null -> work { open(file, sourceName) }
             dir != null -> reloadDir()
             else -> super.onRefresh()
@@ -766,7 +869,12 @@ class ArchiveActivity : ZinureToolActivity() {
     private fun view(e: ArchiveFormat.Entry) {
         val file = editor?.work ?: local ?: return
         work {
-            val bytes = withContext(Dispatchers.IO) { ArchiveFormat.peek(file, e.name, PEEK_BYTES, kind) }
+            val bytes = try {
+                withContext(Dispatchers.IO) { ArchiveFormat.peek(file, e.name, PEEK_BYTES, kind, password) }
+            } catch (x: ArchiveFormat.PasswordException) {
+                log(getString(R.string.zinure_archive_pw_needed))
+                return@work
+            }
             val body = if (ArchiveFormat.looksLikeText(bytes)) {
                 String(bytes, Charsets.UTF_8) + if (bytes.size >= PEEK_BYTES) "\n…" else ""
             } else {
@@ -798,8 +906,11 @@ class ArchiveActivity : ZinureToolActivity() {
             var dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Zinure/$base")
             if (dir.isFile) dir = File(dir.parentFile, "$base-files")
             val src = editor?.work ?: file
-            val (written, skipped) = withContext(Dispatchers.IO) {
-                ArchiveFormat.extract(src, dir, name?.let { setOf(it) }, kind)
+            val (written, skipped) = try {
+                withContext(Dispatchers.IO) { ArchiveFormat.extract(src, dir, name?.let { setOf(it) }, kind, password) }
+            } catch (x: ArchiveFormat.PasswordException) {
+                log(getString(R.string.zinure_archive_pw_needed))
+                return@work
             }
             log(getString(R.string.zinure_archive_extracted, written, dir.absolutePath))
             if (skipped > 0) log(getString(R.string.zinure_archive_skipped, skipped))

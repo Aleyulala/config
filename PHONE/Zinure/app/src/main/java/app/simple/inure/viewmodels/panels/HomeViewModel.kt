@@ -23,6 +23,9 @@ import app.simple.inure.preferences.SharedPreferences.unregisterSharedPreference
 import app.simple.inure.util.AppUtils
 import app.simple.inure.util.ConditionUtils.invert
 import app.simple.inure.util.UsageInterval
+import app.simple.inure.zinure.priv.PrivShell
+import app.simple.inure.zinure.profiles.ProfileApps
+import app.simple.inure.zinure.profiles.ProfilePicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.stream.Collectors
@@ -212,7 +215,41 @@ class HomeViewModel(application: Application) :
         }
     }
 
+    /** Zinure: why another profile's disabled apps could not be shown (null: nothing to say). */
+    private val disabledProblem: MutableLiveData<String?> by lazy { MutableLiveData<String?>() }
+
+    fun getDisabledProblem(): LiveData<String?> = disabledProblem
+
+    fun clearDisabledProblem() = disabledProblem.postValue(null)
+
+    /** Zinure: reloads only Disabled (after a profile is picked or an app there is changed). */
+    fun refreshDisabledApps() = loadDisabledApps()
+
     private fun loadDisabledApps() {
+        val profile = ProfilePicker.user(ProfilePicker.DISABLED)
+        if (profile != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val state = try {
+                    ProfileApps.parse(profile, PrivShell.obtain().run(ProfileApps.stateCommand(profile)).output)
+                } catch (e: PrivShell.Unavailable) {
+                    disabled.postValue(arrayListOf())
+                    disabledProblem.postValue((PrivShell.explain(context, e) + getString(R.string.zinure_profile_back)).joinToString("\n"))
+                    return@launch
+                } catch (e: Exception) {
+                    null
+                }
+                if (state == null) {
+                    disabled.postValue(arrayListOf())
+                    disabledProblem.postValue(getString(R.string.zinure_profile_unreadable, profile) + "\n" + getString(R.string.zinure_profile_back))
+                    return@launch
+                }
+                val apps = ArrayList(ProfileApps.installedIn(getInstalledApps() + getUninstalledApps(), state)
+                                         .filter { it.safeApplicationInfo.enabled.invert() })
+                apps.sortBy { it.applicationInfo?.name }
+                disabled.postValue(apps)
+            }
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val apps = getInstalledApps().stream()
                 .filter { it.safeApplicationInfo.enabled.invert() }

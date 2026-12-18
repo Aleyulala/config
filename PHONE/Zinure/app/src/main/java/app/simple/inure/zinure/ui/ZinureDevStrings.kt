@@ -5,6 +5,7 @@ import androidx.core.os.ConfigurationCompat
 import app.simple.inure.R
 import app.simple.inure.models.DevelopmentPreferencesModel
 import app.simple.inure.preferences.DevelopmentPreferences
+import app.simple.inure.zinure.guard.ZinureGuard
 import java.text.Collator
 import java.util.Locale
 
@@ -42,7 +43,10 @@ object ZinureDevStrings {
             DevelopmentPreferences.USE_PERISTYLE_INTERFACE to (R.string.zinure_dev_peristyle to R.string.zinure_dev_peristyle_desc),
             DevelopmentPreferences.USE_CORRESPONDING_COLOR_ON_HIGHLIGHT to (R.string.zinure_dev_corresponding_color to R.string.zinure_dev_corresponding_color_desc),
             DevelopmentPreferences.REFRESH_APPS_LIST_USING_LAUNCHER_SERVICE to (R.string.zinure_dev_launcher_refresh to R.string.zinure_dev_launcher_refresh_desc),
-            DevelopmentPreferences.HIDE_CHIPS_CHECKED_ICON to (R.string.zinure_dev_chips_checked_icon to R.string.zinure_dev_chips_checked_icon_desc)
+            DevelopmentPreferences.HIDE_CHIPS_CHECKED_ICON to (R.string.zinure_dev_chips_checked_icon to R.string.zinure_dev_chips_checked_icon_desc),
+            ZinureGuard.DEVICE_ADMIN to (R.string.zinure_dev_device_admin to R.string.zinure_dev_device_admin_desc),
+            ZinureGuard.KEEP_ADB_WIFI to (R.string.zinure_dev_keep_adb_wifi to R.string.zinure_dev_keep_adb_wifi_desc),
+            ZinureGuard.KEEP_ACCESSIBILITY to (R.string.zinure_dev_keep_accessibility to R.string.zinure_dev_keep_accessibility_desc)
     )
 
     fun title(c: Context, m: DevelopmentPreferencesModel): String = texts[m.key]?.let { c.getString(it.first) } ?: m.title
