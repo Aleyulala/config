@@ -1,0 +1,4 @@
+# Zinure: unit-test JVM only. A Gradle transform in this build rewrites classes of
+# the signed BouncyCastle jar that Robolectric loads, which then fails the jar's
+# signature check. Treating SHA-256 jar signatures as unsigned lets it load.
+jdk.jar.disabledAlgorithms=MD2, MD5, SHA1, SHA256, SHA-256, RSA keySize < 1024, DSA keySize < 1024

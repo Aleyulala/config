@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import app.simple.inure.R
 import app.simple.inure.apk.utils.PackageUtils.isEnabled
 import app.simple.inure.apk.utils.PackageUtils.isInstalled
 import app.simple.inure.apk.utils.PackageUtils.safeApplicationInfo
@@ -24,6 +25,9 @@ import app.simple.inure.sort.DebloatSort.getSortedList
 import app.simple.inure.util.ConditionUtils.invert
 import app.simple.inure.util.FlagUtils
 import app.simple.inure.utils.DebloatUtils
+import app.simple.inure.zinure.priv.PrivShell
+import app.simple.inure.zinure.profiles.ProfileApps
+import app.simple.inure.zinure.profiles.ProfilePicker
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,7 +91,10 @@ class DebloatViewModel(application: Application) : RootShizukuViewModel(applicat
     private fun parseUADList() {
         viewModelScope.launch(Dispatchers.IO) {
             getUADList()
-            val apps = getInstalledApps() + getUninstalledApps()
+            val apps = zinureApps() ?: run {
+                bloatList.postValue(arrayListOf())
+                return@launch
+            }
             var bloats = ArrayList<Bloat>()
 
             uadList.parallelStream().forEach { bloat ->
@@ -138,7 +145,10 @@ class DebloatViewModel(application: Application) : RootShizukuViewModel(applicat
             }
 
             getUADList()
-            val apps = getInstalledApps() + getUninstalledApps()
+            val apps = zinureApps() ?: run {
+                searchedBloatList.postValue(arrayListOf())
+                return@launch
+            }
             var bloats = ArrayList<Bloat>()
 
             uadList.parallelStream().forEach { bloat ->
@@ -411,7 +421,75 @@ class DebloatViewModel(application: Application) : RootShizukuViewModel(applicat
 
     fun initDebloaterEngine(method: String) {
         currentMethod = method
+        ProfilePicker.user(ProfilePicker.DEBLOAT)?.let {
+            debloatInProfile(it, method)
+            return
+        }
         initializeCoreFramework()
+    }
+
+    /**
+     * Zinure: the apps the list is built from. With another profile (Island,
+     * Shelter) picked in the Debloat menu, every app is shown the way that
+     * profile has it, read with one pm call through PrivShell. Null means the
+     * profile could not be read; the reason is posted as a warning.
+     */
+    private suspend fun zinureApps(): List<PackageInfo>? {
+        val apps = getInstalledApps() + getUninstalledApps()
+        val user = ProfilePicker.user(ProfilePicker.DEBLOAT) ?: return apps
+        val state = try {
+            ProfileApps.parse(user, PrivShell.obtain().run(ProfileApps.stateCommand(user)).output)
+        } catch (e: PrivShell.Unavailable) {
+            postWarning((PrivShell.explain(context, e) + getString(R.string.zinure_profile_back)).joinToString("\n"))
+            return null
+        } catch (e: Exception) {
+            null
+        }
+        if (state == null) {
+            postWarning(getString(R.string.zinure_profile_unreadable, user) + "\n" + getString(R.string.zinure_profile_back))
+            return null
+        }
+        return apps.distinctBy { it.packageName }.map { ProfileApps.inProfile(it, state) }
+    }
+
+    /**
+     * Zinure: runs the chosen action with --user N for the picked profile and
+     * then reads that profile again, so a row only counts as done when the
+     * profile really changed.
+     */
+    private fun debloatInProfile(user: Int, method: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val selected = bloatList.value?.filter { it.isSelected } ?: emptyList()
+            val sh = try {
+                PrivShell.obtain()
+            } catch (e: PrivShell.Unavailable) {
+                postWarning(PrivShell.explain(context, e).joinToString("\n"))
+                return@launch
+            }
+            val m = when (method) {
+                METHOD_DISABLE -> ProfileApps.DISABLE
+                METHOD_UNINSTALL -> ProfileApps.UNINSTALL
+                else -> ProfileApps.RESTORE
+            }
+            val ran = selected.map { b ->
+                b to (ProfileApps.canTouch(b.id) && runCatching {
+                    sh.run(ProfileApps.command(m, user, b.id)).isSuccess
+                }.getOrDefault(false))
+            }
+            val after = runCatching {
+                ProfileApps.parse(user, sh.run(ProfileApps.stateCommand(user)).output)
+            }.getOrNull()
+            val results = ArrayList<PackageStateResult>()
+            ran.forEach { (b, ok) ->
+                val done = ok && after != null && when (m) {
+                    ProfileApps.DISABLE -> b.id in after.disabled
+                    ProfileApps.UNINSTALL -> b.id !in after.installed
+                    else -> b.id in after.installed && b.id !in after.disabled
+                }
+                results.add(PackageStateResult(b.packageInfo.safeApplicationInfo.name, b.id, done))
+            }
+            debloatedPackages.postValue(results)
+        }
     }
 
     private fun startDebloating(method: String) {

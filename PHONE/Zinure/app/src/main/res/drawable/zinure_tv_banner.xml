@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the 320×180 banner of the TV launcher, the "Z" of the app icon on its blue. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size
+                android:width="320dp"
+                android:height="180dp" />
+            <gradient
+                android:angle="315"
+                android:endColor="#1C3FA8"
+                android:startColor="@color/ic_launcher_background" />
+        </shape>
+    </item>
+    <item
+        android:width="180dp"
+        android:height="180dp"
+        android:drawable="@drawable/ic_zinure_foreground"
+        android:gravity="center" />
+</layer-list>

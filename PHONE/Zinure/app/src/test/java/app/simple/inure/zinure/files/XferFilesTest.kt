@@ -188,4 +188,89 @@ class XferFilesTest {
         }
         assertNotNull(s.query(listOf("list", XferFiles.pathToken(""))))
     }
+
+    @Test
+    fun fileWorkNeverFollowsLinksNorOverwrites() = temp { dir ->
+        val root = File(dir, "u10").apply { mkdirs() }
+        val outside = File(dir, "outside").apply { mkdirs() }
+        File(outside, "keep.txt").writeText("keep")
+        File(root, "Download/sub").mkdirs()
+        File(root, "Download/a.zip").writeText("zip")
+        File(root, "Download/sub/x.txt").writeText("x")
+        val link = File(root, "Download/sub/to-outside")
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+
+        // Copy a folder: everything but the link, under a free name the second time.
+        val docs = File(root, "Documents").apply { mkdirs() }
+        val c1 = XferFiles.copyInto(File(root, "Download"), docs)
+        assertTrue(c1.result, c1.ok)
+        assertEquals("Download", c1.target!!.name)
+        assertEquals("x", File(docs, "Download/sub/x.txt").readText())
+        assertFalse(File(docs, "Download/sub/to-outside").exists())
+        assertEquals(2, c1.files)
+        assertEquals("Download (1)", XferFiles.copyInto(File(root, "Download"), docs).target!!.name)
+        // Never into itself.
+        assertEquals("INSIDE", XferFiles.copyInto(File(root, "Download"), File(root, "Download/sub")).result)
+        assertEquals("INSIDE", XferFiles.moveInto(File(root, "Download"), File(root, "Download")).result)
+
+        // Move: free name, the source is gone; the same folder is not a move.
+        File(docs, "a.zip").writeText("other")
+        val m = XferFiles.moveInto(File(root, "Download/a.zip"), docs)
+        assertTrue(m.result, m.ok)
+        assertEquals("a (1).zip", m.target!!.name)
+        assertEquals("other", File(docs, "a.zip").readText())
+        assertFalse(File(root, "Download/a.zip").exists())
+        assertEquals("SAME", XferFiles.moveInto(File(docs, "a.zip"), docs).result)
+
+        // Rename: bad names and taken names are refused; a change of case works.
+        assertEquals("BADNAME", XferFiles.renameTo(File(docs, "a.zip"), "../a.zip").result)
+        assertEquals("BADNAME", XferFiles.renameTo(File(docs, "a.zip"), "").result)
+        assertEquals("EXISTS", XferFiles.renameTo(File(docs, "a.zip"), "a (1).zip").result)
+        assertEquals("b.zip", XferFiles.renameTo(File(docs, "a.zip"), "b.zip").target!!.name)
+        assertEquals("other", File(docs, "b.zip").readText())
+        assertTrue(XferFiles.renameTo(File(docs, "b.zip"), "B.zip").ok)
+        assertTrue(File(docs, "B.zip").exists())
+
+        // New folder: an existing name is reported.
+        assertTrue(XferFiles.newFolder(docs, "Yeni").ok)
+        assertEquals("EXISTS", XferFiles.newFolder(docs, "Yeni").result)
+
+        // Delete a folder holding a link to a folder outside: the link goes, what it points at stays.
+        assertTrue(XferFiles.deleteTree(File(root, "Download")).ok)
+        assertFalse(File(root, "Download").exists())
+        assertEquals("keep", File(outside, "keep.txt").readText())
+    }
+
+    @Test
+    fun bridgeFileWorkStaysInsideAndSparesTheRoot() = temp { dir ->
+        val root = File(dir, "u10").apply { mkdirs() }
+        File(root, "Download").mkdirs()
+        File(root, "Download/a.txt").writeText("a")
+        File(root, "Documents").mkdirs()
+        var access = true
+        val s = XferFiles.Service(root, 10, 1L) { access }
+        fun t(p: String) = XferFiles.pathToken(p)
+
+        assertEquals("BADPATH", s.call("delete", t(""))["result"])
+        assertEquals("BADPATH", s.call("delete", t("../u10"))["result"])
+        assertEquals("NOFILE", s.call("delete", t("Download/none"))["result"])
+        val copy = s.call("copy", "${t("Download/a.txt")} ${t("Documents")}")
+        assertEquals("DONE", copy["result"])
+        assertEquals("a.txt", XferFiles.decode(copy["name"]!!))
+        val move = s.call("move", "${t("Download/a.txt")} ${t("Documents")}")
+        assertEquals("DONE", move["result"])
+        assertEquals("a (1).txt", XferFiles.decode(move["name"]!!))
+        assertEquals("BADPATH", s.call("move", "${t("Documents/a.txt")} ${t("../x")}")["result"])
+        assertEquals("BADPATH", s.call("move", "${t("")} ${t("Documents")}")["result"])
+        val renamed = s.call("rename", "${t("Documents/a.txt")} ${XferFiles.encode("c.txt")}")
+        assertEquals("DONE", renamed["result"])
+        assertEquals("BADNAME", s.call("rename", "${t("Documents/c.txt")} ${XferFiles.encode("x/y")}")["result"])
+        assertEquals("DONE", s.call("delete", t("Documents"))["result"])
+        assertFalse(File(root, "Documents").exists())
+        assertTrue(root.isDirectory)
+
+        access = false
+        assertEquals("NOACCESS", s.call("delete", t("Download"))["result"])
+        assertTrue(File(root, "Download").isDirectory)
+    }
 }
