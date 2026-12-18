@@ -147,9 +147,11 @@ class Games : ScopedFragment() {
     private suspend fun hideClosedGames() {
         val opened = GameStore.opened().filter { it in GameStore.games() }
         if (opened.isEmpty()) return
+        val self = requireContext().packageName
         val sh = runCatching { withContext(Dispatchers.IO) { PrivShell.obtain() } }.getOrNull() ?: return
+        // Null when it cannot be told which games run: then nothing is hidden (hiding closes a game).
         val running = withContext(Dispatchers.IO) {
-            runCatching { GameCommands.parseRunning(sh.run(GameCommands.running(opened)).output.orEmpty(), opened) }.getOrNull()
+            runCatching { GameCommands.parseRunning(sh.run(GameCommands.running(opened, self)).output.orEmpty(), opened) }.getOrNull()
         } ?: return
         for (pkg in opened) {
             if (pkg in running) continue

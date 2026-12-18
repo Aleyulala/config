@@ -44,12 +44,25 @@ object GameCommands {
     fun succeeded(output: String, pkg: String): Boolean =
         output.lineSequence().any { it.contains(pkg) && it.contains("new state") }
 
-    /** Prints, one per line, the packages of [pkgs] whose main process is running. */
-    fun running(pkgs: Collection<String>): String =
-        pkgs.map { checked(it) }.joinToString("\n") { "pidof $it >/dev/null 2>&1 && echo $it" } + "\ntrue"
+    /** Printed first when `pidof` can see [running]'s caller: proof that the answer can be trusted. */
+    const val SEEN = "__zinure_seen__"
 
-    fun parseRunning(output: String, asked: Collection<String>): Set<String> =
-        output.lineSequence().map { it.trim() }.filter { it in asked }.toSet()
+    /**
+     * Prints, one per line, the packages of [pkgs] whose main process is running. The first
+     * line asks about [self] (Zinure, which is running while it asks): when `pidof` is missing
+     * or cannot see other processes, [SEEN] is not printed and [parseRunning] gives null, so
+     * that no game is hidden (and closed) only because it could not be seen.
+     */
+    fun running(pkgs: Collection<String>, self: String): String =
+        "pidof ${checked(self)} >/dev/null 2>&1 && echo $SEEN\n" +
+            pkgs.map { checked(it) }.joinToString("\n") { "pidof $it >/dev/null 2>&1 && echo $it" } + "\ntrue"
+
+    /** The running packages of [asked], or null when the answer cannot be trusted (see [running]). */
+    fun parseRunning(output: String, asked: Collection<String>): Set<String>? {
+        val lines = output.lineSequence().map { it.trim() }.toList()
+        if (SEEN !in lines) return null
+        return lines.filter { it in asked }.toSet()
+    }
 
     /**
      * Whether an app may be offered in "Oyun ekle": an app the user installed (not a system
