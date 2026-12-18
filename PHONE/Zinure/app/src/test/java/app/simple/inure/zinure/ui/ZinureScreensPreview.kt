@@ -63,9 +63,9 @@ class ZinureScreensPreview {
         assertTrue(f.length() > 0)
     }
 
-    private fun firstShelf(v: View): app.simple.inure.zinure.panel.TileShelf? {
-        if (v is app.simple.inure.zinure.panel.TileShelf) return v
-        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstShelf(v.getChildAt(i))?.let { return it }
+    private fun <T : View> firstOf(v: View, cls: Class<T>): T? {
+        if (cls.isInstance(v)) return cls.cast(v)
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstOf(v.getChildAt(i), cls)?.let { return it }
         return null
     }
 
@@ -195,8 +195,9 @@ class ZinureScreensPreview {
             ))
             call(a, ar, "showRows")
             shoot(a, "$prefix-archive-browse")
-            // The files further along the shelf: each kind with its own colour and its size.
-            firstShelf(a.window.decorView)!!.scrollToPosition(11)
+            // The files further along the cloud: each kind with its own colour, its name inside.
+            val bubbles = firstOf(a.window.decorView, app.simple.inure.zinure.panel.BubblePage::class.java)!!
+            bubbles.cloud.go(bubbles.rows.indexOfFirst { it.title.toString() == "tatil.mp4" }, focus = false)
             shoot(a, "$prefix-archive-files")
             callWith(a, ar, "localActions", zipEntry, File("/storage/emulated/0/Download/oyun-yedek.zip"))
             shootDialog("$prefix-archive-menu", a)

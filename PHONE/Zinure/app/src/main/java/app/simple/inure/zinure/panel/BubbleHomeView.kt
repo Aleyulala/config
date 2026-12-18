@@ -69,7 +69,11 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
     private val settingsButton = PanelButton(context, ui, R.drawable.ic_settings)
     private val buttons = listOf(appButton, searchButton, settingsButton)
 
-    val cloud = BubbleField(context, ui, still)
+    val cloud = BubbleField<ZinurePanelView.Item>(context, ui, still) { item ->
+        val app = item.app
+        BubbleField.Look(key = item.key to app?.packageName, label = item.label, icon = item.icon, tint = item.tint,
+                         pkg = app?.packageName, enabled = app?.applicationInfo?.enabled ?: true, hold = app != null)
+    }
 
     /** Under the cloud: the name of the chosen bubble, its place, and the controls. */
     private val foot = LinearLayout(context)
@@ -280,7 +284,7 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
         }
         name.text = item.label
         place.text = context.getString(R.string.zinure_bubbles_place, i + 1, list.size)
-        cloud.bubbles.getOrNull(i)?.tintRgb?.let { backdrop.follow(it, still) }
+        cloud.rgbOf(i)?.let { backdrop.follow(it, still) }
     }
 
     /** The controls written under the cloud: for a finger, or for the keys of a gamepad, remote or keyboard. */
@@ -381,7 +385,7 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
                 true
             }
             KeyEvent.KEYCODE_MOVE_END -> {
-                cloud.go(cloud.bubbles.size - 1)
+                cloud.go(cloud.items.size - 1)
                 true
             }
             KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_MENU -> {

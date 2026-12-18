@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.fragment.app.viewModels
 import app.simple.inure.R
 import app.simple.inure.adapters.analytics.AdapterInstallerLegend
@@ -30,6 +31,10 @@ import app.simple.inure.ui.subpanels.AnalyticsTargetSDK
 import app.simple.inure.util.ArrayUtils.toArrayList
 import app.simple.inure.util.ViewUtils.gone
 import app.simple.inure.viewmodels.panels.AnalyticsViewModel
+import app.simple.inure.zinure.panel.BubblePage
+import app.simple.inure.zinure.panel.ChartCloud
+import app.simple.inure.zinure.panel.ChartCloud.Chart
+import app.simple.inure.zinure.ui.ZinureUi
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.PieData
 import com.github.mikephil.charting.data.PieDataSet
@@ -61,7 +66,21 @@ class Analytics : ScopedFragment() {
     private var packageTypeAdapter: AdapterPieLegend? = null
     private var installerAdapter: AdapterInstallerLegend? = null
 
+    /** Zinure: the charts as a cloud of bubbles, one chart at a time; null for Inure's pie charts. */
+    private var chartCloud: ChartCloud? = null
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+        if (BubblePage.wanted()) {
+            val view = inflater.inflate(R.layout.zinure_fragment_shelf, container, false)
+            val ui = ZinureUi(requireContext())
+            val cloud = ChartCloud(requireContext(), ui, ui.dpi(120))
+            view.findViewById<FrameLayout>(R.id.zinure_shelf_host)
+                .addView(cloud.page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            cloud.onOpen = { chart, entry -> openSlice(chart, entry) }
+            chartCloud = cloud
+            return view
+        }
+
         val view = inflater.inflate(R.layout.fragment_analytics, container, false)
 
         scrollView = view.findViewById(R.id.scroll_view)
@@ -88,6 +107,11 @@ class Analytics : ScopedFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        chartCloud?.let {
+            cloudCreated(it)
+            return
+        }
 
         setFilterStyle()
         startPostponedEnterTransition()
@@ -351,8 +375,66 @@ class Analytics : ScopedFragment() {
         }
     }
 
+    /** Zinure: the same numbers and menu as the pie charts, shown in the cloud. */
+    private fun cloudCreated(cloud: ChartCloud) {
+        cloud.filter.text = filterText()
+        startPostponedEnterTransition()
+        // The cloud does not scroll: the menu stays.
+        bottomRightCornerMenu?.initBottomMenu(BottomMenuConstants.getAllAppsBottomMenuItems()) { id, _ ->
+            when (id) {
+                R.drawable.ic_settings -> childFragmentManager.showAnalyticsMenu()
+                R.drawable.ic_search -> openFragmentSlide(Search.newInstance(true), "search")
+                R.drawable.ic_refresh -> {
+                    showLoader(manualOverride = true)
+                    analyticsViewModel.refreshPackageData()
+                }
+                R.drawable.ic_filter -> childFragmentManager.showAnalyticsSort()
+            }
+        }
+        analyticsViewModel.getMinimumOsData().observe(viewLifecycleOwner) {
+            hideLoader()
+            cloud.set(Chart.MIN_SDK, it.first, it.second)
+        }
+        analyticsViewModel.getTargetSDKData().observe(viewLifecycleOwner) {
+            hideLoader()
+            cloud.set(Chart.TARGET_SDK, it.first, it.second)
+        }
+        analyticsViewModel.getPackageTypeData().observe(viewLifecycleOwner) {
+            hideLoader()
+            cloud.set(Chart.PACKAGE_TYPE, it.first, ColorTemplate.PASTEL_COLORS.toList())
+        }
+        analyticsViewModel.getInstallerData().observe(viewLifecycleOwner) {
+            hideLoader()
+            cloud.set(Chart.INSTALLER, it.first, it.second, it.third)
+        }
+        analyticsViewModel.getSignatureAlgorithm().observe(viewLifecycleOwner) {
+            hideLoader()
+            cloud.set(Chart.SIGN_ALGORITHM, it.first, it.second)
+        }
+    }
+
+    /** Zinure: a bubble of the cloud opens Inure's list of the apps of that slice, as the charts do. */
+    private fun openSlice(chart: Chart, entry: PieEntry) {
+        when (chart) {
+            Chart.MIN_SDK -> openFragmentSlide(AnalyticsMinimumSDK.newInstance(entry), AnalyticsMinimumSDK.TAG)
+            Chart.TARGET_SDK -> openFragmentSlide(AnalyticsTargetSDK.newInstance(entry), AnalyticsTargetSDK.TAG)
+            Chart.PACKAGE_TYPE -> openFragmentSlide(AnalyticsPackageType.newInstance(entry), AnalyticsPackageType.TAG)
+            Chart.INSTALLER -> openFragmentSlide(AnalyticsInstaller.newInstance(entry), AnalyticsInstaller.TAG)
+            Chart.SIGN_ALGORITHM -> openFragmentSlide(AnalyticsSignAlgorithm.newInstance(entry), AnalyticsSignAlgorithm.TAG)
+        }
+    }
+
+    override fun onDestroyView() {
+        chartCloud = null
+        super.onDestroyView()
+    }
+
     private fun setFilterStyle() {
-        filterStyle.text = when (AnalyticsPreferences.getApplicationType()) {
+        filterStyle.text = filterText()
+    }
+
+    private fun filterText(): CharSequence {
+        return when (AnalyticsPreferences.getApplicationType()) {
             SortConstant.USER -> {
                 getString(R.string.user)
             }
@@ -374,6 +456,16 @@ class Analytics : ScopedFragment() {
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         super.onSharedPreferenceChanged(sharedPreferences, key)
+        chartCloud?.let { cloud ->
+            when (key) {
+                AnalyticsPreferences.SDK_VALUE -> analyticsViewModel.refreshPackageData()
+                AnalyticsPreferences.APPLICATION_TYPE -> {
+                    analyticsViewModel.refreshPackageData()
+                    cloud.filter.text = filterText()
+                }
+            }
+            return
+        }
         when (key) {
             AnalyticsPreferences.SDK_VALUE -> {
                 analyticsViewModel.refreshPackageData()

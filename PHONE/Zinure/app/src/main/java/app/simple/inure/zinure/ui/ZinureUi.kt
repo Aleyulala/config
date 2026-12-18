@@ -166,11 +166,13 @@ class ZinureUi(private val ctx: Context) {
      * One line of a file list: icon ([accent] for folders), bold name, details in the accent.
      * [tag] is what the line stands for (a file, an entry, or [PARENT]): taps are resolved
      * through it, never through a position. On a shelf of tiles ([app.simple.inure.zinure.panel.TileShelf])
-     * the line is a tile and [caption] its short line under the name (a file's size).
+     * the line is a tile and [caption] its short line under the name (a file's size). In a
+     * cloud of bubbles ([app.simple.inure.zinure.panel.BubblePage]) [number] is a big number in
+     * place of the icon (a slice of a chart).
      */
     data class Row(val icon: Int, val title: CharSequence, val sub: CharSequence? = null, val accent: Boolean = false,
                    val dim: Boolean = false, val tag: Any? = null, val color: Int? = null,
-                   val kind: CharSequence? = null, val caption: CharSequence? = null)
+                   val kind: CharSequence? = null, val caption: CharSequence? = null, val number: CharSequence? = null)
 
     /** Kinds of files, each with its icon and the colour of its rounded square. */
     enum class Kind(val icon: Int, val color: Int, val label: Int) {

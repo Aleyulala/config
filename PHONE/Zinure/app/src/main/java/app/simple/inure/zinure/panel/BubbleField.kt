@@ -13,38 +13,77 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import app.simple.inure.glide.util.ImageLoader.loadAppIcon
 import app.simple.inure.zinure.panel.BubbleLayout.Way
+import app.simple.inure.zinure.ui.ZinurePalette
 import app.simple.inure.zinure.ui.ZinureUi
+import com.bumptech.glide.Glide
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
- * The cloud of bubbles of the home screen. The camera looks at one cell of the honeycomb
- * ([BubbleLayout]); the bubble there is the chosen one ([current]) and is drawn whole in the
- * middle, the others get smaller towards the rim of the oval and are hidden past it.
+ * A cloud of bubbles: the home screen, and the files, games and charts of the screens that
+ * look like it. The camera looks at one cell of the honeycomb ([BubbleLayout]); the bubble
+ * there is the chosen one ([current]) and is drawn whole in the middle, the others get smaller
+ * towards the rim of the oval and are hidden past it.
+ *
+ * What a bubble shows is asked of [look] for each item: its name, icon or app, colour, and
+ * a short name or number inside. Only the bubbles that are seen are made (a folder can hold
+ * thousands of files); the others wait in a pool and are given to the next ones that come in.
  *
  * A finger drags the cloud (a flick carries it on) and it settles on the bubble nearest to
  * the middle; a tap opens a bubble, a long press is its menu. The keys move the camera from
  * bubble to bubble ([move], [go]); the mouse wheel drags the cloud ([wheel]).
  */
 @SuppressLint("ViewConstructor")
-class BubbleField(context: Context, private val ui: ZinureUi, private val still: Boolean) : FrameLayout(context) {
+class BubbleField<T : Any>(context: Context, private val ui: ZinureUi, private val still: Boolean,
+                           private val look: (T) -> Look) : FrameLayout(context) {
+
+    /**
+     * What a bubble shows. [key] tells the same thing apart after the list is given again (it
+     * stays chosen); [label] is read out and named under the cloud. A [tint] colours it as the
+     * home menu, otherwise [rgb]. [pkg] shows that app's own icon instead of [icon]. [text] is
+     * a short name inside the bubble, [number] a big number in place of the icon. [hold]
+     * allows a long press. [spoken] is read out instead of the label.
+     */
+    data class Look(
+            val key: Any?, val label: CharSequence, val icon: Int = 0, val rgb: Int = 0,
+            val tint: ZinurePalette.Tint? = null, val pkg: String? = null, val enabled: Boolean = true,
+            val dim: Boolean = false, val text: CharSequence? = null, val number: CharSequence? = null,
+            val hold: Boolean = false, val spoken: CharSequence? = null,
+    )
 
     /** Opening and the long press of a bubble. */
-    var onOpen: ((ZinurePanelView.Item, ImageView) -> Unit)? = null
-    var onHold: ((ZinurePanelView.Item, ImageView) -> Unit)? = null
+    var onOpen: ((T, ImageView) -> Unit)? = null
+    var onHold: ((T, ImageView) -> Unit)? = null
 
     /** The bubble to name under the cloud changed: the chosen one, or the one under the mouse. */
     var onShow: ((Int) -> Unit)? = null
 
-    var items = emptyList<ZinurePanelView.Item>()
+    /** Draws an app's icon ([Look.pkg]) into the view; null for Inure's own loader. */
+    var loadIcon: ((ImageView, T) -> Unit)? = null
+
+    var items = emptyList<T>()
         private set
 
-    /** The chosen bubble (in the middle of the cloud), in the menu's order. */
+    /** What each item looks like, in the same order. */
+    var looks = emptyList<Look>()
+        private set
+
+    /** The chosen bubble (in the middle of the cloud), in the list's order. */
     var current = 0
         private set
 
-    /** Bubbles in the menu's order. */
-    val bubbles = ArrayList<Bubble>()
+    /** The bubbles made now (the ones seen and the chosen one), by their place in the list. */
+    private val live = HashMap<Int, Bubble>()
+
+    /** Bubbles made before and not seen now, ready for the next ones. */
+    private val spare = ArrayList<Bubble>()
+
+    /** The bubbles made now. */
+    val shown: Collection<Bubble> get() = live.values
+
+    /** The bubble of item [i], when it is made (seen, or the chosen one). */
+    fun bubbleOf(i: Int): Bubble? = live[i]
 
     var cells = emptyList<BubbleLayout.Cell>()
         private set
@@ -70,6 +109,9 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
     /** The column the user went up or down from (keys), so up then down comes back. */
     private var wantX: Float? = null
 
+    /** The chosen bubble takes the focus as soon as it is made again. */
+    private var focusLater = false
+
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
@@ -86,56 +128,91 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** The bubbles to show; the chosen one stays chosen when it is still there (apps loaded later). */
-    fun setItems(list: List<ZinurePanelView.Item>) {
-        val was = items.getOrNull(current)
-        val focused = bubbles.any { it.isFocused }
+    /** The bubbles to show; the chosen one stays chosen when it is still there (apps loaded later, Yenile). */
+    fun setItems(list: List<T>) {
+        val was = looks.getOrNull(current)?.key
+        val focused = live.values.any { it.isFocused }
+        for (i in live.keys.toList()) release(i)
         items = list
-        removeAllViews()
-        bubbles.clear()
-        list.forEachIndexed { i, item -> bubbles += bubble(i, item) }
-        current = was?.let { w -> list.indexOfFirst { same(it, w) } }?.takeIf { it >= 0 } ?: 0
+        looks = list.map(look)
+        current = if (was == null) 0 else looks.indexOfFirst { it.key == was }.coerceAtLeast(0)
         cells = BubbleLayout.cells(list.size, wide)
+        wantX = null
         spans()
         aimAt(current)
-        defaultFocus()
+        if (focused) focusLater = true
+        if (size > 0) place()
         requestLayout()
-        if (focused) post { bubbles.getOrNull(current)?.requestFocus() }
         onShow?.invoke(current)
     }
 
-    private fun same(a: ZinurePanelView.Item, b: ZinurePanelView.Item) =
-        a.key == b.key && a.app?.packageName == b.app?.packageName
+    /** The colour of item [i] (the home menu's accent made real). */
+    fun rgbOf(i: Int): Int? = looks.getOrNull(i)?.let { if (it.tint != null) (if (it.tint == ZinurePalette.Tint.ACCENT) ui.c.accent else it.tint.rgb) else it.rgb }
 
-    private fun bubble(i: Int, item: ZinurePanelView.Item): Bubble {
-        val b = Bubble(context, ui)
+    /** Makes (or takes from the pool) the bubble of item [i]. */
+    private fun obtain(i: Int): Bubble {
+        val b = spare.removeLastOrNull() ?: Bubble(context, ui).also {
+            addViewInLayout(it, -1, LayoutParams(0, 0), true)
+        }
+        bind(b, i)
+        live[i] = b
+        if (size > 0) {
+            val spec = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
+            b.measure(spec, spec)
+            b.layout(0, 0, size, size)
+        }
+        invalidate()
+        return b
+    }
+
+    private fun release(i: Int) {
+        val b = live.remove(i) ?: return
+        b.visibility = INVISIBLE
+        b.index = -1
+        b.chosen = false
+        runCatching { Glide.with(b.icon).clear(b.icon) }
+        spare += b
+    }
+
+    private fun bind(b: Bubble, i: Int) {
+        val l = looks[i]
         b.index = i
-        b.paint(item.label, item.tint, appIcon = item.app != null)
-        val app = item.app
-        if (app != null) {
-            b.icon.transitionName = app.packageName
-            runCatching { b.icon.loadAppIcon(app.packageName, app.applicationInfo?.enabled ?: true) }
+        val app = l.pkg != null
+        if (l.tint != null) b.paint(l.label, l.tint, appIcon = app) else b.paint(l.label, l.rgb, appIcon = app)
+        b.inner(l.text, l.number)
+        b.dim = l.dim
+        if (l.spoken != null) b.contentDescription = l.spoken
+        if (app) {
+            b.icon.transitionName = l.pkg
+            val own = loadIcon
+            if (own != null) own(b.icon, items[i]) else runCatching { b.icon.loadAppIcon(l.pkg!!, l.enabled) }
+        } else {
+            runCatching { Glide.with(b.icon).clear(b.icon) }
+            b.icon.transitionName = l.label.toString()
+            if (l.icon != 0 && l.number == null) b.icon.setImageResource(l.icon) else b.icon.setImageDrawable(null)
+        }
+        if (l.hold) {
             b.setOnLongClickListener {
-                onHold?.invoke(item, b.icon)
+                items.getOrNull(b.index)?.let { onHold?.invoke(it, b.icon) }
                 true
             }
             b.setOnContextClickListener { b.performLongClick() }
         } else {
-            b.icon.transitionName = item.label.toString()
-            b.icon.setImageResource(item.icon)
+            b.setOnLongClickListener(null)
+            b.setOnContextClickListener(null)
             b.isLongClickable = false
         }
-        b.setOnClickListener { onOpen?.invoke(item, b.icon) }
-        b.onLit = { bubble, lit -> onShow?.invoke(if (lit) bubble.index else current) }
+        b.setOnClickListener { items.getOrNull(b.index)?.let { onOpen?.invoke(it, b.icon) } }
+        b.onLit = { bubble, lit -> if (bubble.index >= 0) onShow?.invoke(if (lit) bubble.index else current) }
         // A bubble that gets the focus some other way (the Tab key, a screen reader) comes to the middle.
-        b.onFocus = { bubble -> if (bubble.index != current) go(bubble.index, focus = false) }
-        addView(b, LayoutParams(0, 0))
-        return b
+        b.onFocus = { bubble -> if (bubble.index >= 0 && bubble.index != current) go(bubble.index, focus = false) }
+        b.visibility = VISIBLE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.isFocusedByDefault = i == current
     }
 
     private fun defaultFocus() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            bubbles.forEach { it.isFocusedByDefault = it.index == current }
+            live.forEach { (i, b) -> b.isFocusedByDefault = i == current }
         }
     }
 
@@ -156,11 +233,13 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
         spans()
         if (was != (spanX to spanY)) aimAt(current)
         val spec = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
-        for (b in bubbles) b.measure(spec, spec)
+        for (b in live.values) b.measure(spec, spec)
+        for (b in spare) b.measure(spec, spec)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        for (b in bubbles) b.layout(0, 0, size, size)
+        for (b in live.values) b.layout(0, 0, size, size)
+        for (b in spare) b.layout(0, 0, size, size)
         place()
     }
 
@@ -182,45 +261,75 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
         camY = y
     }
 
-    /** Puts every bubble where the camera shows it. */
+    private fun spotOf(i: Int): BubbleLayout.Spot? {
+        val cell = cells.getOrNull(i) ?: return null
+        val flip = if (layoutDirection == LAYOUT_DIRECTION_RTL) -1f else 1f
+        return BubbleLayout.place((cell.x - camX) * step * flip, (cell.y - camY) * step, ax, ay)
+    }
+
+    /**
+     * Puts every bubble that is seen where the camera shows it: the ones that came into view
+     * are made (or taken from the pool), the ones that left go back to it.
+     */
     private fun place() {
-        if (size <= 0 || cells.size != bubbles.size) return
+        if (size <= 0 || cells.size != items.size) return
         val cx = width / 2f
         val cy = height / 2f
-        val flip = if (layoutDirection == LAYOUT_DIRECTION_RTL) -1f else 1f
         val half = size / 2f
-        bubbles.forEachIndexed { i, b ->
-            val cell = cells[i]
-            val spot = BubbleLayout.place((cell.x - camX) * step * flip, (cell.y - camY) * step, ax, ay)
-            b.translationX = cx + spot.x - half
-            b.translationY = cy + spot.y - half
+        val spots = HashMap<Int, BubbleLayout.Spot>()
+        for (i in cells.indices) {
+            val spot = spotOf(i) ?: continue
+            if (spot.shown || i == current) spots[i] = spot
+        }
+        // A bubble that holds the focus stays until the focus moves on.
+        for ((i, b) in live.entries.toList()) {
+            if (i !in spots && !b.isFocused) release(i)
+        }
+        for ((i, spot) in spots) {
+            val b = live[i] ?: obtain(i)
+            // The bubble is moved to its place (not only drawn there), so that the keys, a
+            // screen reader and a mouse find it where it is seen; the fraction of a pixel left
+            // is a translation, for a smooth glide.
+            val x = cx + spot.x - half
+            val y = cy + spot.y - half
+            val left = floor(x).toInt()
+            val top = floor(y).toInt()
+            b.offsetLeftAndRight(left - b.left)
+            b.offsetTopAndBottom(top - b.top)
+            b.translationX = x - left
+            b.translationY = y - top
             b.base = spot.scale
-            b.alpha = minOf(1f, 0.35f + spot.scale)
-            b.visibility = if (spot.shown || i == current) VISIBLE else INVISIBLE
+            b.alpha = minOf(1f, 0.35f + spot.scale) * if (b.dim) 0.5f else 1f
             b.chosen = i == current
+        }
+        if (focusLater) {
+            focusLater = false
+            live[current]?.requestFocus()
         }
     }
 
     /** The middle of bubble [i] on the screen (in this view), for tests and the title row. */
     fun middleOf(i: Int): Pair<Float, Float>? {
-        val b = bubbles.getOrNull(i) ?: return null
-        return b.translationX + size / 2f to b.translationY + size / 2f
+        val spot = spotOf(i) ?: return null
+        return width / 2f + spot.x to height / 2f + spot.y
     }
 
     /** Chooses bubble [i]: the camera goes to it (gliding unless animations are reduced) and, with [focus], it gets the focus. */
     fun go(i: Int, focus: Boolean = true) {
-        if (i !in bubbles.indices) return
+        if (i !in items.indices) return
         choose(i)
         if (cells.getOrNull(i) == null) return
         val (x, y) = aim(i)
         glideTo(x, y)
-        if (focus) bubbles[i].requestFocus()
+        if (focus) (live[i] ?: obtain(i)).requestFocus()
     }
 
     private fun choose(i: Int) {
         if (i == current) return
         current = i
         defaultFocus()
+        // The chosen bubble is always made, even before the camera gets to it.
+        if (size > 0) place()
         onShow?.invoke(i)
     }
 
@@ -245,13 +354,16 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
 
     /** Moves the chosen bubble [by] places in the menu's order (L1 / R1). */
     fun stepBy(by: Int) {
-        if (bubbles.isEmpty()) return
+        if (items.isEmpty()) return
         wantX = null
-        go((current + by).coerceIn(0, bubbles.size - 1))
+        go((current + by).coerceIn(0, items.size - 1))
     }
 
-    /** Gives the chosen bubble the focus. */
-    fun focusCurrent(): Boolean = bubbles.getOrNull(current)?.requestFocus() == true
+    /** Gives the chosen bubble the focus; false when there is none (nothing to show). */
+    fun focusCurrent(): Boolean {
+        if (current !in items.indices) return false
+        return (live[current] ?: obtain(current)).requestFocus()
+    }
 
     /**
      * A mouse wheel (or a touchpad) drags the cloud a step per notch: up and down when it is
@@ -267,17 +379,17 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
         } else {
             moveCamera(horizontal * flip, -vertical * BubbleLayout.ROW)
         }
-        val hadFocus = bubbles.any { it.isFocused }
+        val hadFocus = live.values.any { it.isFocused }
         val to = if (before == camX to camY) {
             // The whole cloud is seen (or the camera is at its end): the wheel goes through the menu instead.
             val notches = (horizontal - vertical).let { if (it > 0) kotlin.math.ceil(it) else kotlin.math.floor(it) }.toInt()
-            (current + notches).coerceIn(0, bubbles.size - 1)
+            (current + notches).coerceIn(0, items.size - 1)
         } else {
             BubbleLayout.nearest(cells, camX, camY)
         }
         choose(to)
         place()
-        if (hadFocus) bubbles[to].requestFocus()
+        if (hadFocus) (live[to] ?: obtain(to)).requestFocus()
         return true
     }
 
@@ -328,7 +440,7 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (bubbles.isEmpty()) return false
+        if (items.isEmpty()) return false
         track(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> down(e)
@@ -410,8 +522,23 @@ class BubbleField(context: Context, private val ui: ZinureUi, private val still:
     }
 
     /** The bubble at [x], [y] (in this view) that is shown, or null. */
-    fun bubbleAt(x: Float, y: Float): Bubble? = bubbles.lastOrNull { b ->
-        b.visibility == View.VISIBLE && abs(b.translationX + size / 2f - x) < size * b.base / 2f && abs(b.translationY + size / 2f - y) < size * b.base / 2f
+    fun bubbleAt(x: Float, y: Float): Bubble? = live.values.lastOrNull { b ->
+        b.visibility == View.VISIBLE && abs(b.left + b.translationX + size / 2f - x) < size * b.base / 2f &&
+                abs(b.top + b.translationY + size / 2f - y) < size * b.base / 2f
+    }
+
+    /** True while the keys look for the way out of the cloud: no bubble is offered then. */
+    var leaving = false
+
+    /**
+     * Coming from outside (the title, the search field, the floating menu) the keys land on
+     * the chosen bubble, not on whichever is nearest; inside the cloud every bubble can be
+     * reached (Tab, a screen reader).
+     */
+    override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+        if (leaving) return
+        if (hasFocus()) return super.addFocusables(views, direction, focusableMode)
+        live[current]?.takeIf { it.visibility == View.VISIBLE }?.addFocusables(views, direction, focusableMode)
     }
 
     companion object {

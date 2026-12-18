@@ -40,6 +40,7 @@ import app.simple.inure.preferences.SharedPreferences
 import app.simple.inure.themes.manager.ThemeUtils
 import app.simple.inure.decorations.views.FloatingMenuRecyclerView
 import app.simple.inure.util.ContextUtils
+import app.simple.inure.zinure.panel.BubblePage
 import app.simple.inure.zinure.panel.ShelfPage
 import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.priv.PrivShell
@@ -270,6 +271,10 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     /** The page of a screen whose files are a shelf of tiles ([fileScreen]); null for a list. */
     private var screenPage: ShelfPage? = null
 
+    /** The page of a screen whose files are a cloud of bubbles ([fileScreen]); null otherwise. */
+    protected var screenBubbles: BubblePage? = null
+        private set
+
     /** Whether [name] passes the search. */
     protected fun matches(name: String) = query.isEmpty() || name.contains(query, ignoreCase = true)
 
@@ -374,9 +379,10 @@ abstract class ZinureToolActivity : AppCompatActivity() {
 
     /**
      * A screen of files and folders: [screen] with the lines of [rows] shown as the home screen
-     * shows its menu, one shelf of tiles that slides sideways ([TileShelf]); with "Eski görünüm"
-     * in Development ([ShelfPage.wanted] false) as Inure's list. A tap or a long press calls
-     * [onRow] with what the line or tile stands for ([ZinureUi.Row.tag]), never with its place.
+     * shows its menu, a cloud of bubbles ([BubblePage]); with "Raf görünümü" in Development one
+     * shelf of tiles that slides sideways ([TileShelf]); with "Eski görünüm" ([ShelfPage.wanted]
+     * false) as Inure's list. A tap or a long press calls [onRow] with what the line, tile or
+     * bubble stands for ([ZinureUi.Row.tag]), never with its place.
      */
     protected fun fileScreen(
             iconRes: Int, titleRes: Int, hintRes: Int?, rows: ZinureUi.RowAdapter, emptyRes: Int,
@@ -392,11 +398,27 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             }
             return
         }
+        val fixed = getString(emptyRes)
+        if (BubblePage.wanted()) {
+            val page = BubblePage(this, ui, dp(MENU_ROOM), insets = false, names = true)
+            page.onTap = { row, long, _ -> onRow(row.tag, long) }
+            screen(iconRes, titleRes, hintRes, bubbles = page, emptyRes = emptyRes, content = content)
+            fun sync() {
+                page.submit(rows.rows)
+                // The ".." bubble does not count: a folder with only it is empty (it stays, to go back).
+                val empty = rows.rows.none { it.tag !== ZinureUi.PARENT }
+                page.showNote(if (!empty) null else if (query.isNotEmpty()) getString(R.string.zinure_ui_no_match) else emptyText() ?: fixed)
+            }
+            rows.registerDataSetObserver(object : android.database.DataSetObserver() {
+                override fun onChanged() = sync()
+            })
+            sync()
+            return
+        }
         val shelf = TileShelf(this, ui, captions = true)
         shelf.onTap = { row, long, _ -> onRow(row.tag, long) }
         screen(iconRes, titleRes, hintRes, shelf = shelf, emptyRes = emptyRes, content = content)
         val page = screenPage ?: return
-        val fixed = getString(emptyRes)
         fun sync() {
             shelf.submit(rows.rows)
             // The ".." tile does not count: a folder with only it is empty (the tile stays, to go back).
@@ -420,7 +442,8 @@ abstract class ZinureToolActivity : AppCompatActivity() {
      */
     protected fun screen(
             iconRes: Int, titleRes: Int, hintRes: Int?, list: ListView? = null, emptyRes: Int? = null,
-            logInline: Boolean = false, showAccess: Boolean = true, shelf: TileShelf? = null, content: LinearLayout.() -> Unit,
+            logInline: Boolean = false, showAccess: Boolean = true, shelf: TileShelf? = null, bubbles: BubblePage? = null,
+            content: LinearLayout.() -> Unit,
     ) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.zinure_screen)
@@ -462,7 +485,7 @@ abstract class ZinureToolActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, dp(10))
         }
-        if (list != null || shelf != null) {
+        if (list != null || shelf != null || bubbles != null) {
             // "Ara": a search field above everything, shown from the floating menu.
             searchField = ui.search(R.string.zinure_search).apply {
                 visibility = View.GONE
@@ -482,9 +505,9 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         modeView = ui.text(15f, ui.c.secondary).apply { text = getString(R.string.zinure_mode_unknown) }
         helpShowsAccess = showAccess
         column.content()
-        if (shelf != null) {
-            // Above a shelf the title sits closer to it: held sideways, a phone has to fit the
-            // title, the shelf and the floating menu one above the other.
+        if (shelf != null || bubbles != null) {
+            // Above a shelf (or a cloud) the title sits closer to it: held sideways, a phone has
+            // to fit the title, the shelf and the floating menu one above the other.
             column.setPadding(0, dp(4), 0, 0)
             (column.findViewById<View>(R.id.zinure_section_title)?.parent as? View)?.let { line ->
                 (line.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin = dp(8)
@@ -501,8 +524,14 @@ abstract class ZinureToolActivity : AppCompatActivity() {
 
         val body = findViewById<FrameLayout>(R.id.zinure_body)
         // Room under the content for the floating menu.
-        val menuRoom = dp(120)
-        val scrolling: View = if (shelf != null) {
+        val menuRoom = dp(MENU_ROOM)
+        val scrolling: View = if (bubbles != null) {
+            // The files as the home screen shows its menu: the title, then a cloud of bubbles.
+            bubbles.also {
+                it.setTop(column)
+                screenBubbles = it
+            }
+        } else if (shelf != null) {
             // The files as the home screen shows its menu: the title, then one shelf of tiles.
             ShelfPage(this, ui, shelf, menuRoom, insets = false).also {
                 it.setTop(column)
@@ -559,7 +588,7 @@ abstract class ZinureToolActivity : AppCompatActivity() {
      * made again, so this follows every turn.
      */
     private fun fitHeader() {
-        if (screenPage == null) return
+        if (screenPage == null && screenBubbles == null) return
         val short = resources.configuration.screenHeightDp in 1 until SHORT_DP
         val header = findViewById<View>(R.id.zinure_header) ?: return
         header.setPadding(header.paddingLeft, dp(if (short) 8 else 20), header.paddingRight, dp(if (short) 6 else 16))
@@ -725,5 +754,8 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     companion object {
         /** Window height (dp) under which a shelf screen's title row gets smaller ([fitHeader]). */
         const val SHORT_DP = 480
+
+        /** Room (dp) kept free under a list, a shelf or a cloud for the floating menu. */
+        const val MENU_ROOM = 120
     }
 }

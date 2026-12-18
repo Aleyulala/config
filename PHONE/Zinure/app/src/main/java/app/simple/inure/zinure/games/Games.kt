@@ -24,6 +24,7 @@ import app.simple.inure.interfaces.adapters.AdapterCallbacks
 import app.simple.inure.ui.panels.Search
 import app.simple.inure.ui.panels.Preferences
 import app.simple.inure.util.RecyclerViewUtils
+import app.simple.inure.zinure.panel.BubblePage
 import app.simple.inure.zinure.panel.ShelfPage
 import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.priv.PrivShell
@@ -39,16 +40,20 @@ import kotlinx.coroutines.withContext
  * Once it is no longer running, coming back to either panel hides it again (a running app is
  * never stopped for that; "Şimdi gizle" in its menu does it at once and closes it).
  * Only apps of this user (this profile) are handled.
- * As the home screen, the apps are tiles of one shelf that slides sideways ([ShelfPage]), each
- * saying under its name whether it is hidden; "Eski görünüm" in Development keeps Inure's list.
+ * As the home screen, the apps are a cloud of bubbles ([BubblePage]), the chosen one saying
+ * under the cloud whether it is hidden; "Raf görünümü" in Development shows them as tiles of
+ * one shelf that slides sideways ([ShelfPage]), "Eski görünüm" keeps Inure's list.
  */
 class Games : ScopedFragment() {
 
     /** Inure's list ("Eski görünüm"), or null on the shelf of tiles. */
     private var recyclerView: CustomVerticalRecyclerView? = null
 
-    /** The shelf of tiles and the head drawn above it, or null on Inure's list. */
+    /** The shelf of tiles and the head drawn above it, or null on Inure's list or the cloud. */
     private var page: ShelfPage? = null
+
+    /** The cloud of bubbles and the head drawn above it, or null on Inure's list or the shelf. */
+    private var cloudPage: BubblePage? = null
     private var header: VerticalListViewHolder? = null
     private val shelf: Shelf by lazy {
         runCatching { Shelf.valueOf(requireArguments().getString(SHELF)!!) }.getOrDefault(Shelf.GAMES)
@@ -66,6 +71,27 @@ class Games : ScopedFragment() {
         }
         val view = inflater.inflate(R.layout.zinure_fragment_shelf, container, false)
         val ui = ZinureUi(requireContext())
+        if (BubblePage.wanted()) {
+            val b = BubblePage(requireContext(), ui, ui.dpi(MENU_ROOM), insets = true, names = false)
+            view.findViewById<FrameLayout>(R.id.zinure_shelf_host)
+                .addView(b, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            val h = adapter.onCreateViewHolder(b, RecyclerViewUtils.TYPE_HEADER)
+            adapter.onBindViewHolder(h, 0)
+            b.setTop(h.itemView)
+            header = h
+            fitHeader()
+            // Every bubble shows its app's own icon (the package is what the bubble stands for).
+            b.appOf = { row -> row.tag as? String }
+            b.cloud.loadIcon = { icon, row -> (row.tag as? String)?.let { icon.loadAppIcon(it, true) } }
+            // By what the bubble stands for (the package), never by where it sits.
+            b.onTap = { row, long, icon ->
+                adapter.apps.firstOrNull { it.packageName == row.tag }?.let { app ->
+                    if (long) gameMenu(app, icon) else play(app.packageName)
+                }
+            }
+            cloudPage = b
+            return view
+        }
         val tiles = TileShelf(requireContext(), ui, captions = true)
         val p = ShelfPage(requireContext(), ui, tiles, ui.dpi(MENU_ROOM), insets = true)
         view.findViewById<FrameLayout>(R.id.zinure_shelf_host)
@@ -145,6 +171,7 @@ class Games : ScopedFragment() {
 
     override fun onDestroyView() {
         page = null
+        cloudPage = null
         header = null
         recyclerView = null
         super.onDestroyView()
@@ -183,18 +210,24 @@ class Games : ScopedFragment() {
         }
     }
 
-    /** The apps as tiles: name, and whether it is hidden under it. */
+    /** The apps as tiles or bubbles: name, and whether it is hidden (under it, or under the cloud). */
     private fun showTiles() {
-        val p = page ?: return
+        val p = page
+        val b = cloudPage
+        if (p == null && b == null) return
         header?.let { adapter.onBindViewHolder(it, 0) }
         fitHeader()
         val ctx = requireContext()
-        p.shelf.submit(adapter.apps.map { app ->
+        val rows = adapter.apps.map { app ->
             val pkg = app.packageName
             ZinureUi.Row(0, adapter.labels[pkg] ?: pkg, accent = true, tag = pkg, sub = adapter.state(ctx, app),
                          caption = adapter.state(ctx, app, short = true))
-        })
-        p.showNote(if (adapter.apps.isEmpty()) getString(shelf.empty) else null)
+        }
+        val note = if (adapter.apps.isEmpty()) getString(shelf.empty) else null
+        p?.shelf?.submit(rows)
+        p?.showNote(note)
+        b?.submit(rows)
+        b?.showNote(note)
     }
 
     private fun packageInfo(pm: PackageManager, pkg: String): PackageInfo =

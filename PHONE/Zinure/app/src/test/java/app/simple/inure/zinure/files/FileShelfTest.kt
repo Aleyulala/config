@@ -68,6 +68,8 @@ class FileShelfTest {
         AppearancePreferences.setTheme(theme)
         AccessibilityPreferences.setReduceAnimations(true)
         DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_HOME, classic)
+        // The shelf of tiles is "Raf görünümü" since the clouds of bubbles came (1.12.0).
+        DevelopmentPreferences.set(DevelopmentPreferences.SHELF_HOME, true)
     }
 
     private fun idle() = repeat(10) {
@@ -160,6 +162,7 @@ class FileShelfTest {
     fun putSettingsBack() {
         AccessibilityPreferences.setReduceAnimations(false)
         DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_HOME, false)
+        DevelopmentPreferences.set(DevelopmentPreferences.SHELF_HOME, false)
         BehaviourPreferences.setMarquee(true)
     }
 

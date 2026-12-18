@@ -3,10 +3,11 @@
 <resources>
     <item name="zinure_focus_ring" type="id" />
     <string name="zinure_dev_classic_home">Classic look</string>
-    <string name="zinure_dev_classic_home_desc">The home screen, Apps, Games, Hider, Archives and Files across profiles show the old long lists instead of the bubbles and shelves of tiles, upright and sideways.</string>
+    <string name="zinure_dev_classic_home_desc">The home screen, Apps, Games, Hider, Archives, Files across profiles and Analytics look as in Inure (long lists, pie charts) instead of the bubbles and shelves of tiles, upright and sideways.</string>
     <string name="zinure_dev_shelf_home">Shelf look</string>
-    <string name="zinure_dev_shelf_home_desc">The home screen shows the TV-style shelf of tiles that slides sideways instead of the cloud of bubbles. \"Classic look\" comes first when both are on.</string>
+    <string name="zinure_dev_shelf_home_desc">The home screen, Games, Hider, Archives and Files across profiles show the TV-style shelf of tiles that slides sideways instead of the cloud of bubbles; Analytics shows its pie charts. \"Classic look\" comes first when both are on.</string>
     <string name="zinure_bubbles_place">%1$d / %2$d</string>
+    <string name="zinure_analytics_share">%1$d apps · %2$d%%</string>
     <string name="zinure_bubbles_hint_drag">Drag to move</string>
     <string name="zinure_bubbles_hint_tap">Tap to open</string>
     <string name="zinure_bubbles_hint_hold">Hold for menu</string>

@@ -36,7 +36,7 @@ object DevelopmentPreferences {
     // The key keeps its 1.9.0 name, so a choice made then stays.
     const val CLASSIC_HOME = "zinure_classic_landscape_home"
 
-    /** Zinure: the home screen as the shelf of tiles instead of the bubbles (CLASSIC_HOME comes first). */
+    /** Zinure: the home screen and its panels as shelves of tiles instead of bubbles (CLASSIC_HOME comes first). */
     const val SHELF_HOME = "zinure_shelf_home"
 
     val developmentPreferences: List<DevelopmentPreferencesModel> by lazy {
@@ -207,12 +207,12 @@ object DevelopmentPreferences {
 
                 // Zinure: the home screen (see ZinurePanelView).
                 DevelopmentPreferencesModel("Classic Home Screen",
-                                            "Show Inure's long home list instead of the bubbles or the shelf of tiles.",
+                                            "Show Inure's long lists and pie charts instead of the bubbles or the shelves of tiles.",
                                             CLASSIC_HOME,
                                             DevelopmentPreferencesModel.TYPE_BOOLEAN),
 
                 DevelopmentPreferencesModel("Shelf Home Screen",
-                                            "Show the shelf of tiles that slides sideways instead of the cloud of bubbles.",
+                                            "Show shelves of tiles that slide sideways instead of the clouds of bubbles (Analytics: pie charts).",
                                             SHELF_HOME,
                                             DevelopmentPreferencesModel.TYPE_BOOLEAN)
         ).sortedBy {

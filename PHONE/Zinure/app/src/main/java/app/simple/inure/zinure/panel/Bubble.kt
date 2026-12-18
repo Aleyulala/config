@@ -12,16 +12,21 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.TextView
 import app.simple.inure.zinure.input.ZinureInput
 import app.simple.inure.zinure.ui.ZinurePalette
 import app.simple.inure.zinure.ui.ZinureUi
 
 /**
- * A bubble of the home screen: a round disc in a dark shade of its colour (a light one on
- * light themes) with the icon in that colour; an app shows its own icon.
+ * A bubble of the cloud: a round disc in a dark shade of its colour (a light one on light
+ * themes) with the icon in that colour; an app shows its own icon. A file's bubble also has
+ * its name under the icon ([inner]), a chart's a big number in place of the icon.
  *
  * A bubble that has the focus (gamepad, remote, keyboard), is under the mouse or is pressed
  * gets a white ring with a soft glow and grows a little, so it shows its own focus and the
@@ -31,6 +36,15 @@ import app.simple.inure.zinure.ui.ZinureUi
 class Bubble(context: Context, private val ui: ZinureUi) : FrameLayout(context), ZinureInput.OwnFocus {
 
     val icon = ImageView(context)
+
+    /** A short name under the icon (files), or under the number (charts). */
+    val label = TextView(context)
+
+    /** A big number in place of the icon (charts). */
+    val number = TextView(context)
+
+    /** Drawn faded (a disabled app). */
+    var dim = false
 
     /** The place of this bubble in the menu's order. */
     var index = 0
@@ -54,6 +68,8 @@ class Bubble(context: Context, private val ui: ZinureUi) : FrameLayout(context),
         set(value) {
             field = value
             applyScale()
+            // A name is only shown while the bubble is big enough to read it.
+            label.alpha = ((value - 0.5f) / 0.25f).coerceIn(0f, 1f)
         }
 
     /** The chosen bubble (in the middle of the cloud) gets a thin ring even without the focus. */
@@ -84,6 +100,17 @@ class Bubble(context: Context, private val ui: ZinureUi) : FrameLayout(context),
         outlineProvider = null
         icon.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(icon, LayoutParams(0, 0, Gravity.CENTER))
+        for (t in listOf(label, number)) {
+            t.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            t.maxLines = 1
+            t.gravity = Gravity.CENTER
+            t.includeFontPadding = false
+            t.visibility = View.GONE
+            addView(t, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        }
+        label.ellipsize = TextUtils.TruncateAt.MIDDLE
+        ui.font(ZinureUi.MEDIUM)?.let { label.typeface = it }
+        ui.font(ZinureUi.BOLD)?.let { number.typeface = it }
     }
 
     /** Shows [text] (read out, and in the name line under the cloud) in [tint]; an app ([appIcon] true) shows its own icon. */
@@ -98,17 +125,63 @@ class Bubble(context: Context, private val ui: ZinureUi) : FrameLayout(context),
         disc.edge = if (c.dark) 0 else ZinurePalette.blend(c.border, rgb, 0.25)
         disc.ring = if (c.dark) 0xFFFFFFFF.toInt() else c.heading
         icon.imageTintList = if (appIcon) null else ColorStateList.valueOf(c.tint(tint))
-        requestLayout()
+        number.setTextColor(c.tint(tint))
+        label.setTextColor(c.heading)
         showState(force = true)
+    }
+
+    /**
+     * As [paint], in any colour [rgb] (a kind of file, a folder in the accent, a slice of a
+     * chart): the icon (or number) is that colour made readable on the disc.
+     */
+    fun paint(text: CharSequence, rgb: Int, appIcon: Boolean) {
+        val c = ui.c
+        contentDescription = text
+        app = appIcon
+        tintRgb = rgb
+        val fill = if (c.dark) ZinurePalette.blend(0xFF15161B.toInt(), rgb, 0.16) else ZinurePalette.blend(0xFFFFFFFF.toInt(), rgb, 0.16)
+        disc.fill = fill
+        disc.edge = if (c.dark) 0 else ZinurePalette.blend(c.border, rgb, 0.25)
+        disc.ring = if (c.dark) 0xFFFFFFFF.toInt() else c.heading
+        val on = ZinurePalette.readable(rgb, fill, c.heading, ZinurePalette.ICON_CONTRAST)
+        icon.imageTintList = if (appIcon) null else ColorStateList.valueOf(on)
+        number.setTextColor(ZinurePalette.readable(rgb, fill, c.heading, ZinurePalette.TEXT_CONTRAST))
+        label.setTextColor(ZinurePalette.readable(c.heading, fill, c.heading, ZinurePalette.TEXT_CONTRAST))
+        showState(force = true)
+    }
+
+    /** A short name under the icon ([text]), and a big number in place of the icon ([big]); null for none. */
+    fun inner(text: CharSequence?, big: CharSequence?) {
+        label.text = text
+        label.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        number.text = big
+        number.visibility = if (big.isNullOrEmpty()) View.GONE else View.VISIBLE
+        icon.visibility = if (big.isNullOrEmpty()) View.VISIBLE else View.GONE
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // The icon is a share of the bubble (an app's own icon a bigger one), set before it is measured.
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val s = (w * if (app) 0.6f else 0.4f).toInt()
+        val named = label.visibility == View.VISIBLE
+        val s = (w * when {
+            named -> if (app) 0.42f else 0.32f
+            app -> 0.6f
+            else -> 0.4f
+        }).toInt()
         val lp = icon.layoutParams as LayoutParams
         lp.width = s
         lp.height = s
+        // With a name the icon (or number) moves up and the name sits under it, inside the disc
+        // (a centred child is moved by its whole margin: the icon's middle at -0.12 of the bubble,
+        // the name's at +0.19, well inside the disc's edge at about 0.42).
+        lp.bottomMargin = if (named) (w * 0.12f).toInt() else 0
+        (number.layoutParams as LayoutParams).bottomMargin = if (named) (w * 0.08f).toInt() else 0
+        number.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * if (named) 0.24f else 0.3f)
+        (label.layoutParams as LayoutParams).apply {
+            topMargin = (w * if (number.visibility == View.VISIBLE) 0.17f else 0.19f).toInt()
+            width = (w * 0.66f).toInt()
+        }
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, w * 0.11f)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 

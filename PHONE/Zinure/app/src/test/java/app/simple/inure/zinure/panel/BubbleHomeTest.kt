@@ -140,19 +140,19 @@ class BubbleHomeTest {
             assertTrue("“${h.context.getString(k)}” is a bubble", k in keys)
         }
         val f = h.cloud
-        assertEquals("a bubble for each entry", keys.size, f.bubbles.size)
+        assertEquals("a bubble for each entry", keys.size, f.items.size)
         assertEquals("the first entry is chosen", 0, f.current)
         val (x, y) = f.middleOf(0)!!
         assertEquals("… in the middle across", f.width / 2f, x, f.size / 2f)
         assertEquals("… and up and down", f.height / 2f, y, f.size / 2f)
-        assertEquals("… whole", 1f, f.bubbles[0].base, 0f)
-        assertTrue("… with a ring", f.bubbles[0].chosen)
+        assertEquals("… whole", 1f, f.bubbleOf(0)!!.base, 0f)
+        assertTrue("… with a ring", f.bubbleOf(0)!!.chosen)
         assertTrue("the bubbles are big enough to hit (${f.size} px)", f.size >= 52 * h.resources.displayMetrics.density - 1)
         assertEquals(h.context.getString(R.string.apps), h.name.text.toString())
         assertEquals("1 / ${keys.size}", h.place.text.toString())
         assertEquals("the name is not cut", 0, h.name.layout?.getEllipsisCount(0) ?: 0)
         // Bubbles further out are smaller, and the cloud shows a good part of the menu at once.
-        val shown = f.bubbles.filter { it.visibility == View.VISIBLE }
+        val shown = f.shown.filter { it.visibility == View.VISIBLE }
         assertTrue("${shown.size} bubbles are seen", shown.size >= 7)
         assertTrue("those further out are smaller", shown.any { it.base < 1f })
         // The parts are in this order from the top and all on screen.
@@ -173,7 +173,7 @@ class BubbleHomeTest {
         val h = home(a)
         check(h)
         // Held sideways the cloud is wide.
-        val shown = h.cloud.bubbles.filter { it.visibility == View.VISIBLE }.map { h.cloud.middleOf(it.index)!! }
+        val shown = h.cloud.shown.filter { it.visibility == View.VISIBLE }.map { h.cloud.middleOf(it.index)!! }
         val across = shown.maxOf { it.first } - shown.minOf { it.first }
         val down = shown.maxOf { it.second } - shown.minOf { it.second }
         assertTrue("wide cloud ($across × $down)", across > down * 2)
@@ -241,7 +241,7 @@ class BubbleHomeTest {
         val (ax, ay) = f.aim(i)
         assertEquals("the camera looks at bubble $i", ax, f.camX, 0.001f)
         assertEquals(ay, f.camY, 0.001f)
-        val b = f.bubbles[i]
+        val b = f.bubbleOf(i)!!
         assertEquals("bubble $i is seen", View.VISIBLE, b.visibility)
         assertTrue("bubble $i is big enough (${b.base})", b.base >= 0.5f)
         val (x, y) = f.middleOf(i)!!
@@ -270,8 +270,8 @@ class BubbleHomeTest {
             override fun onHeader(key: Int, view: ImageView) = Unit
         }
         val f = h.cloud
-        assertTrue(f.bubbles[0].requestFocusFromTouch())
-        assertTrue("a focused bubble lights up", f.bubbles[0].isLit)
+        assertTrue(f.bubbleOf(0)!!.requestFocusFromTouch())
+        assertTrue("a focused bubble lights up", f.bubbleOf(0)!!.isLit)
         assertTrue("the controls of the keys are written", h.hints.childCount == 4)
 
         // The arrows go to the neighbours on the honeycomb, and the cloud follows.
@@ -334,7 +334,7 @@ class BubbleHomeTest {
         assertTrue(a.findViewById<View>(R.id.search).requestFocusFromTouch())
         root.findFocus()?.clearFocus()
         assertTrue(root.restoreDefaultFocus())
-        assertTrue("the chosen bubble, not the title row", root.findFocus() === h.cloud.bubbles[h.cloud.current])
+        assertTrue("the chosen bubble, not the title row", root.findFocus() === h.cloud.bubbleOf(h.cloud.current))
     }
 
     /** A finger on the screen from [fromX], [fromY] to [toX], [toY] (pixels in the window), then lifted. */
@@ -401,7 +401,7 @@ class BubbleHomeTest {
         chosen(h, f.current)
         assertTrue("the cloud went down", f.camY > 0f)
         // A tap on a bubble opens it, not only the one in the middle.
-        val other = f.bubbles.first { it.visibility == View.VISIBLE && it.index != f.current && it.base > 0.6f }
+        val other = f.shown.first { it.visibility == View.VISIBLE && it.index != f.current && it.base > 0.6f }
         val (ox, oy) = f.middleOf(other.index)!!
         tap(a, fx + ox, fy + oy)
         assertEquals(listOf(h.items[other.index].key), opened)

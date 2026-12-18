@@ -98,6 +98,8 @@ class PanelShelfTest {
         AppearancePreferences.setTheme(theme)
         AccessibilityPreferences.setReduceAnimations(true)
         DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_HOME, classic)
+        // The shelf of tiles is "Raf görünümü" since the clouds of bubbles came (1.12.0).
+        DevelopmentPreferences.set(DevelopmentPreferences.SHELF_HOME, true)
         // Inure's own screens (the classic list, an app's page) have titles that scroll for ever;
         // the test's frame clock then runs for minutes. The shelf's names do not scroll.
         BehaviourPreferences.setMarquee(false)
@@ -215,6 +217,7 @@ class PanelShelfTest {
     fun putSettingsBack() {
         AccessibilityPreferences.setReduceAnimations(false)
         DevelopmentPreferences.set(DevelopmentPreferences.CLASSIC_HOME, false)
+        DevelopmentPreferences.set(DevelopmentPreferences.SHELF_HOME, false)
         BehaviourPreferences.setMarquee(true)
     }
 
