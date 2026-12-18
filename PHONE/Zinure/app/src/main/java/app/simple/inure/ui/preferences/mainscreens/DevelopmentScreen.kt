@@ -25,7 +25,14 @@ class DevelopmentScreen : ScopedFragment() {
         super.onViewCreated(view, savedInstanceState)
         startPostponedEnterTransition()
 
-        recyclerView.adapter = AdapterDevelopmentPreferences()
+        recyclerView.adapter = AdapterDevelopmentPreferences(requireActivity())
+    }
+
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    override fun onResume() {
+        super.onResume()
+        // Zinure: back from Android's administrator screen, the switch shows what is true now.
+        recyclerView.adapter?.notifyDataSetChanged()
     }
 
     companion object {

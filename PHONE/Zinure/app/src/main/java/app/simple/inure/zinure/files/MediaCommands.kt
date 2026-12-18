@@ -84,15 +84,7 @@ object MediaCommands {
     }
 
     /** A name not yet used among [taken]: "name (1).ext", "name (2).ext"… */
-    fun freeName(name: String, taken: Set<String>): String {
-        if (name !in taken) return name
-        val dot = name.lastIndexOf('.')
-        val stem = if (dot > 0) name.substring(0, dot) else name
-        val ext = if (dot > 0) name.substring(dot) else ""
-        var i = 1
-        while ("$stem ($i)$ext" in taken) i++
-        return "$stem ($i)$ext"
-    }
+    fun freeName(name: String, taken: Set<String>): String = XferFiles.freeName(name, taken)
 
     /** Folder where a new file may be created: MediaStore takes any file type only under Download/ and Documents/. */
     fun writableFolder(prefix: String) =

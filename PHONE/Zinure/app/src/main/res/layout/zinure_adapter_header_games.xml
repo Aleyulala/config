@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the head of the Oyunlar list, as Inure's "Disabled" one. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical"
+    android:padding="@dimen/popup_padding">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/header_item_margin"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="horizontal">
+
+        <app.simple.inure.decorations.theme.ThemeIcon
+            android:id="@+id/zinure_shelf_icon"
+            android:layout_width="@dimen/adapter_header_icon_size"
+            android:layout_height="@dimen/adapter_header_icon_size"
+            android:layout_gravity="center_vertical"
+            android:contentDescription="@string/zinure_games_title"
+            android:transitionName="@string/zinure_games_title"
+            app:srcCompat="@drawable/zinure_ic_games"
+            app:tintType="accent" />
+
+        <app.simple.inure.decorations.typeface.TypeFaceTextView
+            android:id="@+id/zinure_shelf_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:text="@string/zinure_games_title"
+            android:textSize="@dimen/header_font_size"
+            app:appFontStyle="light"
+            app:textColorStyle="heading" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="@dimen/header_item_margin"
+        android:orientation="horizontal">
+
+        <app.simple.inure.decorations.typeface.TypeFaceTextView
+            android:id="@+id/adapter_total_apps"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_weight="1"
+            android:drawablePadding="@dimen/popup_padding"
+            android:text="@string/apps"
+            android:textSize="16sp"
+            app:appFontStyle="bold"
+            app:drawableStartCompat="@drawable/ic_numbers_textview"
+            app:drawableTintStyle="accent"
+            app:textColorStyle="primary" />
+
+    </LinearLayout>
+
+    <app.simple.inure.decorations.typeface.TypeFaceTextView
+        android:id="@+id/zinure_games_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/header_item_margin"
+        android:layout_marginBottom="@dimen/header_item_margin"
+        android:text="@string/zinure_games_hint"
+        android:textSize="@dimen/info_text_small"
+        app:appFontStyle="regular"
+        app:textColorStyle="secondary" />
+
+</LinearLayout>

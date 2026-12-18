@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zinure_profile">Profile</string>
+    <string name="zinure_profile_title">Whose apps to show</string>
+    <string name="zinure_profile_this">This profile (user %1$d)</string>
+    <string name="zinure_profile_other">profile %1$d</string>
+    <string name="zinure_profile_none">This phone has no other profile (Island, Shelter, another user).</string>
+    <string name="zinure_profile_need_shell">Other profiles\' apps are read and changed with Shizuku or root.\n\n%1$s</string>
+    <string name="zinure_profile_unreadable">The apps of profile %1$d could not be read. If it is a work profile, turn work apps on and refresh.</string>
+    <string name="zinure_profile_enable">Enable in profile %1$d</string>
+    <string name="zinure_profile_uninstall">Uninstall from profile %1$d only</string>
+    <string name="zinure_profile_protected">%1$s is never changed in another profile (it keeps the profile, Zinure or Shizuku working).</string>
+    <string name="zinure_profile_done">Done in profile %1$d.</string>
+    <string name="zinure_profile_failed">Failed in profile %1$d: %2$s</string>
+    <string name="zinure_profile_disable">Disable in profile %1$d</string>
+    <string name="zinure_profile_restore">Restore in profile %1$d</string>
+    <string name="zinure_profile_sure_uninstall">Uninstall %1$s from profile %2$d only? Its data there is deleted. Other profiles keep their copy, and "Restore" brings it back as long as one profile has it.</string>
+    <string name="zinure_profile_not_changed">The command ran, but profile %1$d does not show the change.</string>
+    <string name="zinure_profile_back">To show this profile\'s apps again: menu → Profile → This profile.</string>
+</resources>

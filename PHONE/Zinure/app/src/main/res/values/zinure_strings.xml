@@ -48,4 +48,6 @@
     <string name="zinure_log_selinux">Note: SELinux labels are listed in manifest.json, not stored inside the tar files; a restore re-applies them with restorecon.</string>
     <string name="zinure_log_done">Done. Backup: %1$s</string>
     <string name="zinure_log_failed">Failed: %1$s</string>
+    <string name="zinure_backup_for">Backup · %1$s · user %2$s</string>
+    <string name="zinure_backup_no_app">no app chosen</string>
 </resources>

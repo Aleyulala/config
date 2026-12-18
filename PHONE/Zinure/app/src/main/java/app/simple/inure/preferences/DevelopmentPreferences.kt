@@ -2,6 +2,7 @@ package app.simple.inure.preferences
 
 import androidx.core.content.edit
 import app.simple.inure.models.DevelopmentPreferencesModel
+import app.simple.inure.zinure.guard.ZinureGuard
 
 object DevelopmentPreferences {
 
@@ -176,6 +177,22 @@ object DevelopmentPreferences {
                 DevelopmentPreferencesModel("Hide Chips Checked Icon",
                                             "Hide the checked icon in the chips in the app. This should make the chips look cleaner.",
                                             HIDE_CHIPS_CHECKED_ICON,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                // Zinure: switches that keep things on (see ZinureGuard).
+                DevelopmentPreferencesModel("Device Administrator",
+                                            "Make the app a device administrator without any policy.",
+                                            ZinureGuard.DEVICE_ADMIN,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                DevelopmentPreferencesModel("Keep Wireless Debugging On",
+                                            "Switch wireless debugging on again whenever it goes off.",
+                                            ZinureGuard.KEEP_ADB_WIFI,
+                                            DevelopmentPreferencesModel.TYPE_BOOLEAN),
+
+                DevelopmentPreferencesModel("Keep Accessibility Services On",
+                                            "Put back accessibility services that were switched off.",
+                                            ZinureGuard.KEEP_ACCESSIBILITY,
                                             DevelopmentPreferencesModel.TYPE_BOOLEAN)
         ).sortedBy {
             it.title

@@ -97,6 +97,15 @@ class Home : ScopedFragment() {
                             openFragmentArc(Analytics.newInstance(), icon, Analytics.TAG)
                         }
 
+                        R.string.zinure_games_title -> {
+                            openFragmentArc(app.simple.inure.zinure.games.Games.newInstance(), icon, app.simple.inure.zinure.games.Games.TAG)
+                        }
+
+                        R.string.zinure_hider_title -> {
+                            val hider = app.simple.inure.zinure.games.Shelf.HIDER
+                            openFragmentArc(app.simple.inure.zinure.games.Games.newInstance(hider), icon, hider.tag)
+                        }
+
                         R.string.zinure_backup_title -> {
                             startActivity(Intent(requireActivity(), app.simple.inure.zinure.backup.DataBackupActivity::class.java))
                         }

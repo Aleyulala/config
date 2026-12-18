@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zinure_profile">Profil</string>
+    <string name="zinure_profile_title">Hangi profilin uygulamaları gösterilsin</string>
+    <string name="zinure_profile_this">Bu profil (kullanıcı %1$d)</string>
+    <string name="zinure_profile_other">%1$d numaralı profil</string>
+    <string name="zinure_profile_none">Bu telefonda başka profil yok (Island, Shelter, başka kullanıcı).</string>
+    <string name="zinure_profile_need_shell">Başka profillerin uygulamaları Shizuku ya da root ile okunur ve değiştirilir.\n\n%1$s</string>
+    <string name="zinure_profile_unreadable">%1$d numaralı profilin uygulamaları okunamadı. İş profiliyse iş uygulamalarını açıp yenileyin.</string>
+    <string name="zinure_profile_enable">%1$d numaralı profilde etkinleştir</string>
+    <string name="zinure_profile_uninstall">Yalnız %1$d numaralı profilden kaldır</string>
+    <string name="zinure_profile_protected">%1$s başka profilde hiç değiştirilmez (profilin, Zinure\'nin ya da Shizuku\'nun çalışması buna bağlı).</string>
+    <string name="zinure_profile_done">%1$d numaralı profilde yapıldı.</string>
+    <string name="zinure_profile_failed">%1$d numaralı profilde olmadı: %2$s</string>
+    <string name="zinure_profile_disable">%1$d numaralı profilde devre dışı bırak</string>
+    <string name="zinure_profile_restore">%1$d numaralı profilde geri yükle</string>
+    <string name="zinure_profile_sure_uninstall">%1$s yalnız %2$d numaralı profilden kaldırılsın mı? Oradaki verisi silinir. Diğer profillerdeki kopyası kalır; bir profilde durdukça "Geri yükle" onu geri getirir.</string>
+    <string name="zinure_profile_not_changed">Komut çalıştı ama %1$d numaralı profilde değişiklik görünmüyor.</string>
+    <string name="zinure_profile_back">Bu profilin uygulamalarına dönmek için: menü → Profil → Bu profil.</string>
+</resources>

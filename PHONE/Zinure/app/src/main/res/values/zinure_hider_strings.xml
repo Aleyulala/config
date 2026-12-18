@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the Hider panel. -->
+<resources>
+    <string name="zinure_hider_title">Hider</string>
+    <string name="zinure_hider_total">%1$d apps</string>
+    <string name="zinure_hider_hint">Apps added here are hidden from the phone\'s app drawer and opened from here. A hidden app cannot run: it sends no notifications and the Play Store may not update it. Opening it brings its icon back to the drawer; once it is closed (swiped away from recent apps), it is hidden again when you come back here.</string>
+    <string name="zinure_hider_add">Add app</string>
+    <string name="zinure_hider_pick_title">Hide in the app drawer</string>
+    <string name="zinure_hider_open">Open</string>
+    <string name="zinure_hider_hide_now">Hide now (closes the app)</string>
+    <string name="zinure_hider_remove">Remove from Hider (back in the app drawer)</string>
+    <string name="zinure_hider_need_shell">Hiding and opening apps needs Shizuku or root.\n\n%1$s</string>
+</resources>

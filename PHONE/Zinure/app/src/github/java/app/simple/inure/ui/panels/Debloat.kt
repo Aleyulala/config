@@ -28,6 +28,8 @@ import app.simple.inure.util.IntentHelper.asUri
 import app.simple.inure.util.IntentHelper.openInBrowser
 import app.simple.inure.util.NullSafety.isNotNull
 import app.simple.inure.viewmodels.panels.DebloatViewModel
+import app.simple.inure.zinure.profiles.ProfileAppMenu
+import app.simple.inure.zinure.profiles.ProfilePicker
 
 class Debloat : ScopedFragment() {
 
@@ -63,7 +65,9 @@ class Debloat : ScopedFragment() {
                 }
 
                 override fun onBloatLongPressed(bloat: Bloat) {
-                    childFragmentManager.showAppMenu(bloat.packageInfo)
+                    ProfilePicker.userOf(bloat.packageInfo)?.let { user ->
+                        ProfileAppMenu.show(this@Debloat, bloat.packageInfo, user) { debloatViewModel?.refreshBloatList() }
+                    } ?: childFragmentManager.showAppMenu(bloat.packageInfo)
                 }
             })
 
@@ -113,6 +117,12 @@ class Debloat : ScopedFragment() {
                     }
                     R.drawable.ic_refresh -> {
                         debloatViewModel?.refreshBloatList()
+                    }
+                    R.drawable.ic_people -> {
+                        ProfilePicker.show(this@Debloat, ProfilePicker.DEBLOAT) {
+                            adapterDebloat?.setLoading(true)
+                            debloatViewModel?.refreshBloatList()
+                        }
                     }
                     R.drawable.ic_filter -> {
                         childFragmentManager.showDebloatFilter()

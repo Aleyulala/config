@@ -160,32 +160,11 @@ abstract class RootShizukuViewModel(application: Application) : PackageUtilsView
         warning.postValue(Warnings.getShizukuFailedWarning())
     }
 
-    protected fun getCurrentUser(): Int {
-        kotlin.runCatching {
-            var user = 0
-
-            if (ConfigurationPreferences.isUsingRoot()) {
-                Shell.cmd("am get-current-user").exec().let { result ->
-                    if (result.isSuccess) {
-                        user = result.out.joinToString().toInt()
-                    }
-                }
-            } else if (ConfigurationPreferences.isUsingShizuku()) {
-                kotlin.runCatching {
-                    getShizukuService().simpleExecute("am get-current-user")
-                }.onSuccess {
-                    user = it.output?.trim()?.toIntOrNull() ?: 0
-                }.onFailure {
-                    postError(it)
-                }
-            }
-
-            Log.d("RootViewModel", "Current user: $user")
-            return user
-        }.onFailure {
-            postError(it)
-        }
-
-        return 0
-    }
+    /**
+     * Zinure: the user whose apps this process lists, i.e. the one Zinure runs in.
+     * Inure asked `am get-current-user`, which is the foreground full user (0) even
+     * when Zinure runs inside a work profile (Island), so every `--user` command of a
+     * Zinure in Island hit the main profile's copy of the app.
+     */
+    protected fun getCurrentUser(): Int = android.os.Process.myUid() / 100000
 }

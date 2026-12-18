@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zinure_dev_device_admin">Device administrator</string>
+    <string name="zinure_dev_device_admin_desc">Makes Zinure a device administrator with no policies (nothing is locked, wiped or watched). Some phones close administrators less often; this is not a promise. While it is on, Zinure cannot be uninstalled: switch this off first.</string>
+    <string name="zinure_dev_keep_adb_wifi">Keep wireless debugging on</string>
+    <string name="zinure_dev_keep_adb_wifi_desc">When wireless debugging goes off, Zinure switches it on again (Android 11 and later, on Wi-Fi). Developer options must stay on; they are never switched on silently (USB debugging is not needed). Needs a one-time grant through Shizuku or root.</string>
+    <string name="zinure_dev_keep_accessibility">Keep accessibility services on</string>
+    <string name="zinure_dev_keep_accessibility_desc">The accessibility services that are on now (and those you switch on later) are put back when Android or the battery manager switches them off. To switch one off for good, switch this off first. Needs a one-time grant through Shizuku or root.</string>
+
+    <string name="zinure_guard_admin_title">Device administrator</string>
+    <string name="zinure_guard_admin_explain">Zinure uses no administrator policy: nothing is locked, wiped or watched. It only asks Android to keep it running. To uninstall Zinure later, switch this off in Zinure first.</string>
+    <string name="zinure_guard_adb_title">Wireless debugging</string>
+    <string name="zinure_guard_adb_old">Wireless debugging is in Android 11 and later only.</string>
+    <string name="zinure_guard_adb_on">Wireless debugging will be switched on again when it goes off.\n\n• Developer options must be on (USB debugging is not needed).\n• On a Wi-Fi network Android does not trust yet, Android asks first; tick \"Always allow on this network\" once.\n• On Vivo, allow Zinure to start on its own and to run in the background, or the phone may close it.</string>
+    <string name="zinure_guard_a11y_title">Accessibility services</string>
+    <string name="zinure_guard_a11y_on">%1$d services are on now and will be put back when they are switched off. Services you switch on later are kept too.\n\nOn Vivo, allow Zinure to start on its own and to run in the background, or the phone may close it.</string>
+    <string name="zinure_guard_permission_title">Permission needed</string>
+    <string name="zinure_guard_permission_needed">Zinure needs WRITE_SECURE_SETTINGS once, granted through Shizuku or root. It could not be granted:\n%1$s\n\nFrom a computer you can grant it with:\n%2$s</string>
+    <string name="zinure_guard_failed">Failed: %1$s</string>
+
+    <string name="zinure_guard_channel">Zinure guard</string>
+    <string name="zinure_guard_n_title">Zinure keeps settings on</string>
+    <string name="zinure_guard_n_adb_on">Wireless debugging: kept on</string>
+    <string name="zinure_guard_n_adb_wifi">Wireless debugging: waiting for Wi-Fi</string>
+    <string name="zinure_guard_n_adb_dev">Wireless debugging: switch developer options on</string>
+    <string name="zinure_guard_n_a11y">Accessibility: %1$d services kept</string>
+    <string name="zinure_guard_n_permission">The permission to write settings is missing</string>
+</resources>
