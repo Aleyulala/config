@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: ortak ekran parçaları -->
+<resources>
+    <string name="zinure_ui_back">Geri</string>
+    <string name="zinure_ui_access">Erişim</string>
+    <string name="zinure_ui_no_access">Kullanılamıyor (ayrıntı günlükte)</string>
+    <string name="zinure_ui_log">Günlük</string>
+    <string name="zinure_ui_log_empty">Henüz bir şey yapılmadı.</string>
+    <string name="zinure_ui_working">Çalışıyor…</string>
+    <string name="zinure_ui_user">Kullanıcı</string>
+    <string name="zinure_ui_not_chosen">Seçilmedi (seçmek için dokunun)</string>
+    <string name="zinure_ui_place">Konum</string>
+    <string name="zinure_ui_files">Dosyalar</string>
+    <string name="zinure_ui_archive">Arşiv</string>
+    <string name="zinure_ui_contents">İçindekiler</string>
+    <string name="zinure_ui_app">Uygulama</string>
+    <string name="zinure_ui_backup">Yedek</string>
+    <string name="zinure_ui_empty_folder">Bu klasör boş.</string>
+    <string name="zinure_ui_no_archive">Açık arşiv yok. Alttaki “Aç” ile bir arşiv açın.</string>
+    <string name="zinure_ui_folder">Klasör</string>
+    <!-- Kısa düğme adları (simge ızgarası ve alttaki menü) -->
+    <string name="zinure_ui_t_restore">Geri yükle</string>
+    <string name="zinure_ui_t_grant">Dosya izni</string>
+    <string name="zinure_ui_t_export">XAPK yap</string>
+    <string name="zinure_ui_t_convert">Dönüştür</string>
+    <string name="zinure_ui_t_install">XAPK kur</string>
+    <string name="zinure_ui_m_send">Gönder</string>
+    <string name="zinure_ui_m_bridge">Köprü</string>
+    <string name="zinure_ui_m_open">Aç</string>
+    <string name="zinure_ui_m_add">Ekle</string>
+    <string name="zinure_ui_m_extract">Çıkar</string>
+    <string name="zinure_ui_no_match">Aramayla eşleşen bir şey yok.</string>
+    <!-- Dosya listelerinde dosya türleri (adın altındaki ikinci satır). -->
+    <string name="zinure_kind_archive">Arşiv</string>
+    <string name="zinure_kind_apk">Uygulama paketi</string>
+    <string name="zinure_kind_image">Görsel</string>
+    <string name="zinure_kind_video">Video</string>
+    <string name="zinure_kind_audio">Ses</string>
+    <string name="zinure_kind_pdf">PDF belgesi</string>
+    <string name="zinure_kind_text">Metin</string>
+    <string name="zinure_kind_other">Dosya</string>
+</resources>
