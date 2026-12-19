@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the home screen as a cloud of bubbles (BubbleHomeView), upright and sideways, on
+     phones, TVs and PCs. "Shelf look" in Development brings back the shelf of tiles
+     (zinure_home_panel), "Classic look" Inure's list (fragment_home). -->
+<app.simple.inure.decorations.padding.PaddingAwareLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical">
+
+    <app.simple.inure.zinure.panel.BubbleHomeView
+        android:id="@+id/zinure_bubbles"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</app.simple.inure.decorations.padding.PaddingAwareLinearLayout>

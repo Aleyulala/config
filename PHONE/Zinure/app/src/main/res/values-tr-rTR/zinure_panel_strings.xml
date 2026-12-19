@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: ana sayfa (TV başlatıcısı düzeni) ve kumanda/TV desteği -->
+<resources>
+    <string name="zinure_dev_classic_home">Eski görünüm</string>
+    <string name="zinure_dev_classic_home_desc">Ana sayfa, Uygulamalar, Oyunlar, Gizleyici, Arşivler, Profiller arası dosyalar ve Analitik, kabarcıklar ve kutucuk rafları yerine Inure\'deki gibi gösterilir (uzun listeler, pasta grafikleri; dikeyde de yatayda da).</string>
+    <string name="zinure_dev_shelf_home">Raf görünümü</string>
+    <string name="zinure_dev_shelf_home_desc">Ana sayfa, Oyunlar, Gizleyici, Arşivler ve Profiller arası dosyalar, kabarcık bulutu yerine TV başlatıcısı gibi yana kayan kutucuk rafı olarak gösterilir; Analitik pasta grafiklerine döner. İkisi de açıksa \"Eski görünüm\" geçerlidir.</string>
+    <string name="zinure_bubbles_place">%1$d / %2$d</string>
+    <string name="zinure_analytics_share">%1$d uygulama · %%%2$d</string>
+    <plurals name="zinure_page_items">
+        <item quantity="one">%1$d öğe</item>
+        <item quantity="other">%1$d öğe</item>
+    </plurals>
+    <!-- The list on a curve (ArcList). -->
+    <string name="zinure_arc_on">açık</string>
+    <string name="zinure_arc_off">kapalı</string>
+    <!-- Preferences as a cloud of bubbles (PrefsCloud). -->
+    <plurals name="zinure_prefs_parts">
+        <item quantity="one">%1$d bölüm</item>
+        <item quantity="other">%1$d bölüm</item>
+    </plurals>
+    <string name="zinure_prefs_about_appearance">Tema, vurgu rengi, yazı tipi, köşeler, simgeler</string>
+    <string name="zinure_prefs_about_behavior">Açılır pencereler, animasyonlar, kaydırma, yükleme</string>
+    <string name="zinure_prefs_about_configuration">Ekranı açık tut, kısayollar, dil, kök ve Shizuku</string>
+    <string name="zinure_prefs_about_formatting">Boyut birimi, tarih biçimi</string>
+    <string name="zinure_prefs_about_accessibility">Simgeler, renkler, listeler, animasyonlar, menüler</string>
+    <string name="zinure_prefs_about_terminal">Yazı, renkler, klavye</string>
+    <string name="zinure_prefs_about_shell">Kabuk, ilk komut, uçbirim türü, rish</string>
+    <string name="zinure_prefs_about_manage_space">Önbelleği ve verileri temizle</string>
+    <string name="zinure_prefs_about_development">Deneysel seçenekler ve Zinure ayarları</string>
+    <string name="zinure_prefs_about_about">Sürüm, değişiklikler, lisanslar, bağlantılar</string>
+    <string name="zinure_prefs_about_other_apps">Aynı geliştiricinin diğer uygulamaları</string>
+    <string name="zinure_prefs_about_memory">Bellek kullanımı</string>
+    <string name="zinure_ring_asks">Yapmadan önce sorulur</string>
+    <string name="zinure_appinfo_about_permissions">Uygulamanın istediği izinler</string>
+    <string name="zinure_appinfo_about_appops">Uygulamanın yapabilecekleri, tek tek</string>
+    <string name="zinure_appinfo_about_activities">Uygulamanın ekranları</string>
+    <string name="zinure_appinfo_about_services">Arka planda çalışanlar</string>
+    <string name="zinure_appinfo_about_certificate">Uygulamayı kimin imzaladığı</string>
+    <string name="zinure_appinfo_about_resources">İçindeki düzenler, resimler ve dosyalar</string>
+    <string name="zinure_appinfo_about_receivers">Uygulamanın dinledikleri</string>
+    <string name="zinure_appinfo_about_providers">Diğer uygulamalarla paylaştıkları</string>
+    <string name="zinure_appinfo_about_manifest">Uygulamanın tanım dosyası</string>
+    <string name="zinure_appinfo_about_uses_feature">İhtiyaç duyduğu donanım ve yazılım</string>
+    <string name="zinure_appinfo_about_graphics">İçindeki simgeler ve resimler</string>
+    <string name="zinure_appinfo_about_extras">İçindeki diğer dosyalar</string>
+    <string name="zinure_appinfo_about_shared_libs">Kullandığı kitaplıklar</string>
+    <string name="zinure_appinfo_about_dex_classes">Kodu, sınıf sınıf</string>
+    <string name="zinure_appinfo_about_trackers">Kodunda bulunan izleyiciler</string>
+    <string name="zinure_appinfo_about_boot">Telefon açılınca başlayanlar</string>
+    <string name="zinure_appinfo_about_shared_prefs">Kaydettiği ayarlar</string>
+    <string name="zinure_appinfo_about_virustotal">VirusTotal taraması</string>
+    <string name="zinure_appinfo_about_recent_exits">Son zamanlarda neden kapandığı</string>
+    <string name="zinure_appinfo_about_information">Sürüm, boyut, tarihler, yollar</string>
+    <string name="zinure_appinfo_about_usage">Ne kadar ve ne sıklıkla kullanıldığı</string>
+    <string name="zinure_appinfo_about_notes">Uygulama hakkındaki notlarınız</string>
+    <string name="zinure_appinfo_about_battery">Android onu kısıtlayabilir mi</string>
+    <!-- Uygulamalar and the other lists of apps, on a curve (1.13.0) -->
+    <string name="zinure_apps_none">Burada uygulama yok.</string>
+    <string name="zinure_apps_sort">Sıra: %1$s</string>
+</resources>

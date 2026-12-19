@@ -17,14 +17,32 @@ import app.simple.inure.dialogs.miscellaneous.UninstalledAppsInfo
 import app.simple.inure.extensions.fragments.ScopedFragment
 import app.simple.inure.interfaces.adapters.AdapterCallbacks
 import app.simple.inure.viewmodels.panels.HomeViewModel
+import app.simple.inure.interfaces.menus.BottomMenuCallbacks
+import app.simple.inure.zinure.apps.AppsArc
+import app.simple.inure.zinure.ui.ZinureUi
 
 class Uninstalled : ScopedFragment() {
 
-    private lateinit var recyclerView: CustomVerticalRecyclerView
+    private var recyclerView: CustomVerticalRecyclerView? = null
+
+    // Zinure: the apps on a curve, and the app chosen there (the list is made anew on the way
+    // back from an app's page, and that app is chosen again).
+    private var arc: AppsArc? = null
+    private var arcChosen: String? = null
     private var adapterUninstalled: AdapterUninstalled? = null
     private lateinit var homeViewModel: HomeViewModel
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+        if (AppsArc.wanted()) {
+            homeViewModel = ViewModelProvider(requireActivity())[HomeViewModel::class.java]
+            val a = AppsArc(this, inflater, container, getString(R.string.uninstalled), ZinureUi(requireContext()).dpi(AppsArc.MENU_ROOM),
+                            { openAppSearch() },
+                            { app, icon -> openAppInfo(app, icon) },
+                            { app, _ -> AppMenu.newInstance(app).show(childFragmentManager, AppMenu.TAG) })
+            arc = a
+            return a.root
+        }
+
         val view = inflater.inflate(R.layout.fragment_uninstalled, container, false)
 
         recyclerView = view.findViewById(R.id.uninstalled_recycler_view)
@@ -47,7 +65,8 @@ class Uninstalled : ScopedFragment() {
             postponeEnterTransition()
 
             adapterUninstalled?.apps = it
-            recyclerView.adapter = adapterUninstalled
+            recyclerView?.adapter = adapterUninstalled
+            arc?.submit(it, String.format(getString(R.string.total_apps), it.size), arcChosen)
 
             (view.parent as? ViewGroup)?.doOnPreDraw {
                 startPostponedEnterTransition()
@@ -64,7 +83,7 @@ class Uninstalled : ScopedFragment() {
                 }
             })
 
-            bottomRightCornerMenu?.initBottomMenuWithRecyclerView(BottomMenuConstants.getUninstalledBottomMenuItems(), recyclerView) { id, _ ->
+            val onMenu = BottomMenuCallbacks { id, _ ->
                 when (id) {
                     R.drawable.ic_settings -> {
                         openFragmentSlide(Preferences.newInstance(), Preferences.TAG)
@@ -82,7 +101,18 @@ class Uninstalled : ScopedFragment() {
                     }
                 }
             }
+
+            // Inure's list hides the menu while it scrolls; the curve sets it up once.
+            recyclerView?.let { bottomRightCornerMenu?.initBottomMenuWithRecyclerView(BottomMenuConstants.getUninstalledBottomMenuItems(), it, onMenu) }
+            arc?.menu(bottomRightCornerMenu, BottomMenuConstants.getUninstalledBottomMenuItems(), onMenu)
         }
+    }
+
+    override fun onDestroyView() {
+        arc?.chosen?.let { arcChosen = it }
+        arc = null
+        recyclerView = null
+        super.onDestroyView()
     }
 
     companion object {

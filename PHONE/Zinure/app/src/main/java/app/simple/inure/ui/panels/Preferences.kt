@@ -62,6 +62,8 @@ import app.simple.inure.ui.preferences.subscreens.TerminalControlKey
 import app.simple.inure.ui.preferences.subscreens.TerminalFnKey
 import app.simple.inure.ui.preferences.subscreens.TerminalFontSize
 import app.simple.inure.viewmodels.panels.PreferencesViewModel
+import app.simple.inure.zinure.panel.BubblePage
+import app.simple.inure.zinure.prefs.PrefsCloud
 
 class Preferences : SearchBarScopedFragment() {
 
@@ -70,6 +72,9 @@ class Preferences : SearchBarScopedFragment() {
     private lateinit var memory: DynamicRippleImageButton
 
     private val adapterPreferenceSearch = AdapterPreferenceSearch()
+
+    /** Zinure: the parts as a cloud of bubbles over Inure's page; null on Inure's list. */
+    private var cloud: PrefsCloud? = null
     private val preferencesViewModel: PreferencesViewModel by viewModels()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
@@ -83,7 +88,75 @@ class Preferences : SearchBarScopedFragment() {
 
         searchBoxState(false, PreferencesSearchConstants.isSearchVisible())
 
+        if (BubblePage.wanted()) {
+            // Zinure: the parts as a cloud of bubbles; Inure's page stays under it for the search.
+            val c = PrefsCloud(this, view, { icon, category -> openCategory(icon, category) },
+                               memory = { AppMemory.newInstance().show(childFragmentManager, AppMemory.TAG) },
+                               search = { PreferencesSearchConstants.setSearchVisibility(true) })
+            c.show(!PreferencesSearchConstants.isSearchVisible())
+            cloud = c
+            return c.root
+        }
+
         return view
+    }
+
+    override fun onDestroyView() {
+        cloud = null
+        super.onDestroyView()
+    }
+
+    /** Opens the part [category] of Preferences (from Inure's list or from Zinure's cloud). */
+    private fun openCategory(imageView: ImageView, category: Int) {
+        when (category) {
+            R.string.appearance -> {
+                openFragmentLinear(AppearanceScreen.newInstance(), imageView, AppearanceScreen.TAG)
+            }
+
+            R.string.behavior -> {
+                openFragmentLinear(BehaviourScreen.newInstance(), imageView, BehaviourScreen.TAG)
+            }
+
+            R.string.configuration -> {
+                openFragmentLinear(ConfigurationScreen.newInstance(), imageView, ConfigurationScreen.TAG)
+            }
+
+            R.string.formatting -> {
+                openFragmentLinear(FormattingScreen.newInstance(), imageView, FormattingScreen.TAG)
+            }
+
+            R.string.terminal -> {
+                openFragmentLinear(TerminalScreen.newInstance(), imageView, TerminalScreen.TAG)
+            }
+
+            R.string.shell -> {
+                openFragmentLinear(ShellScreen.newInstance(), imageView, ShellScreen.TAG)
+            }
+
+            R.string.layouts -> {
+                openFragmentLinear(LayoutsScreen.newInstance(), imageView, LayoutsScreen.TAG)
+            }
+
+            R.string.accessibility -> {
+                openFragmentLinear(AccessibilityScreen.newInstance(), imageView, AccessibilityScreen.TAG)
+            }
+
+            R.string.development -> {
+                openFragmentLinear(DevelopmentScreen.newInstance(), imageView, DevelopmentScreen.TAG)
+            }
+
+            R.string.manage_space -> {
+                startActivity(Intent(requireActivity(), ManageSpace::class.java))
+            }
+
+            R.string.about -> {
+                openFragmentLinear(AboutScreen.newInstance(), imageView, AboutScreen.TAG)
+            }
+
+            R.string.other_apps -> {
+                openFragmentLinear(OtherAppsScreen.newInstance(), imageView, OtherAppsScreen.TAG)
+            }
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -96,55 +169,7 @@ class Preferences : SearchBarScopedFragment() {
 
             adapterPreferences.setOnPreferencesCallbackListener(object : PreferencesCallbacks {
                 override fun onPrefsClicked(imageView: ImageView, category: Int, position: Int) {
-                    when (category) {
-                        R.string.appearance -> {
-                            openFragmentLinear(AppearanceScreen.newInstance(), imageView, AppearanceScreen.TAG)
-                        }
-
-                        R.string.behavior -> {
-                            openFragmentLinear(BehaviourScreen.newInstance(), imageView, BehaviourScreen.TAG)
-                        }
-
-                        R.string.configuration -> {
-                            openFragmentLinear(ConfigurationScreen.newInstance(), imageView, ConfigurationScreen.TAG)
-                        }
-
-                        R.string.formatting -> {
-                            openFragmentLinear(FormattingScreen.newInstance(), imageView, FormattingScreen.TAG)
-                        }
-
-                        R.string.terminal -> {
-                            openFragmentLinear(TerminalScreen.newInstance(), imageView, TerminalScreen.TAG)
-                        }
-
-                        R.string.shell -> {
-                            openFragmentLinear(ShellScreen.newInstance(), imageView, ShellScreen.TAG)
-                        }
-
-                        R.string.layouts -> {
-                            openFragmentLinear(LayoutsScreen.newInstance(), imageView, LayoutsScreen.TAG)
-                        }
-
-                        R.string.accessibility -> {
-                            openFragmentLinear(AccessibilityScreen.newInstance(), imageView, AccessibilityScreen.TAG)
-                        }
-
-                        R.string.development -> {
-                            openFragmentLinear(DevelopmentScreen.newInstance(), imageView, DevelopmentScreen.TAG)
-                        }
-
-                        R.string.manage_space -> {
-                            startActivity(Intent(requireActivity(), ManageSpace::class.java))
-                        }
-
-                        R.string.about -> {
-                            openFragmentLinear(AboutScreen.newInstance(), imageView, AboutScreen.TAG)
-                        }
-
-                        R.string.other_apps -> {
-                            openFragmentLinear(OtherAppsScreen.newInstance(), imageView, OtherAppsScreen.TAG)
-                        }
-                    }
+                    openCategory(imageView, category)
                 }
             })
 
@@ -402,6 +427,7 @@ class Preferences : SearchBarScopedFragment() {
         when (key) {
             PreferencesSearchConstants.PREFERENCES_SEARCH -> {
                 searchBoxState(animate = true, PreferencesSearchConstants.isSearchVisible())
+                cloud?.show(!PreferencesSearchConstants.isSearchVisible())
             }
         }
     }

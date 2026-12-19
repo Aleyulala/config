@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: Oyunlar paneli. -->
+<resources>
+    <string name="zinure_games_title">Oyunlar</string>
+    <string name="zinure_games_total">%1$d oyun</string>
+    <string name="zinure_games_hint">Buraya eklenen oyunlar telefonun uygulama çekmecesinde gizlenir ve buradan açılır. Gizli bir oyun çalışamaz: bildirim göndermez, Play Store onu güncellemeyebilir. Açınca simgesi çekmeceye geri gelir; oyun kapanınca (son uygulamalardan kaydırılınca) buraya dönüldüğünde yeniden gizlenir.</string>
+    <string name="zinure_games_add">Oyun ekle</string>
+    <string name="zinure_games_pick_title">Çekmecede gizlenecek oyunlar</string>
+    <string name="zinure_games_is_game">%1$s · oyun</string>
+    <string name="zinure_games_none_to_add">Eklenecek uygulama yok: yalnız sizin kurduğunuz ve Oyunlar\'da ya da Gizleyici\'de olmayan uygulamalar eklenebilir (Zinure, Shizuku, ana ekran uygulaması ve sistem uygulamaları değil).</string>
+    <string name="zinure_games_hidden">Çekmecede gizli</string>
+    <string name="zinure_games_visible">Çekmecede görünüyor</string>
+    <string name="zinure_games_opened">Açık · kapanınca yeniden gizlenecek</string>
+    <string name="zinure_games_play">Oyna</string>
+    <string name="zinure_games_hide_now">Şimdi gizle (oyunu kapatır)</string>
+    <string name="zinure_games_remove">Oyunlar\'dan çıkar (çekmeceye geri döner)</string>
+    <string name="zinure_games_need_shell">Oyunları gizlemek ve açmak için Shizuku ya da root gerekli.\n\n%1$s</string>
+    <string name="zinure_games_failed">%1$s değiştirilemedi:\n%2$s</string>
+    <string name="zinure_games_no_launch">%1$s açılamıyor.</string>
+    <string name="zinure_games_empty">Henüz oyun yok. Alttaki + düğmesiyle ekleyin.</string>
+    <!-- Short forms, under the name on a tile. -->
+    <string name="zinure_games_tile_hidden">Gizli</string>
+    <string name="zinure_games_tile_visible">Görünür</string>
+    <string name="zinure_games_tile_opened">Açık</string>
+</resources>

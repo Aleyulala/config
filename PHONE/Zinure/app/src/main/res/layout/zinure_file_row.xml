@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: a file or folder, as big as the rows of Inure's app lists: the icon on a
+     rounded square like an app icon (colour by kind), bold name, its kind, then
+     size and date in the accent. -->
+<app.simple.inure.decorations.ripple.DynamicRippleLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="10dp"
+    android:layout_marginVertical="2dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="14dp">
+
+    <FrameLayout
+        android:id="@+id/zinure_row_tile"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:background="@drawable/zinure_tile_bg"
+        android:elevation="3dp">
+
+        <ImageView
+            android:id="@+id/zinure_row_icon"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="center"
+            tools:ignore="ContentDescription" />
+
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="18dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <app.simple.inure.decorations.typeface.TypeFaceTextView
+            android:id="@+id/zinure_row_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="middle"
+            android:singleLine="true"
+            android:textSize="18sp"
+            app:appFontStyle="bold"
+            app:textColorStyle="heading" />
+
+        <!-- As Inure's app rows: the kind under the name, details in the accent. -->
+        <app.simple.inure.decorations.typeface.TypeFaceTextView
+            android:id="@+id/zinure_row_kind"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textSize="15sp"
+            app:appFontStyle="regular"
+            app:textColorStyle="secondary" />
+
+        <app.simple.inure.decorations.typeface.TypeFaceTextView
+            android:id="@+id/zinure_row_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textSize="15sp"
+            app:appFontStyle="regular"
+            app:textColorStyle="accent" />
+
+    </LinearLayout>
+
+</app.simple.inure.decorations.ripple.DynamicRippleLinearLayout>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zinure: the home screen (laid out like a TV launcher) and gamepad/TV support -->
+<resources>
+    <item name="zinure_focus_ring" type="id" />
+    <string name="zinure_dev_classic_home">Classic look</string>
+    <string name="zinure_dev_classic_home_desc">The home screen, Apps, Games, Hider, Archives, Files across profiles and Analytics look as in Inure (long lists, pie charts) instead of the bubbles and shelves of tiles, upright and sideways.</string>
+    <string name="zinure_dev_shelf_home">Shelf look</string>
+    <string name="zinure_dev_shelf_home_desc">The home screen, Games, Hider, Archives and Files across profiles show the TV-style shelf of tiles that slides sideways instead of the cloud of bubbles; Analytics shows its pie charts. \"Classic look\" comes first when both are on.</string>
+    <string name="zinure_bubbles_place">%1$d / %2$d</string>
+    <string name="zinure_analytics_share">%1$d apps · %2$d%%</string>
+    <plurals name="zinure_page_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <!-- The list on a curve (ArcList). -->
+    <string name="zinure_arc_on">On</string>
+    <string name="zinure_arc_off">Off</string>
+    <!-- Preferences as a cloud of bubbles (PrefsCloud). -->
+    <plurals name="zinure_prefs_parts">
+        <item quantity="one">%1$d part</item>
+        <item quantity="other">%1$d parts</item>
+    </plurals>
+    <string name="zinure_prefs_about_appearance">Theme, accent color, font, corners, icons</string>
+    <string name="zinure_prefs_about_behavior">Pop-ups, animations, scrolling, loading</string>
+    <string name="zinure_prefs_about_configuration">Keep screen on, shortcuts, language, root and Shizuku</string>
+    <string name="zinure_prefs_about_formatting">Size unit, date format</string>
+    <string name="zinure_prefs_about_accessibility">Icons, colors, lists, animations, menus</string>
+    <string name="zinure_prefs_about_terminal">Text, colors, keyboard</string>
+    <string name="zinure_prefs_about_shell">Shell, first command, terminal type, rish</string>
+    <string name="zinure_prefs_about_manage_space">Clear the cache and data</string>
+    <string name="zinure_prefs_about_development">Experimental options and Zinure settings</string>
+    <string name="zinure_prefs_about_about">Version, changes, licenses, links</string>
+    <string name="zinure_prefs_about_other_apps">Other apps by the same developer</string>
+    <string name="zinure_prefs_about_memory">Memory use</string>
+    <string name="zinure_ring_asks">Asks first</string>
+    <string name="zinure_appinfo_about_permissions">What the app asks to be allowed</string>
+    <string name="zinure_appinfo_about_appops">What the app may do, switch by switch</string>
+    <string name="zinure_appinfo_about_activities">The screens of the app</string>
+    <string name="zinure_appinfo_about_services">What runs in the background</string>
+    <string name="zinure_appinfo_about_certificate">Who signed the app</string>
+    <string name="zinure_appinfo_about_resources">Layouts, pictures and other files inside</string>
+    <string name="zinure_appinfo_about_receivers">What the app listens for</string>
+    <string name="zinure_appinfo_about_providers">What the app shares with other apps</string>
+    <string name="zinure_appinfo_about_manifest">The app\'s description file</string>
+    <string name="zinure_appinfo_about_uses_feature">The hardware and software it needs</string>
+    <string name="zinure_appinfo_about_graphics">Icons and pictures inside</string>
+    <string name="zinure_appinfo_about_extras">Other files inside</string>
+    <string name="zinure_appinfo_about_shared_libs">Libraries it uses</string>
+    <string name="zinure_appinfo_about_dex_classes">Its code, class by class</string>
+    <string name="zinure_appinfo_about_trackers">Trackers found in its code</string>
+    <string name="zinure_appinfo_about_boot">What starts when the phone starts</string>
+    <string name="zinure_appinfo_about_shared_prefs">Its saved settings</string>
+    <string name="zinure_appinfo_about_virustotal">A scan by VirusTotal</string>
+    <string name="zinure_appinfo_about_recent_exits">Why it was closed lately</string>
+    <string name="zinure_appinfo_about_information">Version, size, dates, paths</string>
+    <string name="zinure_appinfo_about_usage">How long and how often it is used</string>
+    <string name="zinure_appinfo_about_notes">Your notes about the app</string>
+    <string name="zinure_appinfo_about_battery">Whether Android may limit it</string>
+    <!-- Uygulamalar and the other lists of apps, on a curve (1.13.0) -->
+    <string name="zinure_apps_none">No apps here.</string>
+    <string name="zinure_apps_sort">Sorted by %1$s</string>
+</resources>
