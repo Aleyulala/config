@@ -77,6 +77,10 @@ class Analytics : ScopedFragment() {
             view.findViewById<FrameLayout>(R.id.zinure_shelf_host)
                 .addView(cloud.page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             cloud.onOpen = { chart, entry -> openSlice(chart, entry) }
+            cloud.head.back.setOnClickListener { requireActivity().onBackPressedDispatcher.onBackPressed() }
+            cloud.head.setEnd(R.drawable.ic_search, getString(R.string.search)) {
+                openFragmentSlide(Search.newInstance(true), "search")
+            }
             chartCloud = cloud
             return view
         }
@@ -377,7 +381,7 @@ class Analytics : ScopedFragment() {
 
     /** Zinure: the same numbers and menu as the pie charts, shown in the cloud. */
     private fun cloudCreated(cloud: ChartCloud) {
-        cloud.filter.text = filterText()
+        cloud.setFilter(filterText())
         startPostponedEnterTransition()
         // The cloud does not scroll: the menu stays.
         bottomRightCornerMenu?.initBottomMenu(BottomMenuConstants.getAllAppsBottomMenuItems()) { id, _ ->
@@ -461,7 +465,7 @@ class Analytics : ScopedFragment() {
                 AnalyticsPreferences.SDK_VALUE -> analyticsViewModel.refreshPackageData()
                 AnalyticsPreferences.APPLICATION_TYPE -> {
                     analyticsViewModel.refreshPackageData()
-                    cloud.filter.text = filterText()
+                    cloud.setFilter(filterText())
                 }
             }
             return

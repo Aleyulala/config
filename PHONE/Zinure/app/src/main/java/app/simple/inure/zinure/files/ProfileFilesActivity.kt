@@ -126,6 +126,12 @@ class ProfileFilesActivity : ZinureToolActivity() {
 
     override fun onBusyChanged() = refreshLabels()
 
+    /** In the small head, whose files these are too ("Kullanıcı 10 · Download"). */
+    override fun shortPlace(place: String): String {
+        val short = super.shortPlace(place)
+        return if (place.startsWith("/")) getString(R.string.zinure_ui_user) + " " + user + " · " + short else short
+    }
+
     private fun refreshLabels() {
         // The profile and the folder are the list's title (the lines above it are gone).
         val who = when {

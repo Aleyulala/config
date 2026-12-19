@@ -2,14 +2,9 @@ package app.simple.inure.zinure.panel
 
 import android.content.Context
 import android.content.pm.PackageInfo
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.TextUtils
-import android.text.style.StyleSpan
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,7 +12,6 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextClock
@@ -36,12 +30,12 @@ import kotlin.math.abs
  * Zinure's home screen as a cloud of bubbles, as on a smart watch: every entry of Inure's
  * home menu and the quick apps are round bubbles on a honeycomb, the first entry in the
  * middle and the others around it. The chosen bubble is in the middle of the screen; the
- * others get smaller towards the rim. Its name, its place in the menu and the controls are
- * written under the cloud.
+ * others get smaller towards the rim. Its name and its place in the menu are written under
+ * the cloud; how to use it is not (the controls below work the same).
  *
  * Held upright: the round buttons and the clock at the top, the cloud, then the name. Held
  * sideways (and on TVs and PCs): the clock at the top left and the buttons at the top right,
- * a wide cloud, then the name at the bottom left and the controls at the bottom right.
+ * a wide cloud, then the name at the bottom left.
  *
  * Touch: drag the cloud, tap a bubble to open it, hold it for its menu. Mouse: the wheel
  * drags the cloud, right click is a long press. Gamepad, TV remote and keyboard: the arrows
@@ -75,22 +69,18 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
                          pkg = app?.packageName, enabled = app?.applicationInfo?.enabled ?: true, hold = app != null)
     }
 
-    /** Under the cloud: the name of the chosen bubble, its place, and the controls. */
+    /** Under the cloud: the name of the chosen bubble and its place. */
     private val foot = LinearLayout(context)
     private val words = LinearLayout(context)
     val name = TextView(context)
     val place = TextView(context)
-    val hints = LinearLayout(context)
 
     private val backdrop = ZinurePanelView.Backdrop(ui.c.background, ui.c.accent, ZinurePalette.Tint.PURPLE.rgb, ui.c.dark)
 
     private var menu = emptyList<ZinurePanelView.Item>()
     private var apps = emptyList<ZinurePanelView.Item>()
     private var upright: Boolean? = null
-    private var keysHints: Boolean? = null
     private var firstFocus = true
-
-    private val touchMode = ViewTreeObserver.OnTouchModeChangeListener { showHints() }
 
     init {
         clipChildren = false
@@ -145,9 +135,6 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
         words.addView(place, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = ui.dpi(4)
         })
-        hints.orientation = LinearLayout.HORIZONTAL
-        hints.gravity = Gravity.CENTER
-        hints.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 
         cloud.onOpen = { item, icon -> callbacks?.onItem(item, icon) }
         cloud.onHold = { item, icon -> callbacks?.onItemLong(item, icon) }
@@ -162,15 +149,8 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        viewTreeObserver.addOnTouchModeChangeListener(touchMode)
         // The backdrop also fills the strip under the status bar (the parent's padding).
         (parent as? View)?.background = LayerDrawable(arrayOf(ColorDrawable(ui.c.background), backdrop))
-        showHints()
-    }
-
-    override fun onDetachedFromWindow() {
-        viewTreeObserver.removeOnTouchModeChangeListener(touchMode)
-        super.onDetachedFromWindow()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -182,9 +162,8 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
 
     /**
      * Held upright: the buttons at the top with the clock between them, the cloud, then the
-     * name in the middle and the controls under it. Held sideways: the clock and the date on
-     * one line at the top left, the buttons at the top right, the cloud, then the name at the
-     * bottom left and the controls at the bottom right.
+     * name in the middle. Held sideways: the clock and the date on one line at the top left,
+     * the buttons at the top right, the cloud, then the name at the bottom left.
      */
     private fun arrange(tall: Boolean) {
         if (tall == upright) return
@@ -217,9 +196,6 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             foot.setPadding(side, ui.dpi(4), side, ui.dpi(18))
             foot.addView(words, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            foot.addView(hints, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = ui.dpi(12)
-            })
         } else {
             time.orientation = LinearLayout.HORIZONTAL
             time.gravity = Gravity.BOTTOM
@@ -242,15 +218,10 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             foot.setPadding(side, ui.dpi(2), side, ui.dpi(12))
             foot.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            foot.addView(hints, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = ui.dpi(12)
-            })
         }
         column.addView(head, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         column.addView(cloud, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         column.addView(foot, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        keysHints = null
-        showHints()
     }
 
     /** Inure's home menu, group after group, as bubbles. */
@@ -285,49 +256,6 @@ class BubbleHomeView @JvmOverloads constructor(context: Context, attrs: Attribut
         name.text = item.label
         place.text = context.getString(R.string.zinure_bubbles_place, i + 1, list.size)
         cloud.rgbOf(i)?.let { backdrop.follow(it, still) }
-    }
-
-    /** The controls written under the cloud: for a finger, or for the keys of a gamepad, remote or keyboard. */
-    private fun showHints() {
-        val keys = !isInTouchMode
-        if (keys == keysHints) return
-        keysHints = keys
-        hints.removeAllViews()
-        val list = if (keys) {
-            listOf("A" to R.string.zinure_bubbles_key_open, "B" to R.string.zinure_bubbles_key_back,
-                   "Y" to R.string.zinure_bubbles_key_menu, "L1 R1" to R.string.zinure_bubbles_key_order)
-        } else {
-            listOf(null to R.string.zinure_bubbles_hint_drag, null to R.string.zinure_bubbles_hint_tap, null to R.string.zinure_bubbles_hint_hold)
-        }
-        list.forEachIndexed { n, (key, text) ->
-            hints.addView(chip(key, context.getString(text)), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                if (n > 0) marginStart = ui.dpi(6)
-            })
-        }
-    }
-
-    private fun chip(key: String?, text: String): TextView {
-        val t = TextView(context)
-        ui.font(ZinureUi.REGULAR)?.let { t.typeface = it }
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        t.setTextColor(ui.c.secondary)
-        t.maxLines = 1
-        t.text = if (key == null) {
-            text
-        } else {
-            SpannableStringBuilder().apply {
-                append(key)
-                setSpan(StyleSpan(Typeface.BOLD), 0, key.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                append("  ")
-                append(text)
-            }
-        }
-        t.setPadding(ui.dpi(10), ui.dpi(5), ui.dpi(10), ui.dpi(5))
-        t.background = GradientDrawable().apply {
-            cornerRadius = ui.dp(999)
-            setColor((ui.c.heading and 0x00FFFFFF) or 0x14000000)
-        }
-        return t
     }
 
     /**

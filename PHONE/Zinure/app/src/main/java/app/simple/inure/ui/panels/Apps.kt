@@ -17,6 +17,7 @@ import app.simple.inure.apk.utils.PackageUtils.isInstalled
 import app.simple.inure.apk.utils.PackageUtils.safeApplicationInfo
 import app.simple.inure.constants.BottomMenuConstants
 import app.simple.inure.constants.BundleConstants
+import app.simple.inure.constants.SortConstant
 import app.simple.inure.decorations.overscroll.CustomVerticalRecyclerView
 import app.simple.inure.decorations.overscroll.VerticalListViewHolder
 import app.simple.inure.dialogs.app.AppMenu.Companion.showAppMenu
@@ -36,7 +37,9 @@ import app.simple.inure.util.FileUtils.toFileOrNull
 import app.simple.inure.util.NullSafety.isNotNull
 import app.simple.inure.util.RecyclerViewUtils
 import app.simple.inure.util.StringUtils.endsWithAny
+import app.simple.inure.util.Sort
 import app.simple.inure.viewmodels.panels.AppsViewModel
+import app.simple.inure.zinure.apps.AppsArc
 import app.simple.inure.zinure.panel.ShelfPage
 import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.ui.ZinureUi
@@ -51,6 +54,11 @@ class Apps : ScopedFragment() {
     private var header: VerticalListViewHolder? = null
     private var byPackage: Map<String, PackageInfo> = emptyMap()
     private var menuShown = false
+
+    // Zinure: the apps on a curve, and the app last chosen there (the list is made anew on the
+    // way back from its page, and that app is chosen again).
+    private var arc: AppsArc? = null
+    private var arcChosen: String? = null
     private lateinit var adapter: AdapterApps
     private lateinit var appsViewModel: AppsViewModel
 
@@ -62,6 +70,15 @@ class Apps : ScopedFragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         appsViewModel = ViewModelProvider(requireActivity())[AppsViewModel::class.java]
 
+        if (AppsArc.wanted()) {
+            return AppsArc(this, inflater, container, getString(R.string.apps), menuRoom(), {
+                openFragmentSlide(Search.newInstance(true), Search.TAG)
+            }, { app, icon ->
+                openFragmentArc(AppInfo.newInstance(app), icon, AppInfo.TAG)
+            }, { app, _ ->
+                childFragmentManager.showAppMenu(app)
+            }).also { arc = it }.root
+        }
         if (ShelfPage.wanted()) return shelfView(inflater, container)
 
         val view = inflater.inflate(R.layout.fragment_all_apps, container, false)
@@ -119,7 +136,41 @@ class Apps : ScopedFragment() {
         })
     }
 
+    /** Room for the floating menu under the curve. */
+    private fun menuRoom() = ZinureUi(requireContext()).dpi(AppsArc.MENU_ROOM)
+
+    /** Zinure: shows [apps] on the curve, with how many and how they are sorted under the title. */
+    private fun showArc(apps: ArrayList<PackageInfo>) {
+        val a = arc ?: return
+        val parts = listOf(String.format(getString(R.string.total_apps), apps.size), category(), sorting())
+        a.submit(apps, parts.filterNot { it.isNullOrEmpty() }.joinToString(" · "), arcChosen)
+    }
+
+    /** What Inure's list writes in its head: which apps; said only when only some are shown. */
+    private fun category(): String? = when (AppsPreferences.getAppsType()) {
+        SortConstant.USER -> getString(R.string.user)
+        SortConstant.SYSTEM -> getString(R.string.system)
+        else -> null
+    }
+
+    /** What Inure's list writes in its head: how the apps are sorted. */
+    private fun sorting(): String? {
+        val by = when (AppsPreferences.getSortStyle()) {
+            Sort.NAME -> R.string.name
+            Sort.PACKAGE_NAME -> R.string.package_name
+            Sort.INSTALL_DATE -> R.string.install_date
+            Sort.SIZE -> R.string.app_size
+            Sort.UPDATE_DATE -> R.string.update_date
+            Sort.TARGET_SDK -> R.string.target_sdk
+            Sort.MIN_SDK -> R.string.minimum_sdk
+            else -> return null
+        }
+        return getString(R.string.zinure_apps_sort, getString(by))
+    }
+
     override fun onDestroyView() {
+        arc?.chosen?.let { arcChosen = it }
+        arc = null
         page = null
         header = null
         menuShown = false
@@ -142,6 +193,7 @@ class Apps : ScopedFragment() {
             adapter = AdapterApps(it)
             appsListRecyclerView?.adapter = adapter
             showTiles(it)
+            showArc(it)
 
             (view.parent as? ViewGroup)?.doOnPreDraw {
                 startPostponedEnterTransition()

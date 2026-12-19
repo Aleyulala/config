@@ -17,15 +17,35 @@ import app.simple.inure.dialogs.app.AppMenu
 import app.simple.inure.extensions.fragments.ScopedFragment
 import app.simple.inure.interfaces.adapters.AdapterCallbacks
 import app.simple.inure.viewmodels.panels.HomeViewModel
+import app.simple.inure.interfaces.menus.BottomMenuCallbacks
+import app.simple.inure.zinure.apps.AppsArc
+import app.simple.inure.zinure.ui.ZinureUi
+import app.simple.inure.util.DateUtils.toDate
 
 class RecentlyUpdated : ScopedFragment() {
 
-    private lateinit var recyclerView: CustomVerticalRecyclerView
+    private var recyclerView: CustomVerticalRecyclerView? = null
+
+    // Zinure: the apps on a curve, and the app chosen there (the list is made anew on the way
+    // back from an app's page, and that app is chosen again).
+    private var arc: AppsArc? = null
+    private var arcChosen: String? = null
     private lateinit var adapterRecentlyUpdated: AdapterRecentlyUpdated
 
     private lateinit var homeViewModel: HomeViewModel
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+        if (AppsArc.wanted()) {
+            homeViewModel = ViewModelProvider(requireActivity())[HomeViewModel::class.java]
+            adapterRecentlyUpdated = AdapterRecentlyUpdated()
+            val a = AppsArc(this, inflater, container, getString(R.string.recently_updated), ZinureUi(requireContext()).dpi(AppsArc.MENU_ROOM),
+                            { openAppSearch() },
+                            { app, icon -> openAppInfo(app, icon) },
+                            { app, _ -> AppMenu.newInstance(app).show(childFragmentManager, AppMenu.TAG) })
+            arc = a
+            return a.root
+        }
+
         val view = inflater.inflate(R.layout.fragment_recently_updated, container, false)
 
         recyclerView = view.findViewById(R.id.recently_updated_recycler_view)
@@ -48,7 +68,8 @@ class RecentlyUpdated : ScopedFragment() {
             hideLoader()
 
             adapterRecentlyUpdated.apps = it
-            recyclerView.adapter = adapterRecentlyUpdated
+            recyclerView?.adapter = adapterRecentlyUpdated
+            arc?.submit(it, String.format(getString(R.string.total_apps), it.size), arcChosen, sub = { p -> p.lastUpdateTime.toDate() })
 
             (view.parent as? ViewGroup)?.doOnPreDraw {
                 startPostponedEnterTransition()
@@ -65,7 +86,7 @@ class RecentlyUpdated : ScopedFragment() {
                 }
             })
 
-            bottomRightCornerMenu?.initBottomMenuWithRecyclerView(BottomMenuConstants.getGenericBottomMenuItems(), recyclerView) { id, _ ->
+            val onMenu = BottomMenuCallbacks { id, _ ->
                 when (id) {
                     R.drawable.ic_search -> {
                         openFragmentSlide(Search.newInstance(true), Search.TAG)
@@ -79,7 +100,18 @@ class RecentlyUpdated : ScopedFragment() {
                     }
                 }
             }
+
+            // Inure's list hides the menu while it scrolls; the curve sets it up once.
+            recyclerView?.let { bottomRightCornerMenu?.initBottomMenuWithRecyclerView(BottomMenuConstants.getGenericBottomMenuItems(), it, onMenu) }
+            arc?.menu(bottomRightCornerMenu, BottomMenuConstants.getGenericBottomMenuItems(), onMenu)
         }
+    }
+
+    override fun onDestroyView() {
+        arc?.chosen?.let { arcChosen = it }
+        arc = null
+        recyclerView = null
+        super.onDestroyView()
     }
 
     companion object {

@@ -102,6 +102,7 @@
         </LinearLayout>
 
         <app.simple.inure.decorations.theme.ThemeDivider
+            android:id="@+id/zinure_divider"
             android:layout_width="match_parent"
             android:layout_height="1px" />
 

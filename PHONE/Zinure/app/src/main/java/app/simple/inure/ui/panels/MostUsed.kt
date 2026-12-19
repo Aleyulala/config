@@ -20,14 +20,33 @@ import app.simple.inure.extensions.fragments.ScopedFragment
 import app.simple.inure.interfaces.adapters.AdapterCallbacks
 import app.simple.inure.util.PermissionUtils.checkForUsageAccessPermission
 import app.simple.inure.viewmodels.panels.HomeViewModel
+import app.simple.inure.interfaces.menus.BottomMenuCallbacks
+import app.simple.inure.zinure.apps.AppsArc
+import app.simple.inure.zinure.ui.ZinureUi
+import java.util.concurrent.TimeUnit
 
 class MostUsed : ScopedFragment() {
 
-    private lateinit var recyclerView: CustomVerticalRecyclerView
+    private var recyclerView: CustomVerticalRecyclerView? = null
+
+    // Zinure: the apps on a curve, and the app chosen there (the list is made anew on the way
+    // back from an app's page, and that app is chosen again).
+    private var arc: AppsArc? = null
+    private var arcChosen: String? = null
     private lateinit var homeViewModel: HomeViewModel
     private lateinit var adapterMostUsed: AdapterMostUsed
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+        if (AppsArc.wanted()) {
+            homeViewModel = ViewModelProvider(requireActivity())[HomeViewModel::class.java]
+            val a = AppsArc(this, inflater, container, getString(R.string.most_used), ZinureUi(requireContext()).dpi(AppsArc.MENU_ROOM),
+                            { openAppSearch() },
+                            { app, icon -> openAppInfo(app, icon) },
+                            { app, _ -> AppMenu.newInstance(app).show(childFragmentManager, AppMenu.TAG) })
+            arc = a
+            return a.root
+        }
+
         val view = inflater.inflate(R.layout.fragment_most_used, container, false)
 
         recyclerView = view.findViewById(R.id.most_used_recycler_view)
@@ -59,7 +78,10 @@ class MostUsed : ScopedFragment() {
             hideLoader()
 
             adapterMostUsed = AdapterMostUsed(it)
-            recyclerView.adapter = adapterMostUsed
+            recyclerView?.adapter = adapterMostUsed
+            val used = it.associate { s -> s.packageInfo?.packageName to s.totalTimeUsed }
+            arc?.submit(it.mapNotNull { s -> s.packageInfo }, String.format(getString(R.string.total_apps), it.size), arcChosen,
+                        sub = { p -> usedFor(used[p.packageName]) })
 
             (view.parent as? ViewGroup)?.doOnPreDraw {
                 startPostponedEnterTransition()
@@ -76,8 +98,7 @@ class MostUsed : ScopedFragment() {
                 }
             })
 
-            bottomRightCornerMenu?.initBottomMenuWithRecyclerView(
-                    BottomMenuConstants.getGenericBottomMenuItems(), recyclerView) { id, _ ->
+            val onMenu = BottomMenuCallbacks { id, _ ->
                 when (id) {
                     R.drawable.ic_settings -> {
                         openFragmentSlide(Preferences.newInstance(), Preferences.TAG)
@@ -91,6 +112,28 @@ class MostUsed : ScopedFragment() {
                     }
                 }
             }
+
+            // Inure's list hides the menu while it scrolls; the curve sets it up once.
+            recyclerView?.let { bottomRightCornerMenu?.initBottomMenuWithRecyclerView(BottomMenuConstants.getGenericBottomMenuItems(), it, onMenu) }
+            arc?.menu(bottomRightCornerMenu, BottomMenuConstants.getGenericBottomMenuItems(), onMenu)
+        }
+    }
+
+    override fun onDestroyView() {
+        arc?.chosen?.let { arcChosen = it }
+        arc = null
+        recyclerView = null
+        super.onDestroyView()
+    }
+
+    /** What Inure's list says under an app: how long it was used. */
+    private fun usedFor(ms: Long?): String? {
+        ms ?: return null
+        val unit = TimeUnit.MILLISECONDS
+        return when {
+            unit.toSeconds(ms) < 60 -> getString(R.string.used_for_seconds, unit.toSeconds(ms).toString())
+            unit.toMinutes(ms) < 60 -> getString(R.string.used_for_short, unit.toMinutes(ms).toString())
+            else -> getString(R.string.used_for_long, unit.toHours(ms).toString(), (unit.toMinutes(ms) % 60).toString())
         }
     }
 

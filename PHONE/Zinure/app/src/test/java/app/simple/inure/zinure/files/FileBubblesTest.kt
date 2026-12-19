@@ -22,6 +22,7 @@ import app.simple.inure.preferences.DevelopmentPreferences
 import app.simple.inure.zinure.input.ZinureInput
 import app.simple.inure.zinure.panel.Bubble
 import app.simple.inure.zinure.panel.BubblePage
+import app.simple.inure.zinure.panel.PageHeader
 import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.ui.ZinureUi
 import org.junit.After
@@ -40,6 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
 import java.io.File
 import java.nio.file.Files
 import app.simple.inure.preferences.SharedPreferences as InurePrefs
@@ -451,8 +453,22 @@ class FileBubblesTest {
         assertEquals(View.VISIBLE, menu.visibility)
         val m = rect(menu).apply { offset(0, menu.translationY.toInt()) }
         if (!p.isWide) assertTrue("the cloud $cloud ends above the floating menu $m", cloud.bottom <= m.top)
-        val title = rect(a.findViewById(R.id.zinure_title))
-        assertFalse("the cloud $cloud and the title $title overlap", Rect.intersects(cloud, title))
+        // The dark band of the old head is gone; the small head of the drafts stands above the
+        // cloud (sideways: beside it), and the cloud is never under it.
+        assertEquals(View.GONE, a.findViewById<View>(R.id.zinure_header).visibility)
+        assertEquals(View.GONE, a.findViewById<View>(R.id.zinure_divider).visibility)
+        val head = find<PageHeader>(a.window.decorView)
+        assertNotNull("the small head is shown", head)
+        assertTrue(head!!.isShown && head.title.text.isNotEmpty())
+        for (v in listOf<View>(head.title, head.back) + listOfNotNull(head.end.takeIf { it.isShown })) {
+            val r = rect(v)
+            assertTrue("$v has room", r.width() > 0 && r.height() > 0)
+            assertFalse("the cloud $cloud and the head's $v $r overlap", Rect.intersects(cloud, r))
+            assertFalse("the head's $v $r is under the floating menu $m", Rect.intersects(r, m))
+        }
+        // A message (here: the all-files permission is missing) may take two lines for a while;
+        // the long path is never more than one short line, not three bold lines (checked below).
+        if (head.subtitle.isShown) assertTrue("the head's line '${head.subtitle.text}' is ${head.subtitle.lineCount} lines", head.subtitle.lineCount <= 2)
         assertTrue(cloud.width() > 0 && cloud.height() > 0)
         for (b in p.cloud.shown) if (b.isShown && b.alpha > 0.05f) {
             val cx = cloud.left + b.left + b.translationX + b.width / 2f
@@ -462,6 +478,11 @@ class FileBubblesTest {
             assertFalse("bubble ${b.index} $box is under the floating menu $m", Rect.intersects(box, m))
             assertTrue("bubble ${b.index} $box is in the cloud $cloud", cx >= cloud.left && cx <= cloud.right && cy >= cloud.top && cy <= cloud.bottom)
         }
+        // When the message's time is over the line says where the list is again, on one line.
+        ShadowLooper.idleMainLooper(ZinureToolActivity.LOG_SHOWN_MS, TimeUnit.MILLISECONDS)
+        settle(a)
+        if (head.subtitle.isShown) assertTrue("the place '${head.subtitle.text}' is one line", head.subtitle.lineCount <= 1)
+        assertFalse("the cloud and the head's title overlap", Rect.intersects(rect(p.cloud), rect(head.title)))
     }
 
     @Test

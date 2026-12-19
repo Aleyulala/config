@@ -60,6 +60,11 @@ class AdapterMenu(val list: List<Pair<Int, Int>>, layoutStyle: Int) : RecyclerVi
         }
     }
 
+    /** Zinure: does what a tap on the item [source] does, from outside the list (the action ring). */
+    fun press(source: Int, icon: ImageView) {
+        adapterMenuCallbacks?.onAppInfoMenuClicked(source, icon)
+    }
+
     fun setOnAppInfoMenuCallback(adapterMenuCallbacks: AdapterMenuCallbacks) {
         this.adapterMenuCallbacks = adapterMenuCallbacks
     }

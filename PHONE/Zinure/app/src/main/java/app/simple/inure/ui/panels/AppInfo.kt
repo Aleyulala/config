@@ -96,6 +96,9 @@ import app.simple.inure.ui.viewers.XML
 import app.simple.inure.ui.viewers.XMLWebView
 import app.simple.inure.util.AdapterUtils.setAppVisualStates
 import app.simple.inure.util.ConditionUtils.invert
+import app.simple.inure.util.FileSizeHelper.getDirectorySize
+import app.simple.inure.util.FileSizeHelper.toLength
+import app.simple.inure.util.FileSizeHelper.toSize
 import app.simple.inure.util.FileUtils.toFile
 import app.simple.inure.util.FileUtils.toFileOrNull
 import app.simple.inure.util.InfoStripUtils.getAppInfo
@@ -106,7 +109,11 @@ import app.simple.inure.util.ViewUtils.gone
 import app.simple.inure.util.ViewUtils.visible
 import app.simple.inure.viewmodels.panels.AppInfoViewModel
 import app.simple.inure.viewmodels.panels.TagsViewModel
+import app.simple.inure.zinure.appinfo.AppInfoCloud
 import app.simple.inure.ui.viewers.SharedPreferences.Companion as SharedPreferences_Alias
+import app.simple.inure.apk.utils.PackageUtils.isAppStopped
+import app.simple.inure.apk.utils.PackageUtils.isInstalled
+import app.simple.inure.zinure.ui.RoundIcon
 
 class AppInfo : ScopedFragment() {
 
@@ -141,6 +148,9 @@ class AppInfo : ScopedFragment() {
     private var metaAdapter: AdapterMenu? = null
     private var actionsAdapter: AdapterMenu? = null
     private var miscellaneousAdapter: AdapterMenu? = null
+
+    /** Zinure: the parts as a cloud of bubbles and the actions on a ring, over Inure's page; null on Inure's page. */
+    private var cloud: AppInfoCloud? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val view = inflater.inflate(R.layout.fragment_app_info, container, false)
@@ -184,7 +194,60 @@ class AppInfo : ScopedFragment() {
 
         postponeEnterTransition()
 
+        if (AppInfoCloud.wanted()) {
+            // Zinure: Inure's page stays under the cloud, hidden; all that is done is done by it.
+            val c = AppInfoCloud(this, view, packageInfo.packageName, { loadRoundIconInto(it) }, { menu, res, icon ->
+                when (menu) {
+                    AppInfoCloud.META -> metaAdapter?.press(res, icon)
+                    AppInfoCloud.ACTIONS -> actionsAdapter?.press(res, icon)
+                    AppInfoCloud.MISC -> miscellaneousAdapter?.press(res, icon)
+                }
+            })
+            c.setName(packageInfo.safeApplicationInfo.name)
+            // As in the drafts: "Sürüm 3.2.1 · 24 MB" (the rest is in Bilgi).
+            val ai = packageInfo.safeApplicationInfo
+            val size = ((ai.splitSourceDirs?.getDirectorySize() ?: 0L) + ai.sourceDir.toLength()).toSize()
+            c.setDetails(listOfNotNull(packageInfo.versionName?.let { getString(R.string.version) + " " + it }, size).joinToString(" · "))
+            cloud = c
+            return c.root
+        }
+
         return view
+    }
+
+    override fun onDestroyView() {
+        cloud = null
+        super.onDestroyView()
+    }
+
+    /** Zinure: the app's icon, loaded as on Inure's page. */
+    /**
+     * The app's icon as a circle (Zinure's round App information): the same one, from the same
+     * place, as on the list it was opened from, so the icon that flies in is shown at once.
+     */
+    private fun loadRoundIconInto(view: ImageView) {
+        val ai = packageInfo.safeApplicationInfo
+        if (packageInfo.isInstalled()) {
+            RoundIcon.load(view, packageInfo.packageName, ai.enabled || packageInfo.isAppStopped())
+        } else {
+            RoundIcon.load(view, packageInfo.packageName, false, ai.sourceDir.toFileOrNull())
+        }
+    }
+
+    private fun loadIconInto(view: ImageView) {
+        try {
+            view.loadAppIcon(packageInfo.packageName,
+                             packageInfo.safeApplicationInfo.enabled,
+                             packageInfo.safeApplicationInfo.sourceDir.toFileOrNull())
+        } catch (_: Exception) {
+            try {
+                packageInfo.safeApplicationInfo.sourceDir?.let {
+                    view.loadAPKIcon(it)
+                } ?: view.setImageResource(R.drawable.ic_app_icon)
+            } catch (_: Exception) {
+                view.setImageResource(R.drawable.ic_app_icon)
+            }
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -231,6 +294,8 @@ class AppInfo : ScopedFragment() {
                     batteryOptimizationState.setTextWithAnimation(getString(R.string.not_optimized), 250L)
                 }
 
+                cloud?.setBattery(true, getString(if (it.isOptimized) R.string.optimized else R.string.not_optimized))
+
                 batteryOptimizationSwitch.setOnSwitchCheckedChangeListener { isChecked ->
                     if (isChecked) {
                         appInfoViewModel.setBatteryOptimization(packageInfo, true)
@@ -261,7 +326,8 @@ class AppInfo : ScopedFragment() {
                 }
             }
 
-            if (AppInformationPreferences.isMetaMenuFolded()) {
+            // Zinure: the cloud shows every part, folded on Inure's page or not.
+            if (AppInformationPreferences.isMetaMenuFolded() && cloud == null) {
                 startPostponedEnterTransition()
                 return@observe
             }
@@ -375,6 +441,8 @@ class AppInfo : ScopedFragment() {
                     }
                 }
             })
+
+            cloud?.setMeta(it)
         }
 
         appInfoViewModel.getActionsOptions().observe(viewLifecycleOwner) { it ->
@@ -391,7 +459,7 @@ class AppInfo : ScopedFragment() {
                 }
             }
 
-            if (AppInformationPreferences.isActionMenuFolded()) return@observe
+            if (AppInformationPreferences.isActionMenuFolded() && cloud == null) return@observe
 
             actionsAdapter = AdapterMenu(it, AppInformationPreferences.getActionMenuLayout())
 
@@ -611,6 +679,8 @@ class AppInfo : ScopedFragment() {
                     }
                 }
             })
+
+            cloud?.setActions(it)
         }
 
         appInfoViewModel.getTrackers().observe(viewLifecycleOwner) {
@@ -646,7 +716,7 @@ class AppInfo : ScopedFragment() {
                 }
             }
 
-            if (AppInformationPreferences.isMiscMenuFolded()) return@observe
+            if (AppInformationPreferences.isMiscMenuFolded() && cloud == null) return@observe
 
             miscellaneousAdapter = AdapterMenu(it, AppInformationPreferences.getMiscMenuLayout())
 
@@ -691,13 +761,16 @@ class AppInfo : ScopedFragment() {
                     }
                 }
             })
+
+            cloud?.setMisc(it)
         }
 
         appInfoViewModel.getError().observe(viewLifecycleOwner) {
             showError(it)
         }
 
-        icon.transitionName = packageInfo.packageName
+        // Zinure: with the cloud the icon of the list flies to the cloud's head (one view per name).
+        icon.transitionName = if (cloud == null) packageInfo.packageName else packageInfo.packageName + ".inure"
 
         try {
             icon.loadAppIcon(packageInfo.packageName,
@@ -734,6 +807,14 @@ class AppInfo : ScopedFragment() {
         notes.setOnClickListener {
             openFragmentSlide(NotesEditor.newInstance(packageInfo), NotesEditor.TAG)
         }
+
+        cloud?.setExtras(listOf(
+                AppInfoCloud.Extra(R.string.information, R.drawable.ic_info, R.string.zinure_appinfo_about_information, appInformation),
+                AppInfoCloud.Extra(R.string.usage_statistics, R.drawable.ic_stats, R.string.zinure_appinfo_about_usage, usageStatistics),
+                AppInfoCloud.Extra(R.string.notes, R.drawable.ic_notes, R.string.zinure_appinfo_about_notes, notes),
+                AppInfoCloud.Extra(R.string.battery_optimization, R.drawable.ic_battery_saver, R.string.zinure_appinfo_about_battery,
+                                   batteryOptimization),
+        ))
 
         foldMetaDataMenu.setOnClickListener {
             AppInformationPreferences.setMetaMenuFold(!AppInformationPreferences.isMetaMenuFolded())

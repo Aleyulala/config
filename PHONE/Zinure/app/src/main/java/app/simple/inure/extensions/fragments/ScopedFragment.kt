@@ -50,6 +50,7 @@ import app.simple.inure.util.NullSafety.isNotNull
 import app.simple.inure.util.ParcelUtils.parcelable
 import app.simple.inure.util.ViewUtils.gone
 import app.simple.inure.util.ViewUtils.visible
+import app.simple.inure.zinure.prefs.PrefsArc
 import com.google.android.material.transition.MaterialArcMotion
 import com.google.android.material.transition.MaterialContainerTransform
 import com.google.android.material.transition.MaterialElevationScale
@@ -110,6 +111,8 @@ abstract class ScopedFragment : Fragment(), SharedPreferences.OnSharedPreference
             bottomRightCornerMenu?.setPostTranslationY(requireArguments().getInt(BOTTOM_MENU_POSITION, 0))
         }
 
+        // Zinure: the settings screens as a list on a curve (only those; nothing else changes).
+        PrefsArc.maybeAttach(this, view)
     }
 
     override fun onResume() {

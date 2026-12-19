@@ -5,12 +5,10 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.simple.inure.R
@@ -41,8 +39,13 @@ class ChartCloud(context: Context, private val ui: ZinureUi, menuRoom: Int) {
     /** A tap on the bubble of [entry] in [chart]. */
     var onOpen: ((chart: Chart, entry: PieEntry) -> Unit)? = null
 
+    /** Above the cloud: back, the title, which apps are counted, search, and the pills of the charts. */
+    val head = PageHeader(context, ui)
+
     /** Which apps the charts count ("Kullanıcı | Sistem"), under the title. */
-    val filter: TextView = ui.text(13f, ui.c.tertiary)
+    fun setFilter(text: CharSequence) {
+        head.setSubtitle(text)
+    }
 
     /** The charts shown (Minimum SDK is left out where Inure leaves it out: Android 7 and older). */
     val charts = Chart.values().filter { it != Chart.MIN_SDK || Build.VERSION.SDK_INT > Build.VERSION_CODES.N }
@@ -55,38 +58,14 @@ class ChartCloud(context: Context, private val ui: ZinureUi, menuRoom: Int) {
     private val pills = LinkedHashMap<Chart, TextView>()
 
     init {
-        val top = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val head = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            val pad = context.resources.getDimensionPixelSize(R.dimen.header_padding)
-            setPadding(pad, pad, pad, ui.dpi(6))
-        }
-        val icon = ImageView(context).apply {
-            setImageResource(R.drawable.ic_analytics)
-            imageTintList = ColorStateList.valueOf(ui.c.accent)
-            contentDescription = context.getString(R.string.analytics)
-            transitionName = context.getString(R.string.analytics)
-        }
-        val iconSize = context.resources.getDimensionPixelSize(R.dimen.adapter_header_icon_size)
-        head.addView(icon, LinearLayout.LayoutParams(iconSize, iconSize))
-        val title = TextView(context).apply {
-            setText(R.string.analytics)
-            setTextColor(ui.c.heading)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, context.resources.getDimension(R.dimen.header_font_size))
-            ui.font(ZinureUi.LIGHT)?.let { typeface = it }
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        head.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = ui.dpi(16)
-        })
-        top.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        filter.setPadding(ui.dpi(24), 0, ui.dpi(24), ui.dpi(4))
-        top.addView(filter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
+        // The small head of the drafts: back, "Analitik", which apps are counted, search; the
+        // pills of the charts under it.
+        head.title.setText(R.string.analytics)
+        head.title.transitionName = context.getString(R.string.analytics)
+        head.setSubtitle(" ")
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
             setPadding(ui.dpi(18), ui.dpi(6), ui.dpi(18), ui.dpi(6))
         }
         for (chart in charts) {
@@ -98,12 +77,15 @@ class ChartCloud(context: Context, private val ui: ZinureUi, menuRoom: Int) {
         }
         val scroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
+            // Few pills stand in the middle; more than fit slide sideways.
+            isFillViewport = true
             overScrollMode = HorizontalScrollView.OVER_SCROLL_NEVER
             clipToPadding = false
             addView(row)
         }
-        top.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        page.setTop(top)
+        head.extra.visibility = android.view.View.VISIBLE
+        head.extra.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        page.setTop(head)
         page.longPress = false
         page.onTap = { row2, _, _ -> (row2.tag as? PieEntry)?.let { onOpen?.invoke(chosen, it) } }
         paintPills()

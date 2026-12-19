@@ -81,6 +81,7 @@ class BubblePage(context: Context, private val ui: ZinureUi, private val bottomR
     private var wideNow: Boolean? = null
     private var firstFocus = true
     private var bars = intArrayOf(0, 0, 0, 0)
+    private var topInset = 0
 
     init {
         clipChildren = false
@@ -215,7 +216,7 @@ class BubblePage(context: Context, private val ui: ZinureUi, private val bottomR
             note.gravity = Gravity.START
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             foot.setPadding(gap, ui.dpi(6), gap, ui.dpi(12))
-            frame.addView(cloud, LinearLayout.LayoutParams(0, match, 0.52f))
+            frame.addView(cloud, LinearLayout.LayoutParams(0, match, 0.52f).apply { topMargin = topInset })
             side.addView(topBox, LinearLayout.LayoutParams(match, wrap))
             side.addView(Space(context), LinearLayout.LayoutParams(match, 0, 1f))
             side.addView(foot, LinearLayout.LayoutParams(match, wrap))
@@ -234,6 +235,17 @@ class BubblePage(context: Context, private val ui: ZinureUi, private val bottomR
             frame.addView(foot, LinearLayout.LayoutParams(match, wrap))
             frame.addView(Space(context), LinearLayout.LayoutParams(match, bottomRoom))
         }
+    }
+
+    /**
+     * Room for the status bar above the cloud held sideways, when the page reaches up behind it
+     * and its [setTop] keeps clear of it on its own ([PageHeader.setTopInset]).
+     */
+    fun setTopInset(px: Int) {
+        if (px == topInset) return
+        topInset = px
+        wideNow = null
+        requestLayout()
     }
 
     /** True when the page is laid out sideways (the cloud on the left). */

@@ -27,8 +27,8 @@ plugins {
 // Zinure version, shared by the app and the bridge APK it carries (:bridge):
 // the app installs its own bridge again when the bridge answers with an older versionCode.
 ext {
-    zinureVersionCode = 12000
-    zinureVersionName = "zinure-1.12.0-inure107.3.4"
+    zinureVersionCode = 13000
+    zinureVersionName = "zinure-1.13.0-inure107.3.4"
 }
 
 allprojects {

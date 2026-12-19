@@ -25,6 +25,7 @@ import app.simple.inure.ui.panels.Search
 import app.simple.inure.ui.panels.Preferences
 import app.simple.inure.util.RecyclerViewUtils
 import app.simple.inure.zinure.panel.BubblePage
+import app.simple.inure.zinure.panel.PageHeader
 import app.simple.inure.zinure.panel.ShelfPage
 import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.priv.PrivShell
@@ -32,6 +33,7 @@ import app.simple.inure.zinure.ui.ZinureUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.simple.inure.zinure.ui.RoundIcon
 
 /**
  * Zinure "Oyunlar" and "Gizleyici" ([Shelf]): panels of the home screen drawn as Inure's app
@@ -55,6 +57,9 @@ class Games : ScopedFragment() {
     /** The cloud of bubbles and the head drawn above it, or null on Inure's list or the shelf. */
     private var cloudPage: BubblePage? = null
     private var header: VerticalListViewHolder? = null
+
+    /** The small head above the cloud, or null on the shelf or Inure's list. */
+    private var pageHead: PageHeader? = null
     private val shelf: Shelf by lazy {
         runCatching { Shelf.valueOf(requireArguments().getString(SHELF)!!) }.getOrDefault(Shelf.GAMES)
     }
@@ -75,14 +80,21 @@ class Games : ScopedFragment() {
             val b = BubblePage(requireContext(), ui, ui.dpi(MENU_ROOM), insets = true, names = false)
             view.findViewById<FrameLayout>(R.id.zinure_shelf_host)
                 .addView(b, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            val h = adapter.onCreateViewHolder(b, RecyclerViewUtils.TYPE_HEADER)
-            adapter.onBindViewHolder(h, 0)
-            b.setTop(h.itemView)
-            header = h
-            fitHeader()
+            // The small head of the drafts: back, the title, how many, search. What the panel
+            // does is a tap on the line under the title away (it was six lines above the cloud).
+            val head = PageHeader(requireContext(), ui)
+            head.title.text = getString(shelf.title)
+            head.back.setOnClickListener { requireActivity().onBackPressedDispatcher.onBackPressed() }
+            head.setEnd(R.drawable.ic_search, getString(R.string.search)) {
+                openFragmentSlide(Search.newInstance(true), Search.TAG)
+            }
+            head.subtitle.setOnClickListener { explain() }
+            head.setSubtitle(getString(shelf.total, 0))
+            b.setTop(head)
+            pageHead = head
             // Every bubble shows its app's own icon (the package is what the bubble stands for).
             b.appOf = { row -> row.tag as? String }
-            b.cloud.loadIcon = { icon, row -> (row.tag as? String)?.let { icon.loadAppIcon(it, true) } }
+            b.cloud.loadIcon = { icon, row -> (row.tag as? String)?.let { RoundIcon.load(icon, it, true) } }
             // By what the bubble stands for (the package), never by where it sits.
             b.onTap = { row, long, icon ->
                 adapter.apps.firstOrNull { it.packageName == row.tag }?.let { app ->
@@ -172,6 +184,7 @@ class Games : ScopedFragment() {
     override fun onDestroyView() {
         page = null
         cloudPage = null
+        pageHead = null
         header = null
         recyclerView = null
         super.onDestroyView()
@@ -218,6 +231,10 @@ class Games : ScopedFragment() {
         header?.let { adapter.onBindViewHolder(it, 0) }
         fitHeader()
         val ctx = requireContext()
+        pageHead?.let { head ->
+            head.setSubtitle(getString(shelf.total, adapter.apps.size))
+            head.subtitle.contentDescription = getString(shelf.total, adapter.apps.size) + ". " + getString(shelf.hint)
+        }
         val rows = adapter.apps.map { app ->
             val pkg = app.packageName
             ZinureUi.Row(0, adapter.labels[pkg] ?: pkg, accent = true, tag = pkg, sub = adapter.state(ctx, app),
@@ -228,6 +245,16 @@ class Games : ScopedFragment() {
         p?.showNote(note)
         b?.submit(rows)
         b?.showNote(note)
+    }
+
+    /** What the panel does (the explanation Inure's head showed under the title). */
+    private fun explain() {
+        if (!isAdded) return
+        dialog()
+            .setTitle(shelf.title)
+            .setMessage(shelf.hint)
+            .setPositiveButton(R.string.close, null)
+            .show()
     }
 
     private fun packageInfo(pm: PackageManager, pkg: String): PackageInfo =

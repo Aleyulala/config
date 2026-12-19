@@ -11,7 +11,6 @@ import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
-import app.simple.inure.glide.util.ImageLoader.loadAppIcon
 import app.simple.inure.zinure.panel.BubbleLayout.Way
 import app.simple.inure.zinure.ui.ZinurePalette
 import app.simple.inure.zinure.ui.ZinureUi
@@ -19,6 +18,7 @@ import com.bumptech.glide.Glide
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
+import app.simple.inure.zinure.ui.RoundIcon
 
 /**
  * A cloud of bubbles: the home screen, and the files, games and charts of the screens that
@@ -170,6 +170,7 @@ class BubbleField<T : Any>(context: Context, private val ui: ZinureUi, private v
         b.visibility = INVISIBLE
         b.index = -1
         b.chosen = false
+        RoundIcon.clear(b.icon)
         runCatching { Glide.with(b.icon).clear(b.icon) }
         spare += b
     }
@@ -185,8 +186,9 @@ class BubbleField<T : Any>(context: Context, private val ui: ZinureUi, private v
         if (app) {
             b.icon.transitionName = l.pkg
             val own = loadIcon
-            if (own != null) own(b.icon, items[i]) else runCatching { b.icon.loadAppIcon(l.pkg!!, l.enabled) }
+            if (own != null) own(b.icon, items[i]) else RoundIcon.load(b.icon, l.pkg!!, l.enabled)
         } else {
+            RoundIcon.clear(b.icon)
             runCatching { Glide.with(b.icon).clear(b.icon) }
             b.icon.transitionName = l.label.toString()
             if (l.icon != 0 && l.number == null) b.icon.setImageResource(l.icon) else b.icon.setImageDrawable(null)

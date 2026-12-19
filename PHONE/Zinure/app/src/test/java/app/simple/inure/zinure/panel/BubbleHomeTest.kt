@@ -8,7 +8,9 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.TextView
 import app.simple.inure.R
 import app.simple.inure.constants.ThemeConstants
 import app.simple.inure.preferences.AccessibilityPreferences
@@ -125,6 +127,18 @@ class BubbleHomeTest {
     private fun top(v: View) = IntArray(2).also { v.getLocationInWindow(it) }[1]
     private fun left(v: View) = IntArray(2).also { v.getLocationInWindow(it) }[0]
 
+    /** Every text shown under the cloud. */
+    private fun footTexts(h: BubbleHomeView): List<String> {
+        val out = ArrayList<String>()
+        fun walk(v: View) {
+            if (v.visibility != View.VISIBLE) return
+            if (v is TextView) out += v.text.toString()
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(h.footRow)
+        return out
+    }
+
     /**
      * Every entry of Inure's home menu is a bubble, in the menu's order; the chosen one is whole
      * in the middle of the cloud and named under it; the clock, the cloud and the name line do
@@ -162,8 +176,8 @@ class BubbleHomeTest {
         assertTrue("the name line is on screen", top(h.footRow) + h.footRow.height <= top(h) + h.height - h.paddingBottom + 1)
         assertEquals("the time is on one line", 1, h.clock.lineCount)
         assertTrue("the whole time fits", h.clock.layout.getLineWidth(0) <= h.clock.width + 1)
-        // The controls fit across the screen.
-        assertTrue("the controls fit", left(h.hints) >= left(h) && left(h.hints) + h.hints.width <= left(h) + h.width)
+        // Under the cloud only the name and the place: no "Drag to move · Tap to open · Hold for menu".
+        assertEquals(listOf(h.name.text.toString(), h.place.text.toString()), footTexts(h))
     }
 
     @Test
@@ -272,7 +286,7 @@ class BubbleHomeTest {
         val f = h.cloud
         assertTrue(f.bubbleOf(0)!!.requestFocusFromTouch())
         assertTrue("a focused bubble lights up", f.bubbleOf(0)!!.isLit)
-        assertTrue("the controls of the keys are written", h.hints.childCount == 4)
+        assertEquals("no controls of the keys are written", listOf(h.name.text.toString(), h.place.text.toString()), footTexts(h))
 
         // The arrows go to the neighbours on the honeycomb, and the cloud follows.
         val right = BubbleLayout.next(f.cells, 0, Way.RIGHT)
@@ -384,7 +398,7 @@ class BubbleHomeTest {
             override fun onItemLong(item: ZinurePanelView.Item, icon: ImageView) = Unit
             override fun onHeader(key: Int, view: ImageView) = Unit
         }
-        assertEquals("the controls for a finger are written", 3, h.hints.childCount)
+        assertEquals("no controls for a finger are written", listOf(h.name.text.toString(), h.place.text.toString()), footTexts(h))
         val fx = left(f).toFloat()
         val fy = top(f).toFloat()
         // Drag the bubble at the right of the middle one into the middle.

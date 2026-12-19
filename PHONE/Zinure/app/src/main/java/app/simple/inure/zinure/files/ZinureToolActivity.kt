@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.text.format.Formatter
 import android.view.Gravity
@@ -41,6 +42,7 @@ import app.simple.inure.themes.manager.ThemeUtils
 import app.simple.inure.decorations.views.FloatingMenuRecyclerView
 import app.simple.inure.util.ContextUtils
 import app.simple.inure.zinure.panel.BubblePage
+import app.simple.inure.zinure.panel.PageHeader
 import app.simple.inure.zinure.panel.ShelfPage
 import app.simple.inure.zinure.panel.TileShelf
 import app.simple.inure.zinure.priv.PrivShell
@@ -275,6 +277,22 @@ abstract class ZinureToolActivity : AppCompatActivity() {
     protected var screenBubbles: BubblePage? = null
         private set
 
+    /**
+     * Above a cloud: the small head of the drafts (round back button, the title, where it is and
+     * how many, round search button) instead of Inure's header with its dark band.
+     */
+    protected var pageHeader: PageHeader? = null
+        private set
+
+    /** The screen's own line saying where the list is (now shown shortened in [pageHeader]). */
+    private var placeLine: TextView? = null
+    private var itemCount = -1
+    private var flashUntil = 0L
+    private val restorePlace = Runnable {
+        flashUntil = 0L
+        showPlace()
+    }
+
     /** Whether [name] passes the search. */
     protected fun matches(name: String) = query.isEmpty() || name.contains(query, ignoreCase = true)
 
@@ -407,6 +425,8 @@ abstract class ZinureToolActivity : AppCompatActivity() {
                 page.submit(rows.rows)
                 // The ".." bubble does not count: a folder with only it is empty (it stays, to go back).
                 val empty = rows.rows.none { it.tag !== ZinureUi.PARENT }
+                itemCount = rows.rows.count { it.tag !== ZinureUi.PARENT }
+                showPlace()
                 page.showNote(if (!empty) null else if (query.isNotEmpty()) getString(R.string.zinure_ui_no_match) else emptyText() ?: fixed)
             }
             rows.registerDataSetObserver(object : android.database.DataSetObserver() {
@@ -505,6 +525,27 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         modeView = ui.text(15f, ui.c.secondary).apply { text = getString(R.string.zinure_mode_unknown) }
         helpShowsAccess = showAccess
         column.content()
+        if (bubbles != null) {
+            // The small head of the drafts instead of Inure's header: no dark band, no long path.
+            findViewById<View>(R.id.zinure_header).visibility = View.GONE
+            findViewById<View>(R.id.zinure_divider).visibility = View.GONE
+            val head = PageHeader(this, ui)
+            head.title.text = getString(titleRes)
+            head.back.setOnClickListener { finish() }
+            if (searchField != null) head.setEnd(R.drawable.ic_search, getString(R.string.search)) { toggleSearch() }
+            // A tap on the line under the title shows the log, as the line under Inure's title did.
+            head.subtitle.setOnClickListener { showLog() }
+            busyView = head.busy
+            lastLog = null
+            // Where the list is: the screen's own line says it; the head shows only its end.
+            column.findViewById<TextView>(R.id.zinure_section_title)?.let { t ->
+                (t.parent as? View)?.visibility = View.GONE
+                placeLine = t
+                t.doAfterTextChanged { head.post { showPlace() } }
+            }
+            column.addView(head, 0, LinearLayout.LayoutParams(-1, -2))
+            pageHeader = head
+        }
         if (shelf != null || bubbles != null) {
             // Above a shelf (or a cloud) the title sits closer to it: held sideways, a phone has
             // to fit the title, the shelf and the floating menu one above the other.
@@ -571,7 +612,11 @@ abstract class ZinureToolActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            // Under a cloud the backdrop runs up behind the status bar; the head and the cloud keep clear of it.
+            val head = pageHeader
+            v.setPadding(bars.left, if (head == null) bars.top else 0, bars.right, bars.bottom)
+            head?.setTopInset(bars.top)
+            screenBubbles?.setTopInset(bars.top)
             insets
         }
         fitHeader()
@@ -618,8 +663,50 @@ abstract class ZinureToolActivity : AppCompatActivity() {
         runOnUiThread {
             logView.append(line + "\n")
             lastLog?.text = line
+            // Under the small head's title for a while, then where the list is again.
+            pageHeader?.let { h ->
+                h.removeCallbacks(restorePlace)
+                flashUntil = SystemClock.uptimeMillis() + LOG_SHOWN_MS
+                h.setSubtitle(line, message = true)
+                h.subtitle.setTextColor(ui.c.heading)
+                h.subtitle.contentDescription = line
+                h.postDelayed(restorePlace, LOG_SHOWN_MS)
+            }
             logScroll?.let { s -> s.post { s.fullScroll(View.FOCUS_DOWN) } }
         }
+    }
+
+    /** The small head's line: the end of where the list is, and how many it shows (folders). */
+    private fun showPlace() {
+        val head = pageHeader ?: return
+        if (SystemClock.uptimeMillis() < flashUntil) return
+        val place = placeLine?.text?.toString().orEmpty()
+        val folder = place.contains('/')
+        val count = if (folder && itemCount >= 0) resources.getQuantityString(R.plurals.zinure_page_items, itemCount, itemCount) else null
+        head.setSubtitle(listOf(shortPlace(place), count).filterNot { it.isNullOrEmpty() }.joinToString(" · "))
+        head.subtitle.setTextColor(ui.c.secondary)
+        head.subtitle.contentDescription = listOfNotNull(placeLine?.contentDescription ?: place, count).joinToString(". ")
+    }
+
+    /**
+     * Where a list is, shortened for the small head: "/storage/emulated/0/Download/Zinure" is
+     * "Download / Zinure", the top of the internal storage "Dahili depolama"; what is before
+     * the path ("kullanıcı 10 (medya dizini):") stays. Anything that is not a path stays as it is.
+     */
+    protected open fun shortPlace(place: String): String {
+        val slash = place.indexOf('/')
+        if (slash < 0) return place
+        val before = place.substring(0, slash).trim().trimEnd(':').trim()
+        val parts = place.substring(slash).split('/').filter { it.isNotEmpty() }
+        val inside = when {
+            parts.size >= 3 && parts[0] == "storage" && parts[1] == "emulated" -> parts.drop(3)
+            parts.size >= 2 && parts[0] == "storage" -> parts.drop(2).ifEmpty { listOf(parts[1]) }
+            parts.isNotEmpty() && parts[0] == "sdcard" -> parts.drop(1)
+            parts.isEmpty() -> listOf("/")
+            else -> parts
+        }
+        val end = if (inside.isEmpty()) getString(R.string.zinure_archive_internal) else inside.takeLast(2).joinToString(" / ")
+        return if (before.isEmpty()) end else "$before · $end"
     }
 
     protected fun describe(shell: PrivShell) = getString(when (shell.kind) {
@@ -757,5 +844,8 @@ abstract class ZinureToolActivity : AppCompatActivity() {
 
         /** Room (dp) kept free under a list, a shelf or a cloud for the floating menu. */
         const val MENU_ROOM = 120
+
+        /** How long (ms) a new line of the log stays under the small head's title. */
+        const val LOG_SHOWN_MS = 6000L
     }
 }
